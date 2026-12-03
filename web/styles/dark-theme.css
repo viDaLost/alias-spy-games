@@ -2722,6 +2722,10 @@ html.theme-dark .app-access-manager .app-access-restore {
   background: #4d42c0 !important;
   border-color: #4d42c0 !important;
 }
+html.theme-dark #bot-start-promo {
+  background: var(--surface-solid, #141414) !important;
+  color: var(--ink, #b7c2d3) !important;
+}
 
 /* cloudflare/full-preview/public/catalog.css */
 html.theme-dark[data-full-preview] body:not([data-mode="game"]) {
