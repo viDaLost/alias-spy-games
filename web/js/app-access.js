@@ -5,6 +5,7 @@
   let proof = credentials().body.telegramInitData || '';
   let dialog = proof ? 'checking' : 'off';
   const canPlay = () => state.allowed && (dialog === 'off' || dialog === 'confirmed');
+  const botDialogPending = () => dialog === 'checking' || dialog === 'error';
   let timer;
   let sabbathProfile = null, sabbathUser = '';
 
@@ -22,8 +23,9 @@
     const notify = allowed && (!state.checked || !previouslyAllowed || userId !== state.userId || isRoot !== state.isRoot);
     Object.assign(state, { allowed, userId, isRoot, restricted: data.restricted === true });
     if (telegram) {
-      setDialog(data.isBanned && !data.appRestricted ? 'off' :
-        data.botDialogStarted === true ? 'confirmed' : data.botDialogStarted === false ? 'required' : 'error');
+      if (!allowed) setDialog('off');
+      else if (typeof data.botDialogStarted === 'boolean') setDialog(data.botDialogStarted ? 'confirmed' : 'required');
+      else if (botDialogPending()) setDialog('error');
     }
     setSabbathProfile(data.sabbath || null,userId);
     if (notify && canPlay()) window.dispatchEvent(new CustomEvent('app-access:allowed'));
@@ -85,13 +87,13 @@
         if (!response.ok || data.success !== true) throw new Error('Access check failed');
         if (proof === telegram) applyAccess(data, telegram);
       } catch {
-        if (proof === telegram && telegram && dialog !== 'confirmed' && dialog !== 'off') setDialog('error');
+        if (proof === telegram && botDialogPending()) setDialog('error');
       } finally {
         if (proof === telegram) {
           state.checked = true;
           state.checking = null;
           clearTimeout(timer);
-          if (!document.hidden) timer = setTimeout(verify, 30_000);
+          if (!document.hidden) timer = setTimeout(verify, botDialogPending() ? 5_000 : 30_000);
         }
       }
       return canPlay();
@@ -105,7 +107,8 @@
   }
 
   window.AppAccess = {
-    verify, allowed: canPlay, botDialog: () => dialog, state: () => ({ ...state, allowed: canPlay(), checking: Boolean(state.checking) }),
+    verify, allowed: canPlay, botDialog: () => dialog, botDialogPending,
+    state: () => ({ ...state, allowed: canPlay(), checking: Boolean(state.checking) }),
     azbukaRequest: (path, payload, options) => post(`/azbuka/${path}`, { payload }, credentials(), options),
     bibleWorldRequest: (scene, signal) => post(scene ? '/bible-world/panorama' : '/bible-world/access', { scene }, credentials(), { timeout: scene ? 60_000 : 8000, signal }),
     sabbathProfile: () => sabbathProfile,

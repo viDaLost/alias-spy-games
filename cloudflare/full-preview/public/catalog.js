@@ -148,13 +148,16 @@
     const target = new URL(href, location.href);
     if (target.origin !== location.origin) return;
     if (!preview) target.searchParams.set('menu', 'catalog');
-    if (window.AppAccess && !window.AppAccess.allowed()) return;
-    if (target.searchParams.get('game') === 'moses-nile') {
+    const access = window.AppAccess;
+    const allowed = access?.allowed() !== false;
+    if (!allowed && !access.botDialogPending?.()) return;
+    if (allowed && target.searchParams.get('game') === 'moses-nile') {
       window.showGame('moses-nile');
       return;
     }
     if (target.href !== location.href) history.pushState(null, '', target);
-    openURL();
+    if (allowed) openURL();
+    else void access.verify();
   }
 
   function openURL() {
@@ -164,6 +167,7 @@
       if (document.body.dataset.currentGame) window.appGoToMainMenu();
       return;
     }
+    if (window.AppAccess?.allowed() === false) return;
     if (!preview && params.has('room') && window.RoomInvite) {
       const id = params.get('room');
       if (/^[A-Z0-9]{4,10}$/.test(id) && window.RoomInvite.acceptScanned(`${key}:${id}`)) return;
@@ -237,8 +241,10 @@
       };
       window.addEventListener('app-access:allowed', () => {
         refreshAvailableGames();
-        const target = new URLSearchParams(location.search).get('game');
-        if (target && document.body.dataset.currentGame !== target) openURL();
+        const params = new URLSearchParams(location.search);
+        const target = params.get('game') || (params.has('room') ? 'quartet' : '');
+        if (target && document.documentElement.classList.contains('app-ui-ready')
+          && document.body.dataset.currentGame !== target) openURL();
       });
       new MutationObserver(refreshAvailableGames)
         .observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
