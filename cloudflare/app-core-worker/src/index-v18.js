@@ -26,9 +26,18 @@ export class UserStore extends V17UserStore {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS app_access_exceptions (
       user_id TEXT PRIMARY KEY, granted_by TEXT NOT NULL, granted_at INTEGER NOT NULL
     ); CREATE TABLE IF NOT EXISTS app_access_bot_replies (update_id TEXT PRIMARY KEY, replied_at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS bot_dialogs (user_id TEXT PRIMARY KEY);
       CREATE TABLE IF NOT EXISTS app_access_mode (
         id INTEGER PRIMARY KEY CHECK (id = 1), restricted INTEGER NOT NULL CHECK (restricted IN (0, 1))
       )`);
+    // Migrate old private deliveries and the legacy Telegram support intake once.
+    if (!this.sql.exec("SELECT 1 FROM app_meta WHERE key = 'bot_dialogs_v1'").toArray().length) {
+      ctx.storage.transactionSync(() => {
+        this.sql.exec("INSERT OR IGNORE INTO bot_dialogs SELECT DISTINCT telegram_id FROM broadcast_recipients WHERE status = 'sent'");
+        this.sql.exec("INSERT OR IGNORE INTO bot_dialogs SELECT DISTINCT user_id FROM support_tickets WHERE source = 'web' AND subject = 'Обращение из Telegram'");
+        this.sql.exec("INSERT INTO app_meta (key, value) VALUES ('bot_dialogs_v1', '1')");
+      });
+    }
     try { this.sql.exec('ALTER TABLE game_balances ADD COLUMN unified_wallet INTEGER NOT NULL DEFAULT 0'); } catch {}
   }
 
@@ -80,7 +89,10 @@ export class UserStore extends V17UserStore {
 
   async purgeInactiveAccounts(raw) {
     const result = await super.purgeInactiveAccounts(raw);
-    for (const id of result.deletedIds || []) this.sql.exec('DELETE FROM sabbath_preferences WHERE user_id = ?',id);
+    for (const id of result.deletedIds || []) {
+      this.sql.exec('DELETE FROM sabbath_preferences WHERE user_id = ?', id);
+      this.sql.exec('DELETE FROM bot_dialogs WHERE user_id = ?', id);
+    }
     return result;
   }
 
@@ -104,6 +116,12 @@ export class UserStore extends V17UserStore {
     const body = await request.json();
     if (url.pathname === '/app-access/check') {
       const result = await this.applicationAccess(body.userId);
+      if (result.userId && body.privateInteraction === true) {
+        this.sql.exec('INSERT OR IGNORE INTO bot_dialogs (user_id) VALUES (?)', result.userId);
+      }
+      if (result.userId && body.checkBotDialog === true) {
+        result.botDialogStarted = this.sql.exec('SELECT 1 FROM bot_dialogs WHERE user_id = ?', result.userId).toArray().length > 0;
+      }
       if (result.allowed && result.userId && typeof body.sabbathTimeZone === 'string') {
         result.sabbath = this.sabbath.status(result.userId, body.sabbathTimeZone);
       }
@@ -249,8 +267,11 @@ export default {
         return json(await accessStore(env, `/app-access/${management}`, { actorId: userId, targetId: body.payload.targetId }), 200, cors);
       }
       const access = await accessStore(env, '/app-access/check', {
-        userId, ...(check && typeof body.sabbathTimeZone === 'string' ? {sabbathTimeZone:body.sabbathTimeZone} : {}),
+        userId, checkBotDialog: Boolean(body.telegramInitData && (check || bibleWorld || azbuka)), ...(check && typeof body.sabbathTimeZone === 'string' ? {sabbathTimeZone:body.sabbathTimeZone} : {}),
       });
+      if (access.allowed && access.botDialogStarted === false && (bibleWorld || azbuka)) {
+        return json({ ok: false, code: 'BOT_START_REQUIRED' }, 403, cors);
+      }
       if (check || legacyAccess || (compat && ACCESS_ACTIONS.has(action) && !access.allowed)) return json(access, 200, cors);
       if (!access.allowed) return json({ ...access, ok: false, success: false, error: MESSAGE }, 403, cors);
       if (url.pathname === '/web/session' && body.scope === 'presence' && !body.telegramInitData && userId) {

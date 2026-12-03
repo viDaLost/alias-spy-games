@@ -1,88 +1,52 @@
 (() => {
   'use strict';
-
-  /*
-    Диалог с ботом: одноразовый баннер в меню.
-
-    Мини-приложение открывается и без того, чтобы человек хоть раз написал
-    боту, — по прямой ссылке, через друга, из вложений. У бота это отнимает
-    ровно то, для чего он и нужен: Telegram не даёт написать первым тому, кто
-    ни разу не начинал с ним диалог, — важные рассылки, ответ из поддержки и
-    оповещения до такого человека просто не доходят, и со стороны это выглядит
-    так, будто их никто не отправлял.
-
-    Кто из открывших уже писал боту, а кто нет, отсюда не видно и надёжно не
-    определить — сервер знает это, только когда уже пробует что-то доставить.
-    Поэтому баннер, как и приглашение в канал рядом с ним, показывается всем
-    один раз: тому, кто уже начинал, лишняя ссылка ничего не стоит, а тому, кто
-    не начинал, — единственный способ узнать, что стоит.
-  */
-
-  const BOT_USERNAME = 'bibleiskie_bot';
-  const BOT_URL = `https://t.me/${BOT_USERNAME}`;
-  const SEEN_KEY = 'bot_start_promo_seen_v1';
-  const ICON = 'web/assets/icons/support.webp?v=1';
-
-  const seen = () => {
-    try { return localStorage.getItem(SEEN_KEY) === '1'; } catch { return true; }
-  };
-  const remember = () => {
-    try { localStorage.setItem(SEEN_KEY, '1'); } catch { /* приватный режим */ }
-  };
+  const url = 'https://t.me/bibleiskie_bot?start=games';
+  let banner;
 
   function open() {
-    const webApp = window.Telegram?.WebApp;
-    if (typeof webApp?.openTelegramLink === 'function') webApp.openTelegramLink(BOT_URL);
-    else window.open(BOT_URL, '_blank', 'noopener,noreferrer');
+    const telegram = window.Telegram?.WebApp;
+    if (telegram?.openTelegramLink) telegram.openTelegramLink(url);
+    else window.open(url, '_blank', 'noopener,noreferrer');
   }
 
-  function dismiss(banner) {
-    remember();
-    banner.classList.remove('is-visible');
-    window.setTimeout(() => banner.remove(), 260);
+  function render() {
+    const status = window.AppAccess.botDialog();
+    if (status === 'off' || status === 'confirmed') {
+      banner?.close();
+      banner?.remove();
+      banner = null;
+      return;
+    }
+    if (!banner) {
+      banner = document.createElement('dialog');
+      banner.id = 'bot-start-promo';
+      banner.setAttribute('aria-labelledby', 'bot-dialog-title');
+      banner.innerHTML = `
+        <img src="web/assets/icons/support.webp?v=1" width="64" height="64" alt="">
+        <h2 id="bot-dialog-title"></h2>
+        <p aria-live="polite"></p>
+        <button type="button" class="channel-promo__join" data-bot-start-open>Открыть бота</button>
+        <button type="button" class="channel-promo__later" data-bot-start-check>Проверить ещё раз</button>`;
+      banner.addEventListener('cancel', event => event.preventDefault());
+      banner.querySelector('[data-bot-start-open]').onclick = open;
+      banner.querySelector('[data-bot-start-check]').onclick = async event => {
+        const button = event.currentTarget;
+        button.disabled = true;
+        try { await window.AppAccess.verify(); } finally { button.disabled = false; }
+      };
+      document.body.append(banner);
+      banner.showModal();
+    }
+    const required = status === 'required';
+    banner.querySelector('h2').textContent = required ? 'Начните диалог с ботом' : 'Проверка доступа';
+    banner.querySelector('p').textContent = required
+      ? 'В чате нажмите «Начать», затем вернитесь к игре. Если чат уже открыт, отправьте /start.'
+      : status === 'error' ? 'Не удалось проверить диалог. Проверьте соединение и попробуйте ещё раз.' : 'Проверяем диалог с ботом…';
+    banner.querySelector('[data-bot-start-open]').hidden = !required;
+    banner.querySelector('[data-bot-start-check]').hidden = status === 'checking';
   }
 
-  function mountBanner() {
-    if (seen() || document.getElementById('bot-start-promo')) return true;
-    const menu = document.getElementById('menu-container');
-    if (!menu || menu.classList.contains('hidden')) return false;
-
-    const banner = document.createElement('section');
-    banner.id = 'bot-start-promo';
-    // Своих стилей у баннера нет: карточка того же покроя, что и приглашение в
-    // канал рядом, — тот же класс, только своя картинка и свой текст.
-    banner.className = 'channel-promo';
-    banner.innerHTML = `
-      <img class="channel-promo__art" src="${ICON}" alt="" width="76" height="76"
-           loading="eager" decoding="async" draggable="false" />
-      <div class="channel-promo__body">
-        <strong class="channel-promo__title">Начните диалог с ботом</strong>
-        <p class="channel-promo__text">Он присылает важные рассылки, ответы техподдержки и важные оповещения — без
-          этого шага они до вас не дойдут: Telegram не даёт боту написать первым.</p>
-        <div class="channel-promo__actions">
-          <button type="button" class="channel-promo__join" data-bot-start-open>Открыть бота</button>
-          <button type="button" class="channel-promo__later" data-bot-start-later>Не сейчас</button>
-        </div>
-      </div>`;
-
-    banner.querySelector('[data-bot-start-open]').addEventListener('click', () => { open(); dismiss(banner); });
-    banner.querySelector('[data-bot-start-later]').addEventListener('click', () => dismiss(banner));
-
-    const existingPromo = document.getElementById('channel-promo');
-    const dashboard = menu.querySelector('#main-catalog .catalog-system') || menu.querySelector('.home-dashboard');
-    if (existingPromo) existingPromo.after(banner);
-    else if (dashboard) dashboard.after(banner);
-    else menu.prepend(banner);
-    requestAnimationFrame(() => banner.classList.add('is-visible'));
-    return true;
-  }
-
-  window.BotStartPromo = { open, url: BOT_URL };
-
-  window.addEventListener('app:home-dashboard-ready', mountBanner);
-  if (!mountBanner()) {
-    const observer = new MutationObserver(() => { if (mountBanner()) observer.disconnect(); });
-    observer.observe(document.documentElement, { childList: true, subtree: true });
-    window.setTimeout(() => observer.disconnect(), 12_000);
-  }
+  window.BotStartPromo = { open, url };
+  window.addEventListener('bot-dialog:change', render);
+  render();
 })();

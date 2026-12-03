@@ -136,6 +136,7 @@
   }
 
   function tryAutoOpen() {
+    if (window.AppAccess && !window.AppAccess.allowed()) return;
     if (!pendingInvite || pendingInvite.opened || !menuIsReady()) return;
     pendingInvite.opened = true;
     persistInviteRoom(pendingInvite);

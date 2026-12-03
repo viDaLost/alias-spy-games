@@ -19,7 +19,9 @@
     observer.observe(document.body, { childList: true });
     window.addEventListener('app:menu-ready', open);
     window.addEventListener('app-access:allowed', open);
-    const deadline = setTimeout(stop, 15000);
+    const deadline = setTimeout(() => {
+      if (window.AppAccess?.allowed()) stop();
+    }, 15000);
     open();
 
     function stop() {

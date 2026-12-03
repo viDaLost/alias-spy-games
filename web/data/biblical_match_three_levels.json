@@ -965,40 +965,36 @@
       "rows": 7,
       "chapter": "Обетование",
       "title": "Тройное испытание",
-      "moves": 25,
-      "symbolCount": 9,
+      "moves": 38,
+      "symbolCount": 5,
       "goals": [
         {
           "type": "clearBlockers",
           "blocker": "tablet",
-          "count": 10
+          "count": 6
         },
         {
           "type": "collect",
           "symbol": "bible",
-          "count": 14
+          "count": 8
         },
         {
           "type": "cascade",
-          "count": 4
+          "count": 2
         }
       ],
       "blockers": [
         {
           "type": "tablet",
           "cells": [
-            3,
-            4,
             11,
             12,
             27,
             28,
-            35,
-            36,
-            51,
-            52
+            43,
+            44
           ],
-          "layers": 2
+          "layers": 1
         }
       ],
       "starThresholds": [

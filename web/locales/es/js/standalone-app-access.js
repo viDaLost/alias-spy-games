@@ -32,7 +32,7 @@
     });
     const access = await response.json();
     const invited = invitedUsers.includes(String(access.userId || ''));
-    if (!response.ok || access.allowed !== true || (ownerOnly && access.isRoot !== true && !invited)) return;
+    if (!response.ok || access.allowed !== true || (proof.telegramInitData && access.botDialogStarted !== true) || (ownerOnly && access.isRoot !== true && !invited)) return;
     window.StandaloneAppProof = proof;
     // Only the game bootstrap is deferred; library files can still use their normal order.
     for (const placeholder of document.querySelectorAll('script[data-app-access-src]')) {

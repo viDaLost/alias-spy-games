@@ -30,7 +30,10 @@ export async function restrictedBotReply(request, env, update) {
   if (message?.chat?.type !== 'private' || sender?.is_bot) return null;
   const userId = cleanAccessId(sender?.id);
   if (!userId || String(message.chat.id) !== userId) return null;
-  const access = await accessStore(env, '/app-access/check', { userId });
+  const privateInteraction = Boolean(callback || message.text || message.caption || message.photo ||
+    message.sticker || message.voice || message.audio || message.video || message.document ||
+    message.animation || message.video_note || message.contact || message.location || message.poll || message.dice);
+  const access = await accessStore(env, '/app-access/check', { userId, privateInteraction });
   if (access.allowed) return null;
   const result = await accessStore(env, '/app-access/bot-reply', { userId, updateId: String(update.update_id || ''), callbackId: String(callback?.id || '') });
   if (!result.success) throw accessError(502, 'Telegram reply delivery failed');

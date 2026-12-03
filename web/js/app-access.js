@@ -2,17 +2,31 @@
   'use strict';
   const core = String(document.querySelector('meta[name="app-core-backend"]')?.content || '').replace(/\/+$/, '');
   const state = { allowed: true, checked: false, checking: null, userId: '', isRoot: false, restricted: false };
+  let proof = credentials().body.telegramInitData || '';
+  let dialog = proof ? 'checking' : 'off';
+  const canPlay = () => state.allowed && (dialog === 'off' || dialog === 'confirmed');
   let timer;
   let sabbathProfile = null, sabbathUser = '';
 
-  function applyAccess(data) {
+  function setDialog(next) {
+    if (dialog === next) return;
+    dialog = next;
+    window.dispatchEvent(new Event('bot-dialog:change'));
+  }
+
+  function applyAccess(data, telegram) {
+    const previouslyAllowed = canPlay();
     const userId = String(data.userId || '');
     const isRoot = data.isRoot === true;
     const allowed = data.isBanned !== true || data.appRestricted === true;
-    const notify = allowed && (!state.checked || !state.allowed || userId !== state.userId || isRoot !== state.isRoot);
+    const notify = allowed && (!state.checked || !previouslyAllowed || userId !== state.userId || isRoot !== state.isRoot);
     Object.assign(state, { allowed, userId, isRoot, restricted: data.restricted === true });
+    if (telegram) {
+      setDialog(data.isBanned && !data.appRestricted ? 'off' :
+        data.botDialogStarted === true ? 'confirmed' : data.botDialogStarted === false ? 'required' : 'error');
+    }
     setSabbathProfile(data.sabbath || null,userId);
-    if (notify) window.dispatchEvent(new CustomEvent('app-access:allowed'));
+    if (notify && canPlay()) window.dispatchEvent(new CustomEvent('app-access:allowed'));
   }
 
   function setSabbathProfile(next, userId) {
@@ -58,21 +72,29 @@
   }
 
   async function verify() {
-    if (state.checking) return state.checking;
+    const auth = credentials();
+    const telegram = auth.body.telegramInitData || '';
+    if (proof !== telegram) {
+      proof = telegram;
+      setDialog(telegram ? 'checking' : 'off');
+    } else if (state.checking) return state.checking;
     state.checking = (async () => {
       try {
-        const response = await post('/app/access', {sabbathTimeZone:Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'});
+        const response = await post('/app/access', {sabbathTimeZone:Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'}, auth);
         const data = await response.json();
-        if (response.ok && data.success === true) applyAccess(data);
+        if (!response.ok || data.success !== true) throw new Error('Access check failed');
+        if (proof === telegram) applyAccess(data, telegram);
       } catch {
-        // The access service can be unavailable while local games are playable.
+        if (proof === telegram && telegram && dialog !== 'confirmed' && dialog !== 'off') setDialog('error');
       } finally {
-        state.checked = true;
-        state.checking = null;
-        clearTimeout(timer);
-        if (!document.hidden) timer = setTimeout(verify, 30_000);
+        if (proof === telegram) {
+          state.checked = true;
+          state.checking = null;
+          clearTimeout(timer);
+          if (!document.hidden) timer = setTimeout(verify, 30_000);
+        }
       }
-      return state.allowed;
+      return canPlay();
     })();
     return state.checking;
   }
@@ -83,7 +105,7 @@
   }
 
   window.AppAccess = {
-    verify, allowed: () => state.allowed, state: () => ({ ...state, checking: Boolean(state.checking) }),
+    verify, allowed: canPlay, botDialog: () => dialog, state: () => ({ ...state, allowed: canPlay(), checking: Boolean(state.checking) }),
     azbukaRequest: (path, payload, options) => post(`/azbuka/${path}`, { payload }, credentials(), options),
     bibleWorldRequest: (scene, signal) => post(scene ? '/bible-world/panorama' : '/bible-world/access', { scene }, credentials(), { timeout: scene ? 60_000 : 8000, signal }),
     sabbathProfile: () => sabbathProfile,
@@ -107,7 +129,7 @@
     return baseFetch(input, init);
   };
   window.addEventListener('message', (event) => {
-    if (event.data?.type !== 'app-access:proof-request' || !state.allowed) return;
+    if (event.data?.type !== 'app-access:proof-request' || !canPlay()) return;
     const frame = [...document.querySelectorAll('#game-container iframe')].find((node) => node.contentWindow === event.source);
     if (!frame) return;
     let origin;
@@ -121,6 +143,8 @@
   window.addEventListener('telegram:sdk-ready', () => { void verify(); });
   window.addEventListener('online', () => { void verify(); });
   document.addEventListener('visibilitychange', resume);
+  window.addEventListener('focus', () => { if (dialog === 'required' || dialog === 'error') resume(); });
+  window.Telegram?.WebApp?.onEvent?.('activated', resume);
   window.addEventListener('pageshow', (event) => { if (event.persisted) resume(); });
   void verify();
 })();

@@ -238,7 +238,7 @@
       window.addEventListener('app-access:allowed', () => {
         refreshAvailableGames();
         const target = new URLSearchParams(location.search).get('game');
-        if (['bible-azbuka', 'bible-world'].includes(target) && document.body.dataset.currentGame !== target) openURL();
+        if (target && document.body.dataset.currentGame !== target) openURL();
       });
       new MutationObserver(refreshAvailableGames)
         .observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });

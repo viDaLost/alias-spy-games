@@ -46,7 +46,7 @@ async function contextFor({ android = false, web = false, telegram = true, socia
       }
       if (fail) return route.abort();
       const appRestricted = restricted && !allowed && !banned;
-      return route.fulfill({ json: { success: true, allowed: !appRestricted && !banned, restricted, appRestricted, isBanned: appRestricted || banned, isRoot, userId: id } });
+      return route.fulfill({ json: { success: true, botDialogStarted: true, allowed: !appRestricted && !banned, restricted, appRestricted, isBanned: appRestricted || banned, isRoot, userId: id } });
     }
     if (url.pathname === '/bible-world/access') return route.fulfill({ status: !banned && (allowed || !restricted) ? 204 : 403 });
     if (url.pathname === '/bible-world/panorama') {

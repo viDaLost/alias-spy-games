@@ -10,7 +10,7 @@ async function preparePage(page) {
     // Register after the gameplay test's broad backend mocks, so its default
     // response does not accidentally become a denial from the new access API.
     await page.route('**/app/access', (route) => route.fulfill({
-      json: { ok: true, success: true, allowed: true, restricted: false, userId: '555555555' },
+      json: { ok: true, success: true, allowed: true, botDialogStarted: true, restricted: false, userId: '555555555' },
     }));
     // Gameplay and layout tests run outside the weekly pause.
     if (!page.__customSabbathClock) await page.route('**/app/time', (route) => route.fulfill({

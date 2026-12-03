@@ -170,6 +170,13 @@ function webhook(update, secret = webhookSecret) {
 }
 const message = { chat: { id: 555555555, type: 'private' }, from: { id: 555555555 } };
 try {
+  const dialogStarted = async () => (await request('/app/access', { telegramInitData: signed(message.from.id) })).data.botDialogStarted;
+  assert.equal(await dialogStarted(), false);
+  await worker.fetch(webhook({ message: { ...message, text: '/start' } }, 'invalid'), env, ctx);
+  await worker.fetch(webhook({ message: { ...message, chat: { id: -1001, type: 'group' }, text: '/start' } }), env, ctx);
+  await worker.fetch(webhook({ message: { ...message, write_access_allowed: {} } }), env, ctx);
+  assert.equal(await dialogStarted(), false, 'a private user interaction is required');
+  assert.equal((await request('/app/access', { telegramInitData: signed(message.from.id), privateInteraction: true })).data.botDialogStarted, false);
   for (const content of [{ text: '/start' }, { text: '/help' }, { text: '/support' }, { text: 'любое обращение' }, { photo: [{ file_id: 'test' }] }, { sticker: { file_id: 'test' } }]) {
     assert.equal((await worker.fetch(webhook({ message: { ...message, ...content } }), env, ctx)).status, 200);
     assert(replies.at(-1).body.text.includes('1 Коринфянам 10:23'));
@@ -177,6 +184,8 @@ try {
     assert(replies.at(-1).body.text.includes('временно заблокированы'));
     assert.equal(replies.at(-1).body.chat_id, '555555555');
   }
+  assert.equal(await dialogStarted(), true);
+  assert.equal((await request('/app/access', { telegramInitData: signed('666666666') })).data.botDialogStarted, false);
   assert.equal((await worker.fetch(webhook({ edited_message: { ...message, text: 'изменено' } }), env, ctx)).status, 200);
   assert.equal((await worker.fetch(webhook({ callback_query: { id: 'test-callback', from: message.from, message } }), env, ctx)).status, 200);
   const duplicate = webhook({ message: { ...message, text: '/start' } });

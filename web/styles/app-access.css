@@ -15,3 +15,13 @@
 .app-access-manager summary { cursor: pointer; margin: 12px 0; font-weight: 720; }
 .app-access-manager li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 0; }
 .app-access-manager ul { list-style: none; margin: 10px 0 0; padding: 0; }
+
+#bot-start-promo {
+  width: min(360px, calc(100vw - 32px)); box-sizing: border-box; margin: auto;
+  padding: 24px; border: 0; border-radius: 20px; text-align: center;
+  background: var(--surface-solid, #fff); color: var(--ink, #222b38);
+}
+#bot-start-promo::backdrop { background: rgb(16 25 36 / 72%); }
+#bot-start-promo p { line-height: 1.5; }
+#bot-start-promo button { margin: 4px; min-height: 44px; }
+#bot-start-promo [hidden] { display: none !important; }
