@@ -96,6 +96,41 @@ assert.equal(weeklyReport.data.users[0].id,player);
 assert.equal(weeklyReport.data.users[0].latitude,undefined,'the admin table only receives city names and counts');
 assert.equal((await request('/app/access', {telegramInitData:signed(env.ADMIN_TELEGRAM_ID),sabbathTimeZone:'Asia/Tokyo'})).data.sabbath.place.timeZone,'Asia/Tokyo');
 
+{
+  const owner = env.ADMIN_TELEGRAM_ID;
+  const change = (exempt, targetId = player, initData = signed(owner)) =>
+    request('/sabbath/exception', { telegramInitData: initData, targetId, exempt, actorId: owner });
+  const access = (userId) => request('/app/access', { telegramInitData: signed(userId), sabbathTimeZone: 'Europe/Moscow' });
+  assert.equal((await change(true, player, '')).status, 401, 'an asserted owner ID does not authenticate');
+  assert.equal((await change(true, player, signed(owner, 1801))).status, 401, 'changing the exemption requires fresh Telegram proof');
+  assert.equal((await change(true, player, signed(missed))).status, 403, 'delegated admins cannot change the Sabbath rule');
+  assert.equal((await change('true')).status, 400);
+  assert.equal((await change(true, '999999999')).status, 404);
+  const saved = weekly.read(player);
+  assert.equal((await change(true)).data.exempt, true);
+  assert.equal((await change(true)).data.exempt, true, 'retrying the grant is safe');
+  assert.equal(weekly.read(player).revision, saved.revision + 1);
+  assert.equal((await access(player)).data.allowed, false, 'a Sabbath exemption does not lift the global restriction');
+  store = new UserStore(ctx, env);
+  env.APP_RESTRICTED = 'false';
+  try {
+    assert.equal((await access(player)).data.sabbath.exempt, true, 'exemption survives a store restart');
+    assert.equal((await access(missed)).data.sabbath.exempt, false, 'the exemption belongs to just the selected account');
+    const ownerList = (await compat(owner, 'getAdminData')).data.users;
+    assert.equal(ownerList.find(user => user.id === player).sabbathExempt, true);
+    assert.equal(ownerList.find(user => user.id === missed).sabbathExempt, false);
+    assert.equal((await compat(missed, 'getAdminData')).data.users.find(user => user.id === player).sabbathExempt, undefined);
+    assert.equal((await change(false)).data.exempt, false);
+    const restored = (await access(player)).data.sabbath;
+    assert.equal(restored.exempt, false);
+    assert.equal(restored.revision, saved.revision + 2);
+    assert.equal(restored.city.name, JSON.parse(saved.city).name, 'returning the schedule preserves the saved city');
+    assert.equal(restored.confirmedWeek, saved.confirmed_week);
+  } finally {
+    env.APP_RESTRICTED = 'true';
+  }
+}
+
 const original = JSON.stringify(store.getRow('555555555'));
 assert.equal((await request('/app/access?userId=1288379477')).data.allowed, false);
 assert.equal((await request('/app/access', { telegramInitData: signed(env.ADMIN_TELEGRAM_ID) })).data.isRoot, true);

@@ -2131,6 +2131,13 @@
 Выберите свой город	Choose your city	Wähle deinen Ort	Elige tu ciudad
 Выбрать город	Choose a city	Ort auswählen	Elegir ciudad
 Субботнее расписание	Sabbath schedule	Sabbatzeiten	Horario del sábado
+Снять субботнюю блокировку	Remove Sabbath restriction	Sabbat-Sperre aufheben	Quitar el bloqueo del sábado
+Вернуть субботнюю блокировку	Restore Sabbath restriction	Sabbat-Sperre wieder aktivieren	Restablecer el bloqueo del sábado
+Субботняя блокировка снята	Sabbath restriction removed	Die Sabbat-Sperre wurde aufgehoben	Se quitó el bloqueo del sábado
+Субботняя блокировка возвращена	Sabbath restriction restored	Die Sabbat-Sperre wurde wieder aktiviert	Se restableció el bloqueo del sábado
+Не удалось изменить субботнюю блокировку	Could not update the Sabbath restriction	Die Sabbat-Sperre konnte nicht geändert werden	No se pudo cambiar el bloqueo del sábado
+Некорректные данные для изменения субботней блокировки	Invalid Sabbath restriction settings	Ungültige Angaben zur Sabbat-Sperre	Datos no válidos para cambiar el bloqueo del sábado
+Пользователь не найден	User not found	Nutzer nicht gefunden	Usuario no encontrado
 Пауза с пятничного заката	Pauses at Friday sunset	Pause ab Sonnenuntergang am Freitag	Pausa desde la puesta de sol del viernes
 Открытие в субботний закат	Reopens at Saturday sunset	Wieder verfügbar ab Sonnenuntergang am Samstag	Reapertura al ponerse el sol el sábado
 На паузе	Paused	Pausiert	En pausa

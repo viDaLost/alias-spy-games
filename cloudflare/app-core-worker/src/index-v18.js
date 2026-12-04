@@ -104,6 +104,15 @@ export class UserStore extends V17UserStore {
     return result;
   }
 
+  async adminData({ actorId } = {}) {
+    const result = await super.adminData();
+    if (actorId && cleanAccessId(actorId) === this.ownerId()) {
+      const exemptions = this.sabbath.exemptUsers();
+      for (const user of result.users) user.sabbathExempt = exemptions.has(user.id);
+    }
+    return result;
+  }
+
   readUser(userId) {
     const user = super.readUser(userId);
     if (user) user.unifiedWallet = Boolean(this.sql.exec('SELECT unified_wallet FROM game_balances WHERE user_id = ?', userId).toArray()[0]?.unified_wallet);
@@ -134,6 +143,20 @@ export class UserStore extends V17UserStore {
       if (cleanAccessId(body.userId) !== this.ownerId()) return json({ok:false,error:'Только главный администратор'},403);
       await this.ensureMigrated();
       return json(this.sabbath.report(body.offset));
+    }
+    if (url.pathname === '/app-access/sabbath-exception') {
+      const actorId = cleanAccessId(body.actorId);
+      if (!actorId || actorId !== this.ownerId()) return json({ok:false,error:'Только главный администратор'},403);
+      const targetId = cleanAccessId(body.targetId);
+      if (!targetId || typeof body.exempt !== 'boolean') return json({ok:false,error:'Некорректные данные для изменения субботней блокировки'},400);
+      await this.ensureMigrated();
+      const changed = this.ctx.storage.transactionSync(() => this.getRow(targetId)
+        ? this.sabbath.setExempt(targetId, body.exempt) : null);
+      if (changed === null) return json({ok:false,error:'Пользователь не найден'},404);
+      if (changed) {
+        await this.adminAuditLog({ actorId, targetId, action: body.exempt ? 'sabbathExceptionGrant' : 'sabbathExceptionRevoke' });
+      }
+      return json({ok:true,exempt:body.exempt});
     }
     if (url.pathname === '/app-access/game-wallet') return json(await this.syncGameWallet({ userId: cleanAccessId(body.userId) }));
     if (url.pathname === '/app-access/widget-favorites') {
@@ -251,7 +274,8 @@ export default {
     const bibleWorld = request.method === 'POST' && ['/bible-world/access', '/bible-world/panorama'].includes(url.pathname);
     const azbuka = request.method === 'POST' && url.pathname.startsWith('/azbuka/');
     const check = url.pathname === '/app/access' && ['GET', 'POST'].includes(request.method);
-    const sabbath = request.method === 'POST' && ['/sabbath/confirm','/sabbath/report'].includes(url.pathname);
+    const sabbath = request.method === 'POST' && ['/sabbath/confirm','/sabbath/report','/sabbath/exception'].includes(url.pathname);
+    const sabbathException = sabbath && url.pathname === '/sabbath/exception';
     const legacyAccess = url.pathname === '/android/access' && request.method === 'GET';
     const sessionIssue = ['/admin/verify', '/web/session'].includes(url.pathname) && request.method === 'POST';
     if (!bibleWorld && !azbuka && !sabbath && !compat && !check && !legacyAccess && !sessionIssue && url.pathname !== '/android/room-relay') return coreV17.fetch(request, env, ctx);
@@ -261,10 +285,13 @@ export default {
       const body = request.method === 'POST' ? await request.clone().json() : {};
       const action = String(body?.payload?.action || '');
       const management = compat ? MANAGEMENT.get(action) : null;
-      const userId = await accessIdentity(request, body, env, { fresh: Boolean(management), optional: check || bibleWorld });
+      const userId = await accessIdentity(request, body, env, { fresh: Boolean(management || sabbathException), optional: check || bibleWorld });
       if (management) {
         if (userId !== String(env.ADMIN_TELEGRAM_ID || '')) throw accessError(403, 'Только главный администратор может снимать ограничения');
         return json(await accessStore(env, `/app-access/${management}`, { actorId: userId, targetId: body.payload.targetId }), 200, cors);
+      }
+      if (sabbathException) {
+        return json(await accessStore(env, '/app-access/sabbath-exception', { actorId: userId, targetId: body.targetId, exempt: body.exempt }), 200, cors);
       }
       const access = await accessStore(env, '/app-access/check', {
         userId, checkBotDialog: Boolean(body.telegramInitData && (check || bibleWorld || azbuka)), ...(check && typeof body.sabbathTimeZone === 'string' ? {sabbathTimeZone:body.sabbathTimeZone} : {}),

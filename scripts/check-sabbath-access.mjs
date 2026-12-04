@@ -301,6 +301,41 @@ async function search(p,query) {
   ok(p.requests.length===0&&p.timeRequests.length===1&&!p.w.document.querySelector('#sabbath-dialog'),'standalone verifies time without a location prompt');p.close();
 }
 {
+  const city = Clock.CITIES[0];
+  const paused = '2026-12-04T18:00Z';
+  const week = Clock.weekFor(Date.parse(paused), city.timeZone);
+  let profile = { city, place:city, week, confirmedWeek:0, exempt:false };
+  const p = await page({now:paused,loadApp:true,account:()=>({
+    allowed:()=>true,state:()=>({}),sabbathProfile:()=>profile,sabbathSignedIn:()=>true,
+  })});
+  const {w} = p;
+  const update = exempt => {
+    profile = {...profile,exempt};
+    w.dispatchEvent(new w.Event('app-access:sabbath'));
+  };
+  ok(!w.SabbathAccess.authorize('moses-nile'),'an unconfirmed account starts with the normal restrictions');
+  update(true);
+  ok(!w.SabbathAccess.status().mandatory && !w.document.querySelector('#sabbath-dialog'),'the exemption closes the required city prompt');
+  ok(Clock.GAME_IDS.every(game=>w.SabbathAccess.authorize(game)),'all Sabbath games can launch for the exempt account');
+  w.showGame('promised-land');
+  const frame = w.document.querySelector('iframe');
+  let reply;
+  frame.contentWindow.postMessage = data => { reply = data; };
+  w.dispatchEvent(new w.MessageEvent('message',{
+    source:frame.contentWindow,origin:w.location.origin,data:{type:'sabbath:request',game:'promised-land'},
+  }));
+  ok(reply?.allowed && reply.exempt,'the exemption is passed to the embedded game');
+  update(false);
+  ok(!w.document.querySelector('iframe') && !w.SabbathAccess.authorize('promised-land'),'revoking access closes a running restricted game');
+  ok(w.SabbathAccess.status().mandatory && w.SabbathAccess.status().city.name === city.name,'revoking resumes the saved schedule and weekly prompt');
+  p.close();
+}
+{
+  const guest = await page({local:{'sabbath-guest-week-v1':{exempt:true}}});
+  ok(!guest.w.SabbathAccess.authorize('moses-nile'),'local guest data cannot grant an account exemption');
+  guest.close();
+}
+{
   const p=await page({now:'2026-10-14T23:00Z',loadApp:true,city:Clock.CITIES[1]});
   p.w.showGame('promised-land');const frame=p.w.document.querySelector('iframe');let reply;frame.contentWindow.postMessage=data=>{reply=data;};
   p.w.dispatchEvent(new p.w.MessageEvent('message',{source:frame.contentWindow,origin:p.w.location.origin,data:{type:'sabbath:request',game:'promised-land'}}));

@@ -211,6 +211,7 @@ body[data-mode="admin"] #game-container {
 .admin-v2-user__save { border: 0; background: linear-gradient(135deg,#4f46e5,#2563eb); color: #fff; cursor: pointer; }
 .admin-v2-user__chat { border: 1px solid #bfdbfe; background: #eff6ff; color: #2563eb; }
 .admin-v2-user__chat.is-disabled { border-color: #e2e8f0; background: #f8fafc; color: #94a3b8; }
+.admin-v2-user__sabbath { grid-column: 1 / -1; cursor: pointer; }
 .admin-v2-user__ban { border: 1px solid #fecdd3; background: #fff1f2; color: #be123c; cursor: pointer; }
 .admin-v2-user__ban.is-restore { border-color: #bbf7d0; background: #ecfdf5; color: #047857; }
 .admin-v2-user__actions button:disabled { opacity: .58; cursor: wait; }

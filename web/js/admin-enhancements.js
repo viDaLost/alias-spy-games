@@ -5,6 +5,7 @@
   // delegated-admin-ui-hotfix-v1
   let delegatedAdmin = false;
   const PAGE_SIZE = 12;
+  const sabbathUpdates = new Set();
   const state = {
     users: [],
     query: "",
@@ -83,6 +84,7 @@
       bmtStars: safeNumber(user?.bmtStars, 0),
       unifiedWallet: user?.unifiedWallet === true,
       isBanned: isTrue(user?.isBanned),
+      sabbathExempt: typeof user?.sabbathExempt === "boolean" ? user.sabbathExempt : null,
     };
   }
 
@@ -197,6 +199,11 @@
     return history.map((game) => `<span class="admin-v2__history-chip">${escapeHTML(game)}</span>`).join("");
   }
 
+  function sabbathActionLabel(user) {
+    if (sabbathUpdates.has(user.id)) return "Подождите…";
+    return user.sabbathExempt ? "Вернуть субботнюю блокировку" : "Снять субботнюю блокировку";
+  }
+
   function renderUserCard(user) {
     const hasUsername = user.username && user.username !== "без_ника";
     const displayName = hasUsername ? `@${user.username}` : "Без username";
@@ -242,6 +249,8 @@
             ? `<a class="admin-v2-user__chat" href="${escapeHTML(user.link)}" target="_blank" rel="noopener">Открыть чат</a>`
             : '<span class="admin-v2-user__chat is-disabled">Чат недоступен</span>'}
           <button type="button" class="admin-v2-user__ban ${user.isBanned ? "is-restore" : ""}" data-toggle-ban="${escapeHTML(user.id)}" data-ban-value="${user.isBanned ? "false" : "true"}">${user.isBanned ? "Разблокировать" : "Заблокировать"}</button>
+          ${window.AdminRBAC?.state?.isRoot && user.sabbathExempt !== null
+            ? `<button type="button" class="admin-v2-user__chat admin-v2-user__sabbath" data-toggle-sabbath="${escapeHTML(user.id)}" ${sabbathUpdates.has(user.id) ? "disabled" : ""}>${sabbathActionLabel(user)}</button>` : ""}
         </div>
       </details>
       </article>
@@ -380,6 +389,33 @@
     }
   }
 
+  async function toggleSabbath(userId, button) {
+    const user = state.users.find((item) => item.id === userId);
+    if (!window.AdminRBAC?.state?.isRoot || typeof user?.sabbathExempt !== "boolean" || sabbathUpdates.has(userId)) return;
+    sabbathUpdates.add(userId);
+    button.disabled = true;
+    button.textContent = sabbathActionLabel(user);
+
+    try {
+      const { exempt } = await window.AppAccess.sabbathRequest("exception", {
+        targetId: userId, exempt: !user.sabbathExempt,
+      });
+      const current = state.users.find((item) => item.id === userId);
+      if (current) current.sabbathExempt = exempt;
+      if (window.AdminRBAC.state.userId === userId) void window.AppAccess.verify();
+      notify(exempt ? "Субботняя блокировка снята" : "Субботняя блокировка возвращена");
+    } catch (error) {
+      notify(error.message || "Не удалось изменить субботнюю блокировку", "error");
+    } finally {
+      sabbathUpdates.delete(userId);
+      const currentButton = document.querySelector(`[data-toggle-sabbath="${CSS.escape(userId)}"]`);
+      if (currentButton) {
+        currentButton.disabled = false;
+        currentButton.textContent = sabbathActionLabel(state.users.find((item) => item.id === userId));
+      }
+    }
+  }
+
   async function sendBroadcast(button) {
     const textarea = document.querySelector("[data-admin-broadcast]");
     const text = textarea?.value.trim() || "";
@@ -457,6 +493,8 @@
       if (banButton) {
         toggleBan(banButton.dataset.toggleBan, banButton.dataset.banValue === "true", banButton);
       }
+      const sabbathButton = event.target.closest("[data-toggle-sabbath]");
+      if (sabbathButton) toggleSabbath(sabbathButton.dataset.toggleSabbath, sabbathButton);
     });
   }
 

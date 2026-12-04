@@ -23,6 +23,7 @@ const users = ['anna_k', 'petr_i', 'maria_s', 'guest_9921'].map((username, index
   wsStars: index * 11,
   swLevel: index,
   isBanned: index === 3,
+  sabbathExempt: false,
   lastGames: '[]',
 }));
 
@@ -77,6 +78,13 @@ await page.route('https://telegram.org/**', (route) => route.fulfill({
 function backendReply(route) {
   const request = route.request();
   const body = `${request.postData() || ''}${request.url()}`;
+  if (request.url().endsWith('/sabbath/exception')) {
+    const {targetId,exempt} = request.postDataJSON();
+    const user = users.find(user => user.id === targetId);
+    if (!user || typeof exempt !== 'boolean') return route.fulfill({ status:400, json:{ok:false} });
+    user.sabbathExempt = exempt;
+    return route.fulfill({ json:{ok:true,exempt}, headers:{'Access-Control-Allow-Origin':'*'} });
+  }
   if (request.url().endsWith('/sabbath/report')) return route.fulfill({
     json: {ok:true,from:1795514400000,until:1798106400000,offset:0,previous:null,next:null,
       users:[{id:'555555555',username:'audit-player',city:'Берлин',timeZone:'Europe/Berlin',changes:2,lastChange:1796160000000,pending:false}]},
@@ -153,6 +161,20 @@ if (!(await page.locator('.admin-v2-user').first().isVisible())) {
 if (!(await page.locator('.admin-v2__toolbar').first().isVisible())) {
   await fail('the users tab does not show the search and filter toolbar');
 }
+
+const player = users[1];
+const search = page.locator('[data-admin-search]');
+await search.fill(player.id);
+const card = page.locator(`[data-admin-user="${player.id}"]`);
+await card.locator('summary').click();
+const sabbathAction = card.locator('[data-toggle-sabbath]');
+await sabbathAction.filter({hasText:'Снять субботнюю блокировку'}).click();
+await sabbathAction.filter({hasText:'Вернуть субботнюю блокировку'}).waitFor();
+if (!player.sabbathExempt || users[0].sabbathExempt) await fail('the wrong user received the Sabbath exemption');
+await sabbathAction.click();
+await sabbathAction.filter({hasText:'Снять субботнюю блокировку'}).waitFor();
+if (player.sabbathExempt) await fail('the Sabbath rule was not restored');
+await search.fill('');
 
 // Filtering re-renders the whole panel. The chosen tab has to survive that, otherwise
 // every filter click throws the admin back to the overview.
