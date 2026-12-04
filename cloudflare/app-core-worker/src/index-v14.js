@@ -105,7 +105,7 @@ async function handleExtendedAdminCompat(request, env, body, payload, action, co
     const role = await requireAdminRole(store, actorId);
 
     if (action === 'getAdminData') {
-      const data = await callStore(store, '/admin-data', {});
+      const data = await callStore(store, '/admin-data', { actorId });
       const ids = Array.isArray(data.users) ? data.users.map((user) => cleanUserId(user?.id)).filter(Boolean) : [];
       const brief = ids.length ? await callStore(store, '/admin-users-brief-v2', { ids }) : { users: [] };
       const byId = new Map((brief.users || []).map((user) => [cleanUserId(user?.id), user]));

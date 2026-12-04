@@ -84,6 +84,7 @@
     const now = trustedNow();
     const account = window.AppAccess?.sabbathProfile?.();
     const signedIn = window.AppAccess?.sabbathSignedIn?.() === true;
+    const exempt = (signedIn && account?.exempt === true) || standalone?.parentExempt === true;
     const profile = account || (!signedIn ? guestWeek : null);
     const selectedCity = profile?.city || savedCity;
     const preserved = profile?.effectiveUntil && (now === null || now < profile.effectiveUntil);
@@ -95,8 +96,8 @@
     const confirmedWeek = profile?.confirmedWeek || 0;
     // The public clock can respond before the signed-in player's saved confirmation.
     const due = signedIn ? (account ? week ?? account.week : 0) : Math.max(week || 0, seenPendingWeek);
-    const mandatory = topLevel && due >= Clock.FIRST_WEEK && due > confirmedWeek;
-    return {...schedule,now,city:place,week,mandatory,confirmedWeek,signedIn,citySelected:Boolean(selectedCity),
+    const mandatory = !exempt && topLevel && due >= Clock.FIRST_WEEK && due > confirmedWeek;
+    return {...schedule,allowed:exempt || schedule.allowed,exempt,now,city:place,week,mandatory,confirmedWeek,signedIn,citySelected:Boolean(selectedCity),
       selectedCity,lockedUntil:profile?.lockedUntil || 0};
   }
   function notifyCityChange() { window.dispatchEvent(new Event('sabbath:city-change')); }
@@ -374,7 +375,8 @@
   function sendStatus(frame) {
     if(!frame||!restricted(document.body.dataset.currentGame))return;
     const state=status();frame.contentWindow?.postMessage({type:'sabbath:status',game:document.body.dataset.currentGame,
-      city:state.city,citySelected:!state.city.automatic,now:state.now,allowed:state.allowed,reason:state.reason,start:state.start,end:state.end,nextChange:state.allowed?state.start:state.nextChange},new URL(frame.src,location.href).origin);
+      city:state.city,citySelected:!state.city.automatic,now:state.now,allowed:state.allowed,exempt:state.exempt,
+      reason:state.reason,start:state.start,end:state.end,nextChange:state.allowed?state.start:state.nextChange},new URL(frame.src,location.href).origin);
   }
   function check() {
     clearTimeout(timer);const state=status(),active=document.body?.dataset.currentGame;
@@ -390,7 +392,7 @@
       writeLocal(PENDING_WEEK,0);
     }
     if (state.mandatory && modal?.dataset.mandatory !== 'true') present(null,true);
-    if (!state.mandatory && !saving && !pendingGame && modal?.dataset.mandatory === 'true') close();
+    if (!state.mandatory && !saving && (!pendingGame || state.exempt) && modal?.dataset.mandatory === 'true') close();
     if(standalone&&!standalone.bridgePending&&!state.allowed){
       if (standalone.started) {
         standalone.started = false;
@@ -444,7 +446,7 @@
     if(added)check();
   }
   async function waitForAccess(game) {
-    standalone={game,started:false,bridgePending:true};
+    standalone={game,started:false,bridgePending:true,parentExempt:false};
     if(window.parent!==window) {
       let expected;try{expected=new URL(document.referrer).origin;}catch{}
       if(PARENT_ORIGINS.has(expected)||expected===location.origin)await new Promise(resolve=>{
@@ -453,6 +455,7 @@
           const incoming = event.data.city;
           const chosen = incoming?.automatic ? Clock.referenceCity(incoming.timeZone) : cleanCity(incoming);
           if (!chosen) return;
+          standalone.parentExempt = event.data.exempt === true;
           city=chosen;savedCity=event.data.citySelected?chosen:null;
           if (Number.isFinite(event.data.now) && (trustedNow() === null || standalone.bridgePending)) {
             const monotonic = performance.now();

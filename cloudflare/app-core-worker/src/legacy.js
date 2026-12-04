@@ -113,7 +113,7 @@ export class UserStore extends DurableObject {
     if (url.pathname === '/access' && request.method === 'POST') return json(await this.accessStatus(body));
     if (url.pathname === '/import' && request.method === 'POST') return json(await this.importUsers(body.users));
     if (url.pathname === '/admin-update' && request.method === 'POST') return json(await this.adminUpdate(body.updateData));
-    if (url.pathname === '/admin-data' && request.method === 'POST') return json(await this.adminData());
+    if (url.pathname === '/admin-data' && request.method === 'POST') return json(await this.adminData(body));
     if (url.pathname === '/meta' && request.method === 'POST') return json(await this.meta());
 
     return json({ ok: false, error: 'Not found' }, 404);

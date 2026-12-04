@@ -35,10 +35,30 @@ export class SabbathUserStore {
       revision INTEGER NOT NULL DEFAULT 0,
       last_change INTEGER
     )`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS sabbath_exemptions (
+      user_id TEXT PRIMARY KEY REFERENCES users(telegram_id) ON DELETE CASCADE
+    )`);
   }
 
   read(id) {
-    return this.sql.exec('SELECT * FROM sabbath_preferences WHERE user_id = ?',id).toArray()[0];
+    return this.sql.exec(`SELECT p.*, e.user_id IS NOT NULL AS exempt
+      FROM sabbath_preferences p LEFT JOIN sabbath_exemptions e ON e.user_id = p.user_id
+      WHERE p.user_id = ?`,id).toArray()[0];
+  }
+
+  exemptUsers() {
+    return new Set(this.sql.exec('SELECT user_id FROM sabbath_exemptions').toArray().map(row => row.user_id));
+  }
+
+  setExempt(userId, exempt) {
+    const query = exempt
+      ? 'INSERT OR IGNORE INTO sabbath_exemptions (user_id) VALUES (?) RETURNING user_id'
+      : 'DELETE FROM sabbath_exemptions WHERE user_id = ? RETURNING user_id';
+    const changed = this.sql.exec(query, userId).toArray().length > 0;
+    if (changed) {
+      this.sql.exec('UPDATE sabbath_preferences SET revision = revision + 1 WHERE user_id = ?', userId);
+    }
+    return changed;
   }
 
   view(row, now) {
@@ -51,6 +71,7 @@ export class SabbathUserStore {
     const phase = Clock.state(now,place);
     const locked = now < row.locked_until || phase.cityFrozen || !phase.allowed;
     return { city, place, week, revision:row.revision, confirmedWeek:row.confirmed_week, pending, editable:pending || !locked, lockedUntil:row.locked_until,
+      exempt:row.exempt === 1,
       effectiveUntil:carrying ? row.previous_until : null };
   }
 
