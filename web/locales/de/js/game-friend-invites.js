@@ -27,6 +27,7 @@
     */
     'twelve-tribes': {
       title: 'Zwölf Stämme',
+      addFriends: true,
       actionSelector: '.tt-friend-slot',
       roomSelector: '.tt-room-code',
       storageKey: 'tt_room_id',
@@ -39,8 +40,9 @@
   let timer = 0;
   let activeGame = '';
   let activeRoom = '';
-  let loading = false;
+  let pickerSession = 0;
   const sent = new Set();
+  const sending = new Set();
 
   function initData() {
     return String(window.Telegram?.WebApp?.initData || window.TelegramLaunchContext?.getInitData?.() || '');
@@ -127,7 +129,9 @@
     if (!config || !normalizedRoom) return;
     activeGame = game;
     activeRoom = normalizedRoom;
+    const session = ++pickerSession;
     sent.clear();
+    sending.clear();
 
     const node = ensureOverlay();
     node.classList.add('is-open');
@@ -139,19 +143,20 @@
     renderLoading();
 
     try {
-      loading = true;
       const profile = window.PlayerSocial?.refresh
         ? await window.PlayerSocial.refresh()
         : await api('profileBootstrap');
-      renderFriends(profile?.friends || []);
+      if (session === pickerSession) renderFriends(profile?.friends || []);
     } catch (error) {
-      renderError(error);
-    } finally {
-      loading = false;
+      if (session === pickerSession) renderError(error);
     }
   }
 
-  function closePicker() {
+  function closePicker(game) {
+    if (typeof game === 'string' && activeGame !== game) return;
+    pickerSession += 1;
+    activeGame = '';
+    activeRoom = '';
     overlay?.classList.remove('is-open');
     document.body.classList.remove('friend-invite-open');
   }
@@ -169,7 +174,8 @@
     const content = contentNode();
     if (!content) return;
     const list = Array.isArray(friends) ? friends : [];
-    if (!list.length) {
+    const canAdd = GAMES[activeGame]?.addFriends;
+    if (!list.length && !canAdd) {
       content.innerHTML = `\n        <div class="friend-invite-empty">\n          <div class="friend-invite-empty-icon">♡</div>\n          <b>Füge zuerst Freunde hinzu</b>\n          <span>Öffne dein Profil und suche einen Spieler anhand von @username oder Telegram ID — danach erscheint er hier.</span>\n          <button type="button" data-open-friends>Freundesliste öffnen</button>\n        </div>`;
       content.querySelector('[data-open-friends]')?.addEventListener('click', () => {
         closePicker();
@@ -178,44 +184,116 @@
       return;
     }
 
-    content.innerHTML = `\n      <div class="friend-invite-intro"><b>Wen möchtest du einladen?</b><span>Der Bot sendet eine private Einladung, die direkt den Raum öffnet.</span></div>\n      <div class="friend-invite-list">${list.map(friendRow).join('')}</div>`;
-    content.querySelectorAll('[data-invite-friend]').forEach((button) => {
-      button.addEventListener('click', () => inviteFriend(button));
+    content.innerHTML = `
+      ${canAdd ? `<form class="friend-invite-search" data-invite-search>\n        <label for="friend-invite-query">Freund hinzufügen</label>\n        <div><input id="friend-invite-query" name="query" type="search" maxlength="80"\n          autocomplete="off" autocapitalize="off" placeholder="@username oder Telegram ID" required />\n        <button type="submit">Finden</button></div>\n        <div class="friend-invite-search-result" data-invite-result aria-live="polite"></div>\n      </form>` : ''}\n      <div class="friend-invite-intro"><b>Wen möchtest du einladen?</b><span>Бот пришлёт другу ссылку на комнату в Telegram.</span></div>\n      <div class="friend-invite-list" data-invite-list></div>`;
+    const people = new Map(list.map((friend) => [String(friend.id), friend]));
+    const rows = content.querySelector('[data-invite-list]');
+    const paintList = () => {
+      rows.innerHTML = people.size ? [...people.values()].map((friend) => personRow(friend)).join('')
+        : '<p class="friend-invite-list-empty">Hinzugefügte Freunde erscheinen hier.</p>';
+      rows.querySelectorAll('[data-invite-friend]').forEach((button) => {
+        button.addEventListener('click', () => inviteFriend(button));
+        paintInviteButton(button);
+      });
+    };
+    paintList();
+    content.querySelector('[data-invite-search]')?.addEventListener('submit', (event) => {
+      event.preventDefault();
+      searchPlayer(event.currentTarget, (friend) => {
+        people.set(String(friend.id), friend);
+        paintList();
+      });
     });
   }
 
-  function friendRow(friend = {}) {
+  function personRow(friend = {}, adding = false) {
     const id = String(friend.id || '');
     const name = displayName(friend);
     const sub = friend.username ? `@${friend.username}` : `ID ${id}`;
     return `<article class="friend-invite-person">
       <span class="friend-invite-avatar">${escapeHtml(initials(name))}</span>
       <span class="friend-invite-person-info"><b>${escapeHtml(name)}</b><small>${escapeHtml(sub)}</small></span>
-      <button type="button" data-invite-friend="${escapeHtml(id)}">Einladen</button>\n    </article>`;
+      <button type="button" ${adding ? 'data-invite-add' : 'data-invite-friend'}="${escapeHtml(id)}"
+        >${adding ? 'Hinzufügen' : 'Einladen'}</button>
+    </article>`;
+  }
+
+  async function searchPlayer(form, addToList) {
+    const session = pickerSession;
+    const input = form.elements.query;
+    const submit = form.querySelector('button[type="submit"]');
+    const result = form.querySelector('[data-invite-result]');
+    const query = input.value.trim();
+    if (!query || submit.disabled) return;
+    submit.disabled = true;
+    result.textContent = 'Spieler wird gesucht…';
+    try {
+      const { found, user } = await api('profileSearch', { query });
+      if (session !== pickerSession) return;
+      if (!found || !user?.id) {
+        result.textContent = 'Spieler nicht gefunden. Er muss die Bibelspiele mindestens einmal öffnen.';
+      } else if (user.isSelf) {
+        result.textContent = 'Das ist dein Profil.';
+      } else if (user.isBanned) {
+        result.textContent = 'Профиль недоступен.';
+      } else if (user.isFriend) {
+        addToList(user);
+        result.textContent = 'Dieser Spieler steht bereits auf deiner Freundesliste.';
+      } else {
+        result.innerHTML = personRow(user, true);
+        result.querySelector('[data-invite-add]').addEventListener('click', async (event) => {
+          const button = event.currentTarget;
+          button.disabled = submit.disabled = true;
+          try {
+            const added = await api('profileAddFriend', { friendId: String(user.id) });
+            if (session !== pickerSession) return;
+            addToList(added.friend || user);
+            result.textContent = `${displayName(user)} steht jetzt auf deiner Freundesliste.`;
+            input.value = '';
+            window.PlayerSocial?.refresh?.().catch(() => {});
+          } catch (error) {
+            if (session === pickerSession) showInlineError(error?.message || error);
+          } finally {
+            button.disabled = submit.disabled = false;
+          }
+        });
+      }
+    } catch (error) {
+      if (session === pickerSession) result.textContent = error?.message || 'Spieler konnte nicht gefunden werden';
+    } finally {
+      submit.disabled = false;
+    }
+  }
+
+  function paintInviteButton(button) {
+    const id = button.dataset.inviteFriend;
+    button.disabled = sending.has(id) || sent.has(id);
+    button.classList.toggle('is-loading', sending.has(id));
+    button.classList.toggle('is-sent', sent.has(id));
+    button.textContent = sending.has(id) ? 'Wird gesendet…' : sent.has(id) ? 'Gesendet ✓' : 'Einladen';
   }
 
   async function inviteFriend(button) {
     const friendId = String(button?.dataset?.inviteFriend || '');
     if (!friendId || !activeGame || !activeRoom || button.disabled || sent.has(friendId)) return;
-    const oldText = button.textContent;
-    button.disabled = true;
-    button.classList.add('is-loading');
-    button.textContent = 'Wird gesendet…';
+    const session = pickerSession;
+    sending.add(friendId);
+    paintInviteButton(button);
     try {
       await api('profileInviteFriend', {
         friendId,
         game: activeGame,
         room: activeRoom,
       });
-      sent.add(friendId);
-      button.classList.remove('is-loading');
-      button.classList.add('is-sent');
-      button.textContent = 'Gesendet ✓';
+      if (session === pickerSession) sent.add(friendId);
     } catch (error) {
-      button.disabled = false;
-      button.classList.remove('is-loading');
-      button.textContent = oldText;
-      showInlineError(error?.message || error);
+      if (session === pickerSession) showInlineError(error?.message || error);
+    } finally {
+      if (session === pickerSession) {
+        sending.delete(friendId);
+        const row = contentNode()?.querySelector(`[data-invite-friend="${CSS.escape(friendId)}"]`);
+        if (row) paintInviteButton(row);
+      }
     }
   }
 
@@ -244,13 +322,17 @@
 
   async function shareFallback() {
     if (!activeGame || !activeRoom) return;
+    const game = activeGame;
+    const room = activeRoom;
+    const session = pickerSession;
     const button = overlay?.querySelector('[data-invite-share]');
     if (button) button.disabled = true;
     try {
-      const inviteUrl = await window.RoomInvite?.getShareUrl?.(activeGame, activeRoom);
+      const inviteUrl = await window.RoomInvite?.getShareUrl?.(game, room);
+      if (session !== pickerSession) return;
       if (!inviteUrl) throw new Error('Link konnte nicht erstellt werden');
-      const title = GAMES[activeGame]?.title || 'Bibelspiele';
-      const text = `${title} · Raum ${activeRoom}`;
+      const title = GAMES[game]?.title || 'Bibelspiele';
+      const text = `${title} · Raum ${room}`;
       const telegramShare = `https://t.me/share/url?url=${encodeURIComponent(inviteUrl)}&text=${encodeURIComponent(text)}`;
       const tg = window.Telegram?.WebApp;
       if (typeof tg?.openTelegramLink === 'function') tg.openTelegramLink(telegramShare);

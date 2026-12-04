@@ -2525,3 +2525,40 @@
 В чате нажмите «Начать», затем вернитесь к игре. Если чат уже открыт, отправьте	Press Start in the chat, then return to the game. If the chat is already open, send	Tippe im Chat auf Start und kehre zum Spiel zurück. Wenn der Chat bereits offen ist, sende	Pulsa Iniciar en el chat y vuelve al juego. Si el chat ya está abierto, envía
 Проверить ещё раз	Check again	Erneut prüfen	Volver a comprobar
 Начните диалог с ботом	Start a chat with the bot	Starte einen Chat mit dem Bot	Inicia un chat con el bot
+
+# Twelve Tribes table and lobby
+Добавить друга	Add a friend	Freund hinzufügen	Añadir a un amigo
+Бот пришлёт другу ссылку на комнату в Telegram.	The bot will send your friend a room link on Telegram.	Der Bot sendet deinem Freund den Raumlink in Telegram.	El bot enviará a tu amigo el enlace de la sala por Telegram.
+Здесь появятся добавленные друзья.	Friends you add will appear here.	Hinzugefügte Freunde erscheinen hier.	Aquí aparecerán los amigos que añadas.
+Игрок не найден. Он должен хотя бы раз открыть «Библейские игры».	Player not found. They need to open Bible Games at least once.	Spieler nicht gefunden. Er muss die Bibelspiele mindestens einmal öffnen.	No se encontró al jugador. Debe abrir Juegos bíblicos al menos una vez.
+Это ваш профиль.	This is your profile.	Das ist dein Profil.	Este es tu perfil.
+Этот игрок уже у вас в друзьях.	This player is already on your friends list.	Dieser Spieler steht bereits auf deiner Freundesliste.	Este jugador ya está en tu lista de amigos.
+теперь в списке друзей.	is now on your friends list.	steht jetzt auf deiner Freundesliste.	ya está en tu lista de amigos.
+Не удалось найти игрока	Could not find the player	Spieler konnte nicht gefunden werden	No se pudo encontrar al jugador
+Войдите через Telegram, чтобы пригласить друзей	Sign in through Telegram to invite friends	Melde dich über Telegram an, um Freunde einzuladen	Inicia sesión con Telegram para invitar amigos
+Комната не найдена	Room not found	Raum nicht gefunden	No se encontró la sala
+Колода	Draw pile	Nachziehstapel	Mazo
+Сыгранные карты	Discard pile	Ablagestapel	Pila de descarte
+Текущий стан	Current camp	Aktuelles Lager	Campamento actual
+Карты в руке	Cards in hand	Handkarten	Cartas en mano
+Взять	Draw	Ziehen	Robar
+Передать ход	End turn	Zug beenden	Pasar turno
+Перебить!	Call out!	Aufdecken!	¡Señalar!
+Шабат!	Shabbat!	Schabbat!	¡Shabat!
+Шабат готов	Shabbat ready	Schabbat bereit	Shabat preparado
+Ваши карты:	Your cards:	Deine Karten:	Tus cartas:
+По часовой	Clockwise	Im Uhrzeigersinn	Sentido horario
+Против часовой	Counterclockwise	Gegen den Uhrzeigersinn	Sentido antihorario
+Вы наблюдаете за партией	You are watching the game	Du siehst beim Spiel zu	Estás viendo la partida
+Следующий ход ваш	You play next	Du bist als Nächstes dran	Tú juegas después
+Дождитесь своего хода	Wait for your turn	Warte, bis du dran bist	Espera tu turno
+Сыграйте взятую карту или передайте ход	Play the drawn card or end your turn	Spiele die gezogene Karte oder beende deinen Zug	Juega la carta robada o pasa el turno
+Карта не подходит. Передайте ход	The card cannot be played. End your turn.	Die Karte passt nicht. Beende deinen Zug.	La carta no encaja. Pasa el turno.
+Выберите подсвеченную карту	Choose a highlighted card	Wähle eine markierte Karte	Elige una carta resaltada
+Нечем ходить	No playable cards	Keine passende Karte	No hay cartas válidas
+возьмите карту	draw a card	ziehe eine Karte	roba una carta
+Сыграть ещё раз	Play again	Erneut spielen	Volver a jugar
+Готовим раздачу…	Dealing…	Karten werden verteilt…	Repartiendo cartas…
+Новую раздачу начинает хозяин комнаты	The host starts the next deal	Der Gastgeber startet die nächste Runde	El anfitrión inicia la siguiente ronda
+Вы заняли первое место	You came first	Du hast den ersten Platz belegt	Quedaste en primer lugar
+Первое место	First place	Erster Platz	Primer lugar

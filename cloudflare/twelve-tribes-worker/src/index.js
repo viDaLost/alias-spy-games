@@ -167,7 +167,12 @@ export class TwelveTribesRoom extends DurableObject {
     this.pollingRateLimits = new Map();
     this.pollingActionIds = new Map();
     this.ctx.blockConcurrencyWhile(async () => {
-      this.room = reviveGame((await this.ctx.storage.get('room')) || null);
+      const saved = (await this.ctx.storage.get('room')) || null;
+      const version = saved?.version;
+      this.room = reviveGame(saved);
+      if (this.room && this.room.version !== version) {
+        await this.ctx.storage.put('room', forStorage(this.room));
+      }
     });
   }
 
@@ -271,7 +276,8 @@ export class TwelveTribesRoom extends DurableObject {
     const attachment = webSocket.deserializeAttachment() || {};
     const playerId = String(attachment.playerId || '');
     if (!await allowAppSocket(this.env, webSocket, playerId)) return;
-    if (!playerId || !this.room) return this.sendError(webSocket, 'Сессия комнаты недоступна', 'NO_SESSION');
+    if (!this.room) return this.sendError(webSocket, 'Комната не найдена', 'ROOM_NOT_FOUND');
+    if (!playerId) return this.sendError(webSocket, 'Сессия комнаты недоступна', 'NO_SESSION');
     const now = Date.now();
 
     if (payload.type === 'ping') {
@@ -299,7 +305,7 @@ export class TwelveTribesRoom extends DurableObject {
   }
 
   async applyAction(playerId, action, data, now) {
-    if (!this.room) throw Object.assign(new Error('Сессия комнаты недоступна'), { code: 'NO_SESSION' });
+    if (!this.room) throw Object.assign(new Error('Комната не найдена'), { code: 'ROOM_NOT_FOUND' });
     await this.maybeStep(now);
     if (!this.room) throw Object.assign(new Error('Комната закрыта'), { code: 'ROOM_CLOSED' });
 

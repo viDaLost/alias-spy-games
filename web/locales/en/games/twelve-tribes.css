@@ -21,8 +21,8 @@
   --reuben: #1d4ed8;
   --ephraim: #15803d;
   --dan: #b7791f;
-  --felt: #16613f;
-  --felt-deep: #0e4a30;
+  --felt: #23465d;
+  --felt-deep: #121f37;
 
   width: min(100%, 720px);
   margin: 0 auto;
@@ -52,7 +52,7 @@
   gap: 14px;
   box-shadow: 0 10px 28px -18px rgba(17, 24, 39, .45);
 }
-.tt-setup h2 { margin: 0; font-size: 22px; }
+.tt-setup h2 { margin: 0; font-size: 22px; color: var(--ink, #162139); letter-spacing: -.025em; }
 .tt-setup p { margin: 0; color: var(--ink-soft, #667085); font-size: 14.5px; line-height: 1.45; }
 .tt-choice { display: flex; flex-direction: column; gap: 7px; }
 .tt-choice > span { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-soft, #667085); }
@@ -85,7 +85,10 @@
   свечением, а не движением: движущаяся кнопка уезжает из-под пальца.
 */
 .tt-btn--call {
-  background: var(--warning, #f59e0b); color: #1f2937;
+  background: linear-gradient(180deg, #ffe2a3, #eab362);
+  color: #35220d;
+}
+.tt-btn--call:not(:disabled):not([aria-pressed="true"]) {
   animation: tt-glow 1.1s ease-in-out infinite;
 }
 @keyframes tt-glow {
@@ -191,12 +194,9 @@
   важнее разговора, но и разговор терять нельзя.
 */
 .tt-chat-fab {
-  position: absolute; z-index: 20; right: 8px; top: 8px;
-  border: 0; border-radius: 999px; padding: 7px 14px;
-  background: rgba(15, 23, 42, .78); color: #f8fafc;
-  font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer;
-  box-shadow: 0 8px 18px -10px rgba(0, 0, 0, .8);
+  order: 1;
 }
+.tt-topbar [data-menu] { order: 2; }
 .tt-chat-badge {
   display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 6px;
   border-radius: 999px; background: var(--warning, #f59e0b); color: #1f2937;
@@ -211,40 +211,99 @@
   «В меню», уже занявшей её место, выходя из партии, которую не думал бросать.
   Свой угол избавляет кнопку выхода от чужого исчезновения рядом.
 */
-.tt-topbar { display: flex; justify-content: flex-end; }
-.tt-exit {
-  min-height: 34px; padding: 0 14px;
-  border-radius: 999px; border: 1px solid rgba(99, 102, 241, .3);
-  background: var(--surface-strong, #fff); color: var(--ink, #111827);
-  font: inherit; font-weight: 700; font-size: 12.5px; cursor: pointer;
+.tt-play {
+  width: min(100%, 840px);
+  min-height: min(76svh, 710px);
+  padding: clamp(8px, 2vw, 18px);
+  border: 1px solid #293b56;
+  border-radius: 26px;
+  background: radial-gradient(80% 130% at 45% 0%, #243650, #10192b 78%);
+  box-shadow: 0 20px 50px -30px #081529;
+  color: #f1f5ff;
 }
-.tt-exit:active { transform: translateY(1px); }
+.tt-topbar {
+  display: flex; align-items: center; gap: 6px;
+  min-width: 0;
+}
+.tt-heading { flex: 1; min-width: 0; padding-inline: 5px; }
+body[data-mode="game"] #game-container .tt-heading h2:first-child {
+  margin: 0;
+  color: #f5f3ed;
+  font: 700 clamp(17px, 3vw, 26px)/1.1 Georgia, serif;
+  text-align: left;
+}
+.tt-topbar .tt-link-state {
+  padding: 0;
+  font-size: 11px;
+  color: #bfd0e5;
+  background: none;
+}
+.tt-topbar .tt-link-state:empty { display: none; }
+.tt-exit, .tt-chat-fab {
+  flex: 0 0 auto; min-height: 42px; padding: 0 clamp(8px, 1.6vw, 16px);
+  border-radius: 11px; border: 1px solid #425572;
+  background: linear-gradient(180deg, #344763, #222e47); color: #f1f5ff;
+  font: inherit; font-weight: 650; font-size: 12px; cursor: pointer;
+  box-shadow: inset 0 1px 0 #ffffff17, 0 2px 3px #0e162a;
+}
+.tt-exit:active, .tt-chat-fab:active { transform: translateY(1px); }
+.tt-play button:focus-visible { outline: 2px solid #ffc978; outline-offset: 3px; }
 
 /* ——— стол ——— */
-/*
-   Сукно. Карточная игра без стола читается как список кнопок: карта должна
-   лежать на чём-то, иначе она не карта. Тёмная зелень выбрана не для красоты —
-   на ней разом читаются все четыре масти, включая золотую, которая на белом
-   фоне теряется.
-*/
 .tt-table {
   position: relative;
-  /*
-    Сукно тянется на всё свободное место: доска и рука по краям экрана, а
-    между ними пустая светлая полоса выглядела дырой в столе. Колода со
-    сбросом при этом остаются посередине — там, где им и место.
-  */
-  flex: 1 1 auto; justify-content: space-between;
+  flex: 1 1 auto;
+  justify-content: space-between;
+  isolation: isolate;
+  overflow: hidden;
   background:
-    radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, .14), transparent 62%),
-    linear-gradient(180deg, var(--felt), var(--felt-deep));
-  border-radius: 22px;
-  padding: 12px 12px 14px;
+    radial-gradient(ellipse at 50% 46%, #597c982a, transparent 75%),
+    #111c2e;
+  border: 1px solid #3c526b;
+  border-radius: 20px;
+  padding: 10px clamp(8px, 2.4vw, 18px) 8px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), 0 16px 34px -22px rgba(17, 24, 39, .7);
+  gap: 9px;
+  box-shadow: inset 0 1px 2px #ffffff15, 0 8px 16px #0a162b80;
   color: #f8fafc;
+}
+
+.tt-table::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 9% 1.5% 11%;
+  transform: perspective(630px) rotateX(24deg);
+  border: 3px solid #8e7456;
+  border-radius: 24% / 38%;
+  background:
+    repeating-linear-gradient(45deg, #d6e5f906 0 1px, transparent 1px 4px),
+    radial-gradient(ellipse at 50% 34%, #5283a1 0%, var(--felt) 54%, var(--felt-deep) 100%);
+  box-shadow:
+    inset 0 0 0 5px #101f36a0, inset 0 0 0 6px #caa97666, inset 0 0 42px #121f37c4,
+    0 5px 0 #4e3b2e, 0 11px 0 #282733, 0 18px 22px #080f1cc7;
+  pointer-events: none;
+}
+.tt-stage-head {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  min-height: 30px;
+}
+.tt-turn, .tt-direction {
+  display: inline-flex; align-items: center; gap: 7px;
+  border: 1px solid #738aaa68; border-radius: 999px;
+  background: #101c31dc; color: #e8f0fd;
+  padding: 4px 11px;
+  font-size: 13px;
+}
+.tt-direction { min-width: 30px; justify-content: center; padding-inline: 0; font-size: 16px; }
+.tt-play[data-turn="you"] .tt-turn {
+  border-color: #f2c07f; background: #f1cd92; color: #38290f;
+  box-shadow: 0 3px 12px #f4ca7a30;
+}
+.tt-turn::before {
+  content: ''; width: 7px; height: 7px; flex: 0 0 auto;
+  border-radius: 50%; background: currentColor;
 }
 
 /*
@@ -262,17 +321,19 @@
 .tt-foes { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; align-items: stretch; }
 .tt-foe {
   flex: 0 1 118px; min-width: 84px;
-  background: rgba(255, 255, 255, .1);
-  border: 1px solid rgba(255, 255, 255, .18);
+  background: linear-gradient(180deg, #2d435bf5, #17273de8);
+  border: 1px solid #6c84985e;
   border-radius: 14px; padding: 6px 8px;
   display: grid; gap: 2px; justify-items: center;
   font-size: 13px; position: relative;
   transform: translateY(calc(var(--away, 0) * var(--away, 0) * 9px));
-  transition: background .2s ease, border-color .2s ease, transform .3s cubic-bezier(.2, .7, .3, 1);
+  box-shadow: 0 3px 0 #0b15248c;
+  transition: border-color .2s ease, transform .3s cubic-bezier(.2, .7, .3, 1);
 }
 .tt-foe.is-turn {
-  background: rgba(255, 255, 255, .24); border-color: rgba(255, 255, 255, .55);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, .25), 0 10px 20px -14px rgba(0, 0, 0, .9);
+  background: linear-gradient(180deg, #384e66, #243950);
+  border-color: #ffce8b;
+  box-shadow: 0 0 0 1px #ebbf7360, 0 7px 16px #0c1a31c9;
 }
 /*
   Своё место — первое в ряду и отмечено пунктиром: очередь начинается здесь.
@@ -300,14 +361,17 @@
 */
 .tt-foe.is-done { opacity: .55; border-style: dashed; }
 .tt-foe.is-done .tt-foe-cards { display: none; }
-.tt-foe.is-next { border-color: rgba(245, 158, 11, .75); }
+.tt-foe.is-next:not(.is-turn) { border-color: #bfb09282; }
 .tt-foe.is-next .tt-order { background: var(--warning, #f59e0b); color: #1f2937; }
 .tt-foe-tag {
   font-size: 10px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase;
   opacity: .75; line-height: 1.1; text-align: center;
 }
 .tt-foe.is-next .tt-foe-tag { color: var(--warning, #f59e0b); opacity: 1; }
-.tt-foe b { font-size: 13.5px; font-weight: 700; line-height: 1.1; }
+.tt-foe b {
+  max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  font-size: 13.5px; font-weight: 700; line-height: 1.1;
+}
 .tt-foe-meta { font-size: 11.5px; opacity: .82; }
 /* Карты соперника — веером рубашками к столу: у них тоже рука, а не счётчик. */
 .tt-foe-cards { display: flex; margin: 1px 0 0; }
@@ -396,8 +460,25 @@
 }
 
 /* ——— колода и сброс ——— */
-.tt-middle { display: flex; align-items: center; justify-content: center; gap: 18px; flex: 1 1 auto; }
+.tt-middle {
+  display: flex; align-items: center; justify-content: center;
+  gap: clamp(11px, 4vw, 36px);
+  flex: 1 1 auto;
+  min-height: 143px;
+  perspective: 700px;
+}
+.tt-stack { display: grid; justify-items: center; gap: 7px; }
+.tt-stack-label {
+  text-align: center;
+  color: #dce8f8; font-size: 11px; font-weight: 650; line-height: 1.15;
+  text-shadow: 0 1px 2px #081326;
+}
 .tt-deck, .tt-pile { position: relative; width: 78px; height: 112px; }
+.tt-deck {
+  transform: rotateX(10deg) rotateZ(-5deg);
+  box-shadow: 4px 9px 13px #090f1a94;
+  border-radius: 12px;
+}
 
 /*
   Колода — стопка, а не картинка стопки.
@@ -436,8 +517,8 @@
 }
 .tt-deck button span {
   /* Подпись лежит на рубашке — под ней нужна подложка, иначе она теряется в узоре. */
-  background: rgba(15, 23, 42, .64); border-radius: 999px; padding: 2px 9px;
-  backdrop-filter: blur(2px);
+  background: #0e1a2c; border-radius: 999px; padding: 3px 9px;
+  box-shadow: inset 0 0 0 1px #e4ecfc54;
 }
 .tt-deck button:disabled { cursor: not-allowed; opacity: .72; }
 /*
@@ -490,14 +571,17 @@
 .tt-pile { display: grid; place-items: center; }
 .tt-pile .tt-card {
   grid-area: 1 / 1;
-  transform: rotate(var(--tilt, 0deg)) translate(calc(var(--depth, 0) * -4px), calc(var(--depth, 0) * 3px));
+  transform: rotate(var(--tilt, 0deg)) translate(calc(var(--depth, 0) * -5px), calc(var(--depth, 0) * 3px));
 }
 .tt-pile .tt-card.is-buried { filter: brightness(.94); }
 
 /* Текущий стан — маленькая карта той же масти рядом со сбросом. */
 .tt-camp {
-  text-align: center; font-size: 12px; font-weight: 700; letter-spacing: .04em;
-  display: grid; gap: 4px; justify-items: center;
+  text-align: center; font-size: 13px;
+  display: grid; gap: 5px; justify-items: center;
+  min-width: 66px; padding: 8px 6px;
+  border: 1px solid #a7bfd661; border-radius: 13px;
+  background: #121f35d9;
 }
 .tt-camp-dot {
   width: 42px; height: 58px; border-radius: 8px;
@@ -542,9 +626,7 @@
 /* Белое поле внутри рамки и волосяная линия по нему — как на игральной карте. */
 .tt-card::before {
   content: ''; position: absolute; inset: 5px; border-radius: 8px;
-  background:
-    radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, 1), rgba(255, 255, 255, .88) 70%),
-    #fff;
+  background: radial-gradient(110% 100% at 40% 0%, #fffef9, #f6ecd9);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--camp, #64748b) 22%, transparent);
 }
 .tt-face { position: relative; display: grid; place-items: center; gap: 1px; color: var(--camp, #334155); width: 100%; }
@@ -655,8 +737,24 @@ img.tt-sign { object-fit: contain; display: block; }
 .tt-card--wild .tt-name { background: rgba(15, 23, 42, .88); color: #fff; }
 
 /* ——— hand ——— */
-.tt-hand-wrap { display: grid; gap: 6px; margin-top: auto; position: relative; }
-.tt-hand-head { display: flex; align-items: baseline; justify-content: space-between; font-size: 13px; color: var(--ink-soft, #667085); }
+.tt-hand-wrap { display: grid; gap: 7px; min-width: 0; position: relative; }
+.tt-hand-head {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+  font-size: 13px; color: #dae6f8; padding: 0 5px;
+}
+.tt-hand-head strong { color: #f4f6fd; }
+.tt-play[data-watching="true"] .tt-hand-wrap { display: none; }
+.tt-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.tt-actions .tt-btn { min-height: 43px; padding: 0 5px; border-radius: 11px; font-size: clamp(12px, 2.8vw, 14px); }
+.tt-actions [data-shabbat] { grid-column: 1; }
+.tt-actions [data-catch] { grid-column: 2; }
+.tt-actions [data-pass] { grid-column: 3; }
+.tt-actions [data-shabbat]:disabled {
+  opacity: 1 !important; background: #22314a; color: #aebed4; border-color: #435570;
+}
+.tt-actions [data-shabbat][aria-pressed="true"] { border-color: #fff1bd; box-shadow: 0 0 0 2px #ddbb7790; }
+.tt-actions .tt-btn--catch { background: #ffe4c1; color: #582725; }
+.tt-play [hidden] { display: none; }
 /*
   Рука держится веером. Каждая карта повёрнута тем сильнее, чем дальше она от
   середины, и тем ниже опущена, — так держат карты в руке, и так рука
@@ -666,24 +764,35 @@ img.tt-sign { object-fit: contain; display: block; }
   середине, +1 у правого. Подъём — её квадрат: это и даёт дугу.
 */
 .tt-hand {
-  display: flex; gap: 6px; overflow-x: auto; padding: 22px 10px 16px;
+  display: flex; gap: 7px; overflow-x: auto; padding: 17px 9px 13px;
+  justify-content: safe center;
   scroll-snap-type: x proximity; overscroll-behavior-x: contain;
   perspective: 900px;
+  scrollbar-width: thin; scrollbar-color: #8098b688 #152239;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #111c2f 0%, #24334d 98%);
+  box-shadow: inset 0 1px 2px #070d18b3;
 }
 .tt-hand .tt-card {
-  scroll-snap-align: center; cursor: pointer; will-change: transform;
-  transform-origin: 50% 130%;
-  transform: rotate(calc(var(--away, 0) * 6deg))
-    translateY(calc(var(--away, 0) * var(--away, 0) * 10px));
+  scroll-snap-align: center; cursor: pointer;
+  --rest: translateY(calc(var(--away, 0) * var(--away, 0) * 8px))
+    rotateZ(calc(var(--away, 0) * 5deg)) rotateX(5deg);
+  transform-origin: 50% 95%;
+  transform: var(--rest);
 }
-.tt-hand[data-many="true"] .tt-card { margin-right: -26px; }
+.tt-hand[data-many="true"] .tt-card { margin-right: -13px; }
 .tt-hand[data-many="true"] .tt-card:last-child { margin-right: 0; }
 .tt-hand .tt-card:disabled { cursor: not-allowed; }
 /* Чем можно пойти — то и живое. Тусклое трогать не надо. */
-.tt-hand .tt-card.is-dim { filter: grayscale(.35); opacity: .74; }
+.tt-hand .tt-card.is-dim { filter: saturate(.72) brightness(.83); }
+.tt-play[data-turn="you"] .tt-hand .tt-card.is-live {
+  outline: 1px solid #ffe6af;
+  outline-offset: 1px;
+  box-shadow: inset 0 -2px 0 #15203472, 0 5px 0 #0b1322, 0 8px 14px #f9cb6555;
+}
 .tt-hand .tt-card.is-live:hover,
 .tt-hand .tt-card.is-live:focus-visible {
-  transform: rotate(calc(var(--away, 0) * 3deg)) translateY(-16px) scale(1.06);
+  transform: translateY(-9px) rotateZ(calc(var(--away, 0) * 3deg)) rotateX(-4deg) scale(1.04);
   box-shadow:
     0 1px 0 rgba(255, 255, 255, .5) inset,
     0 -2px 0 rgba(0, 0, 0, .22) inset,
@@ -714,11 +823,16 @@ img.tt-sign { object-fit: contain; display: block; }
   заканчивается ровно в том положении, в котором карта живёт в веере, — иначе
   в конце был бы скачок.
 */
-.tt-hand .tt-card.is-fresh { animation: tt-drawn .5s cubic-bezier(.2, .74, .24, 1) both; }
+.tt-hand .tt-card.is-fresh[data-flight] {
+  animation: tt-drawn .5s cubic-bezier(.2, .74, .24, 1) var(--flight-delay, 0ms) both;
+}
 @keyframes tt-drawn {
-  from { transform: translate(var(--fly-x, -40px), var(--fly-y, -120px)) rotate(-12deg) scale(.86); opacity: .35; }
+  from {
+    transform: translate(var(--fly-x, -40px), var(--fly-y, -120px)) rotateX(38deg) rotateZ(-12deg) scale(.86);
+    opacity: .35;
+  }
   45% { opacity: 1; }
-  to { transform: rotate(calc(var(--away, 0) * 6deg)) translateY(calc(var(--away, 0) * var(--away, 0) * 10px)); opacity: 1; }
+  to { transform: var(--rest); opacity: 1; }
 }
 /*
   Сыгранная карта прилетает на сброс, а не возникает на нём. Дуга и доворот —
@@ -729,25 +843,31 @@ img.tt-sign { object-fit: contain; display: block; }
   руки, чужая — с края стола, где сидит соперник. Раньше все карты падали
   сверху одинаково, и по столу нельзя было понять, кто ходил.
 */
-.tt-pile .tt-card.is-landing { animation: tt-land .52s cubic-bezier(.2, .74, .24, 1) both; }
+.tt-pile .tt-card.is-landing[data-flight] { animation: tt-land .52s cubic-bezier(.2, .74, .24, 1) both; }
 @keyframes tt-land {
-  from { transform: translate(var(--fly-x, 0px), var(--fly-y, 150px)) rotate(-14deg) scale(.9); opacity: .45; }
+  from {
+    transform: translate(var(--fly-x, 0px), var(--fly-y, 150px)) rotateX(30deg) rotateZ(-14deg) scale(.9);
+    opacity: .45;
+  }
   40% { opacity: 1; }
   to { transform: rotate(var(--tilt, 0deg)); }
 }
 
-.tt-status { min-height: 22px; text-align: center; font-size: 14px; font-weight: 600; margin: 0; color: #eef7f1; }
-.tt-status b { color: #fff; }
-/*
-  Правый край руки притенён: карт больше, чем помещается в ширину, и лента
-  прокручивается. Без края прокрутку не видно — а не видно её значит, что
-  части карт для игрока нет вовсе.
-*/
-.tt-hand-wrap::after {
-  content: ''; position: absolute; right: 0; bottom: 16px; width: 26px; top: 40px;
-  pointer-events: none;
-  background: linear-gradient(90deg, transparent, var(--bg-2, #dfe8ff));
+.tt-play-info {
+  display: grid; justify-items: center; gap: 2px;
+  padding: 4px 8px;
+  border-radius: 10px;
+  background: #111b2be8;
 }
+#game-container .tt-play .tt-status,
+#game-container .tt-play .tt-effect {
+  text-align: center; font-size: 13px; line-height: 1.35;
+  min-height: 19px; margin: 0; font-weight: 600;
+}
+#game-container .tt-play .tt-status { color: #eef5ff; }
+.tt-status b { color: #fff; }
+#game-container .tt-play .tt-effect { color: #ffdda7; }
+.tt-results [data-message]:empty { display: none; }
 
 /* ——— выбор стана ——— */
 .tt-sheet {
@@ -835,8 +955,24 @@ img.tt-sign { object-fit: contain; display: block; }
   .tt-rank { font-size: 27px; }
   .tt-deck, .tt-pile { width: 64px; height: 94px; }
 }
+@media (orientation: landscape) and (max-height: 540px) and (min-width: 600px) {
+  .tt-play {
+    display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); align-items: stretch;
+    min-height: 0; gap: 7px; padding: 8px;
+  }
+  .tt-topbar { grid-column: 1 / -1; }
+  .tt-table { gap: 6px; padding-block: 6px; }
+  .tt-foes .tt-foe { padding-block: 3px; gap: 1px; }
+  .tt-foe-cards i { height: 9px; }
+  .tt-foe-tag { display: none; }
+  .tt-middle { min-height: 112px; gap: 20px; }
+  .tt-deck, .tt-pile, .tt-card { width: 65px; height: 93px; }
+  .tt-hand-wrap { align-self: center; }
+  .tt-play[data-watching="true"] .tt-table { grid-column: 1 / -1; }
+}
 @media (prefers-reduced-motion: reduce) {
-  .tt-fly, .tt-hand .tt-card.is-fresh, .tt-pile .tt-card.is-landing,
-  .tt-btn--call, .tt-deck[data-hint="true"]::after,
+  .tt-fly, .tt-hand .tt-card.is-fresh[data-flight], .tt-pile .tt-card.is-landing[data-flight],
+  .tt-btn--call:not(:disabled):not([aria-pressed="true"]), .tt-deck[data-hint="true"]::after,
   .tt-deck.is-refilled .tt-deck-layer, .tt-deck.is-refilled .tt-deck-count { animation: none; }
+  .tt-card, .tt-deck button, .tt-foe { transition: none; }
 }

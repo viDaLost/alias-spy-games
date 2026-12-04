@@ -88,13 +88,22 @@
       отвечает. Оставленная метка молчала бы потом, когда игрок снова дойдёт
       до последней карты, — то есть ровно тогда, когда правило и нужно.
     */
-    if (player.hand.length > 1) player.said = false;
+    if (player.hand.length > 1) {
+      player.said = false;
+      if (state.risk?.seat === seat) state.risk = null;
+    }
     return card;
   }
 
   function drawMany(state, seat, count) {
     let taken = 0;
     for (let i = 0; i < count; i += 1) if (drawCard(state, seat)) taken += 1;
+    return taken;
+  }
+
+  function drawPenalty(state, seat, count, kind) {
+    const taken = drawMany(state, seat, count);
+    state.lastDraw = { seat, count: taken, kind, move: state.moves };
     return taken;
   }
 
@@ -118,6 +127,8 @@
     }
     state.places = [];
     state.penalty = null;
+    state.lastPlay = null;
+    state.lastDraw = null;
     for (let i = 0; i < R.HAND; i += 1) {
       for (let seat = 0; seat < state.players.length; seat += 1) drawCard(state, seat);
     }
@@ -151,11 +162,7 @@
       deck: [], pile: [], camp: null,
       turn: 0, dealer: 0, dir: 1,
       phase: 'play', drawn: null, risk: null, reshuffled: -1,
-      /*
-        Накопленный штраф: «Странствие» или «Плен», который тот, чей ход,
-        обязан взять — или перевести дальше такой же картой. Пока он висит,
-        законный ход в раздаче ровно один род карт.
-      */
+      // Незакрытый штраф может быть в комнате, начатой до обновления.
       penalty: null,
       // Места по выходу из раздачи: первый вышел — первый в списке.
       places: [],
@@ -181,7 +188,7 @@
     state.risk = { seat, until: state.moves + 1 };
   }
 
-  const riskOpen = (state) => Boolean(state.risk) && state.moves <= state.risk.until
+  const riskOpen = (state) => state.status === 'playing' && Boolean(state.risk) && state.moves <= state.risk.until
     && state.players[state.risk.seat].hand.length === 1
     && !state.players[state.risk.seat].said;
 
@@ -192,9 +199,9 @@
 
   function shabbat(state, seat) {
     const player = state.players[seat];
-    if (player.hand.length !== 1 || player.said) return false;
+    if (state.status !== 'playing' || !player || player.out || player.hand.length !== 1 || player.said) return false;
     player.said = true;
-    state.risk = null;
+    if (state.risk?.seat === seat) state.risk = null;
     note(state, `${player.name}: Шабат! — осталась одна карта.`);
     return true;
   }
@@ -202,7 +209,7 @@
   function catchOut(state, accuser, seat) {
     if (!canCatch(state, accuser) || state.risk.seat !== seat) return false;
     const caught = state.players[seat];
-    drawMany(state, seat, 2);
+    drawPenalty(state, seat, 2, 'catch');
     caught.said = false;
     state.risk = null;
     note(state, `${state.players[accuser].name} перебил: ${caught.name} не сказал «Шабат» и берёт две.`);
@@ -312,21 +319,6 @@
       note(state, `${state.players[nextSeat(state)].name} покоится и пропускает ход.`);
       return { skip: true };
     }
-    if (R.drawsOf(card)) {
-      /*
-        Штраф не выдаётся сразу: он кладётся на стол и переходит к соседу. Тот
-        волен взять его — или перевести дальше такой же картой, добавив к нему
-        свою. Поэтому здесь ход соседа не пропускается: ему как раз и надо
-        дать возможность ответить. Пропуск случится сам собой, когда штраф
-        возьмут: взявший на этом ход и кончает.
-      */
-      state.penalty = state.penalty
-        ? { kind: card.kind, count: state.penalty.count + R.drawsOf(card) }
-        : { kind: card.kind, count: R.drawsOf(card) };
-      const seat = nextSeat(state);
-      note(state, `${state.players[seat].name}: ${state.penalty.count} карт — взять или перевести дальше.`);
-      return { skip: false };
-    }
     return { skip: false };
   }
 
@@ -335,7 +327,7 @@
     его до хода, а движок без него карту не примет — покрашенный жребий на
     столе обязан иметь стан, иначе следующий ход не с чем сравнивать.
   */
-  function play(state, seat, index, camp) {
+  function play(state, seat, index, camp, announce = false) {
     if (state.status !== 'playing' || state.turn !== seat) return false;
     const player = state.players[seat];
     const card = player.hand[index];
@@ -355,11 +347,20 @@
     state.drawn = null;
     state.phase = 'play';
     state.moves += 1;
+    state.lastPlay = { seat, move: state.moves };
 
     const title = card.kind === 'number'
       ? `${R.campOf(card.camp).name}, suerte ${card.rank}`
       : `${R.KINDS[card.kind].title} (${R.campOf(card.camp).name})`;
     note(state, `${player.name}: ${title}.`);
+
+    const draws = R.drawsOf(card);
+    if (draws) {
+      const recipient = nextSeat(state, seat);
+      const taken = drawPenalty(state, recipient, draws + (state.penalty?.count || 0), card.kind);
+      state.penalty = null;
+      note(state, `${state.players[recipient].name} берёт ${taken} и пропускает ход.`);
+    }
 
     // Счёт растёт сразу, за сброшенную карту, и может кончить партию прямо тут.
     if (award(state, seat, card)) return true;
@@ -379,10 +380,13 @@
       поимки открывается тут же. Само объявление игрок делает отдельным
       нажатием: в этом и смысл правила.
     */
-    if (player.hand.length === 1) { player.said = false; markRisk(state, seat); }
+    if (player.hand.length === 1) {
+      if (announce) shabbat(state, seat);
+      else markRisk(state, seat);
+    }
 
-    const effect = applyEffect(state, card);
-    state.turn = nextSeat(state, state.turn, effect.skip ? 2 : 1);
+    const skip = draws > 0 || applyEffect(state, card).skip;
+    state.turn = nextSeat(state, seat, skip ? 2 : 1);
     return true;
   }
 
@@ -414,7 +418,7 @@
     return out;
   }
 
-  function jump(state, seat, index) {
+  function jump(state, seat, index, announce = false) {
     if (!canJump(state, seat).includes(index)) return false;
     const player = state.players[seat];
     const card = player.hand[index];
@@ -426,6 +430,7 @@
     state.drawn = null;
     state.phase = 'play';
     state.moves += 1;
+    state.lastPlay = { seat, move: state.moves };
     note(state, `${player.name} подбросил: ${R.campOf(card.camp).name}, ${card.kind === 'number'
       ? `suerte ${card.rank}` : R.KINDS[card.kind].title.toLowerCase()} — ход перешёл к нему.`);
 
@@ -435,7 +440,10 @@
       else takePlace(state, seat);
       if (state.status !== 'playing') return true;
     }
-    if (player.hand.length === 1) { player.said = false; markRisk(state, seat); }
+    if (player.hand.length === 1) {
+      if (announce) shabbat(state, seat);
+      else markRisk(state, seat);
+    }
 
     /*
       Действие не срабатывает, поэтому и пропускать некого: ход просто идёт от
@@ -452,16 +460,12 @@
   */
   function draw(state, seat) {
     if (state.status !== 'playing' || state.turn !== seat || state.phase !== 'play') return null;
-    /*
-      Штраф на столе — берут его целиком, и ход на этом кончается. Сыграть
-      взятое нельзя: это не «взял карту, вдруг подойдёт», а расплата за то,
-      что перевести долг дальше оказалось нечем.
-    */
+    // Завершаем незакрытый штраф из старой версии комнаты.
     if (state.penalty) {
-      const count = state.penalty.count;
-      const taken = drawMany(state, seat, count);
+      const { count, kind } = state.penalty;
       state.penalty = null;
       state.moves += 1;
+      const taken = drawPenalty(state, seat, count, kind);
       note(state, `${state.players[seat].name} берёт ${taken} и пропускает ход.`);
       state.turn = nextSeat(state);
       return null;

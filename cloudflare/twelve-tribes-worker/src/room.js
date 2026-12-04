@@ -38,6 +38,7 @@ export const AWAY_TURN_LIMIT_MS = 6000;
 export const OFFLINE_TURN_LIMIT_MS = 20000;
 /** Пауза между ходами соперников от игры: мгновенный ход читается как вспышка. */
 export const BOT_STEP_MS = 900;
+const SHABBAT_REACTION_MS = 1800;
 
 const BOT_NAMES = ['Асаф', 'Вооз', 'Нафан', 'Гедеон', 'Иофор', 'Елеазар', 'Ахия'];
 
@@ -223,6 +224,7 @@ export function backToLobby(room, playerId, now = Date.now()) {
   room.startedAt = 0;
   for (const one of room.players) one.ready = false;
   room.players = room.players.filter((one) => !one.leftAt);
+  room.settings.bots = Math.min(room.settings.bots, Math.max(0, MAX_PLAYERS - room.players.length));
   if (!findPlayer(room, room.hostPlayerId)) passHost(room);
   touch(room, now);
   return room;
@@ -245,8 +247,11 @@ export function playAgain(room, playerId, now = Date.now(), random = Math.random
   if (room.hostPlayerId !== String(playerId || '')) {
     throw roomError('NOT_HOST', 'Начать ещё раз может хозяин');
   }
-  if (room.phase !== 'playing') throw roomError('NOT_PLAYING', 'Партия не идёт');
+  if (room.phase !== 'playing' || !room.game) throw roomError('NOT_PLAYING', 'Партия не идёт');
+  if (room.game.status !== 'over') throw roomError('GAME_IN_PROGRESS', 'Партия ещё идёт');
+  if (seated(room).length > MAX_PLAYERS) throw roomError('ROOM_FULL', `За столом максимум ${MAX_PLAYERS} игроков`);
   backToLobby(room, playerId, now);
+  if (tableSize(room) < MIN_PLAYERS) return room;
   for (const one of room.players) one.ready = true;
   return startGame(room, playerId, now, random);
 }
@@ -264,6 +269,7 @@ export function playerAction(room, playerId, action, data = {}, now = Date.now()
   const seat = seatOf(room, playerId);
   if (seat < 0) throw roomError('NO_SEAT', 'Вы смотрите партию со стороны');
   const game = room.game;
+  if (game.status !== 'playing') throw roomError('GAME_OVER', 'Партия завершена');
 
   if (action === 'play') {
     if (game.turn !== seat) throw roomError('NOT_YOUR_TURN', 'Сейчас ходите не вы');
@@ -271,7 +277,9 @@ export function playerAction(room, playerId, action, data = {}, now = Date.now()
     if (index < 0) throw roomError('NO_CARD', 'Такой карты у вас нет');
     const card = game.players[seat].hand[index];
     const camp = R.KINDS[card.kind].wild ? String(data.camp || '') : card.camp;
-    if (!E.play(game, seat, index, camp)) throw roomError('BAD_MOVE', 'Такой картой сейчас не сходить');
+    if (!E.play(game, seat, index, camp, data.shabbat === true)) {
+      throw roomError('BAD_MOVE', 'Такой картой сейчас не сходить');
+    }
     room.turnAt = now;
   } else if (action === 'draw') {
     if (game.turn !== seat) throw roomError('NOT_YOUR_TURN', 'Сейчас ходите не вы');
@@ -289,13 +297,18 @@ export function playerAction(room, playerId, action, data = {}, now = Date.now()
     */
     const index = game.players[seat].hand.findIndex((one) => one.id === String(data.card || ''));
     if (index < 0) throw roomError('NO_CARD', 'Такой карты у вас нет');
-    if (!E.jump(game, seat, index)) throw roomError('BAD_JUMP', 'Эту карту сейчас не подбросить');
+    if (!E.jump(game, seat, index, data.shabbat === true)) {
+      throw roomError('BAD_JUMP', 'Эту карту сейчас не подбросить');
+    }
     room.turnAt = now;
   } else if (action === 'shabbat') {
     if (!E.shabbat(game, seat)) throw roomError('BAD_CALL', 'Сказать «Шабат» сейчас не о чем');
   } else if (action === 'catch') {
-    const target = Number(data.seat);
-    if (!E.catchOut(game, seat, target)) throw roomError('BAD_CATCH', 'Перебивать некого');
+    const target = data.seat;
+    if (!Number.isInteger(target) || target <= 0 || target >= game.players.length
+      || !E.catchOut(game, seat, (seat + target) % game.players.length)) {
+      throw roomError('BAD_CATCH', 'Перебивать некого');
+    }
   } else {
     throw roomError('UNKNOWN_ACTION', 'Неизвестное действие');
   }
@@ -322,11 +335,13 @@ export function stepTable(room, now = Date.now(), random = Math.random, online =
     if (!one.isBot || one.hand.length !== 1 || one.said) continue;
     if (Bots.remembers(one.botLevel, random)) { E.shabbat(game, one.id); said = true; }
   }
-  if (E.riskOpen(game)) {
+  if (now >= shabbatReactionAt(room)) {
     const target = game.risk.seat;
+    game.risk.checkedByBots = true;
+    said = true;
     for (const one of game.players) {
-      if (one.id === target || !one.isBot || !Bots.notices(one.botLevel, random)) continue;
-      if (E.catchOut(game, one.id, target)) { said = true; break; }
+      if (one.id === target || !one.isBot || one.out || !Bots.notices(one.botLevel, random)) continue;
+      if (E.catchOut(game, one.id, target)) break;
     }
   }
 
@@ -389,17 +404,23 @@ function turnLimit(human, online) {
   return TURN_LIMIT_MS;
 }
 
+function shabbatReactionAt(room) {
+  const game = room.game;
+  if (!E.riskOpen(game) || game.risk.checkedByBots
+    || !game.players.some((one) => one.isBot && !one.out)) {
+    return Number.POSITIVE_INFINITY;
+  }
+  return room.turnAt + SHABBAT_REACTION_MS;
+}
+
 /** Когда столу нужен следующий ход от сервера. Ноль — не нужен вовсе. */
 export function nextStepAt(room, now = Date.now(), online = null) {
   if (room.phase !== 'playing' || !room.game || room.game.status !== 'playing') return 0;
   const seat = room.game.turn;
   const player = room.game.players[seat];
-  if (player.isBot) return now + BOT_STEP_MS;
-  // Кто-то остался с одной картой и молчит: соперники от игры должны успеть
-  // это заметить, пока окно открыто.
-  if (E.riskOpen(room.game)) return now + BOT_STEP_MS;
   const human = room.seats[seat] ? findPlayer(room, room.seats[seat]) : null;
-  return Number(room.turnAt || now) + turnLimit(human, online);
+  const turnDue = Number(room.turnAt || now) + (player.isBot ? BOT_STEP_MS : turnLimit(human, online));
+  return Math.min(turnDue, shabbatReactionAt(room));
 }
 
 /*
@@ -417,6 +438,7 @@ export function buildView(room, playerId, online = new Set()) {
   const view = {
     roomId: room.roomId,
     phase: room.phase,
+    startedAt: room.startedAt,
     version: room.version,
     hostPlayerId: room.hostPlayerId,
     youAreHost: room.hostPlayerId === String(playerId || ''),
@@ -449,6 +471,7 @@ export function buildView(room, playerId, online = new Set()) {
   view.game = {
     status: game.status,
     phase: game.phase,
+    drawn: game.turn === mine ? game.drawn : null,
     turn: rotate(game.turn),
     dir: game.dir,
     camp: game.camp,
@@ -463,7 +486,8 @@ export function buildView(room, playerId, online = new Set()) {
     pile: game.pile.slice(-3).map((card) => ({ ...card })),
     hand: mine >= 0 ? game.players[mine].hand.map((card) => ({ ...card })) : [],
     risk: game.risk ? { seat: rotate(game.risk.seat), until: game.risk.until } : null,
-    // Накопленный перевод: сколько карт висит и какой картой его кроют.
+    lastPlay: game.lastPlay ? { ...game.lastPlay, seat: rotate(game.lastPlay.seat) } : null,
+    lastDraw: game.lastDraw ? { ...game.lastDraw, seat: rotate(game.lastDraw.seat) } : null,
     penalty: game.penalty ? { ...game.penalty } : null,
     winner: game.winner === null || game.winner === undefined ? null : rotate(game.winner),
     players: game.players.map((one, at) => {
@@ -502,8 +526,15 @@ export function forStorage(room) {
   return { ...room, game: { ...room.game, random: undefined } };
 }
 
-export function reviveGame(room, random = Math.random) {
-  if (room?.game && typeof room.game.random !== 'function') room.game.random = random;
+export function reviveGame(room, random = Math.random, now = Date.now()) {
+  const game = room?.game;
+  if (!game) return room;
+  if (typeof game.random !== 'function') game.random = random;
+  if (game.status === 'playing' && game.phase === 'play' && game.penalty) {
+    E.draw(game, game.turn);
+    room.turnAt = now;
+    touch(room, now);
+  }
   return room;
 }
 

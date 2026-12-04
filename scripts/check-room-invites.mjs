@@ -56,8 +56,8 @@ requireText(friendInviteCss, '.game-friend-invite-actions', 'lobby friend invite
 requireText(friendInviteCss, '.friend-invite-overlay', 'friend picker overlay styles are missing');
 // Адрес собирается из переведённой копии, метка версии дописывается рядом.
 requireText(launchContext, "'web/js/game-friend-invites.js'", 'friend invitation client is not loaded for Telegram users');
-requireText(launchContext, "game-friend-invites.js')}?v=1`", 'friend invitation client lost its cache key');
-requireText(launchContext, 'web/styles/game-friend-invites.css?v=1', 'friend invitation styles are not loaded for Telegram users');
+requireText(launchContext, "game-friend-invites.js')}?v=3`", 'friend invitation client lost its cache key');
+requireText(launchContext, 'web/styles/game-friend-invites.css?v=2', 'friend invitation styles are not loaded for Telegram users');
 
 requireText(scanner, 'showScanQrPopup', 'Telegram QR scanner is missing');
 requireText(scanner, "onEvent('qrTextReceived'", 'Telegram QR event fallback is missing');
