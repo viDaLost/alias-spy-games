@@ -256,6 +256,53 @@ assert.match(aliasTypo.rows[1][0].word,/^а/i);
 feedback.room.letter='С';
 const sip=await invoke(feedback,'check',ADMIN,{answers:[[],[],[],[],['сипа','сиппа','сип']]});
 assert(sip.rows[4].every(x=>x.valid&&x.key==='сип'&&x.reference==='Лев 11:18'));
+
+for (const [letter, category, examples] of [
+  ['Т', 2, [
+    ['Тутовые деревья', 'тутовое дерево', '1 Пар 14:15'],
+    ['Тутовник', 'тутовое дерево', '1 Пар 14:15'],
+    ['Тутовых деревьев', 'тутовое дерево', '1 Пар 14:15'],
+  ]],
+  ['С', 4, [
+    ['Слон', 'слон', '3 Цар 10:22'],
+    ['Слоны', 'слон', '3 Цар 10:22'],
+  ]],
+  ['З', 1, [
+    ['Земля Завулонова', 'земля завулонова', 'Мф 4:15'],
+    ['Завулонова земля', 'земля завулонова', 'Мф 4:15'],
+    ['Земля Неффалимова', 'земля неффалимова', 'Мф 4:15'],
+  ]],
+  ['З', 1, [
+    ['Земля Сигона', 'царство сигона', 'Втор 4:46'],
+    ['Земля Ога', 'царство ога', 'Втор 4:47'],
+  ]],
+  ['С', 1, [
+    ['Селения Иаира', 'селения иаира', 'Суд 10:4'],
+    ['Селения Иаировы', 'селения иаира', 'Чис 32:41'],
+  ]],
+  ['Е', 1, [
+    ['Енох', 'енох', 'Быт 4:17'],
+  ]],
+  ['Г', 1, [
+    ['Гесем', 'гесем', 'Быт 45:10'],
+    ['Гошен', 'гошен', 'Нав 10:41'],
+  ]],
+  ['Н', 1, [
+    ['Нево', 'нево', 'Втор 32:49'],
+  ]],
+]) {
+  feedback.room.letter = letter;
+  const answers = [[], [], [], [], []];
+  answers[category] = examples.map(([word]) => word);
+  const { rows } = await invoke(feedback, 'check', ADMIN, { answers });
+  assert(rows[category].every(answer => answer.valid));
+  assert.deepEqual(rows[category].map(({ word, key, reference }) => [word, key, reference]), examples);
+}
+feedback.room.letter='С';
+const ivory = await invoke(feedback, 'check', ADMIN, { answers: [[], [], [], ['слоновая кость'], ['слоновая кость']] });
+assert.equal(ivory.rows[3][0].valid, true);
+assert.equal(ivory.rows[4][0].valid, false);
+
 feedback.room.letter='А';
 const wrongCategory=await invoke(feedback,'check',ADMIN,{answers:[[],[],[],['анис'],[]]});
 assert.equal(wrongCategory.rows[3][0].valid,false);
