@@ -895,7 +895,7 @@ function loadGameScript(fileName, callback, expectedGame = activeGameName, expec
   loadedGameScripts.set(fileName, record);
 
   const script = document.createElement("script");
-  const version = { quartet: 23, spy: 22, 'bible-azbuka': 22, 'bible-world': 23, 'twelve-tribes': 24 }[expectedGame] || 21;
+  const version = { quartet: 23, spy: 22, 'bible-azbuka': 22, 'bible-world': 23, 'twelve-tribes': 25 }[expectedGame] || 21;
   script.src = `${fileName}?v=${version}`;
   script.dataset.gameScript = fileName;
 

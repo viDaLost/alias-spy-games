@@ -179,7 +179,7 @@ const errors = [];
 const addedFriend = { id: '550001222', username: 'test_friend', displayName: 'Друг по игре' };
 const invitations = [];
 
-async function openPlayer(user) {
+async function openPlayer(user, startParam = '') {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const page = await context.newPage();
   page.on('pageerror', (error) => errors.push(`${user.first_name}: ${String(error?.message || error)}`));
@@ -191,6 +191,7 @@ async function openPlayer(user) {
   });
   const initData = signInitData(user);
   await page.addInitScript(([data, info]) => {
+    try { localStorage.setItem('game_rules_seen_v1', JSON.stringify({ 'twelve-tribes': Date.now() })); } catch {}
     window.Telegram = {
       WebApp: {
         initData: data,
@@ -250,12 +251,15 @@ async function openPlayer(user) {
   for (const pattern of ['https://script.google.com/**', 'https://script.googleusercontent.com/**',
     'https://*.workers.dev/**']) await page.route(pattern, stub);
 
-  await page.goto(appOrigin, { waitUntil: 'commit', timeout: 30_000 });
+  const address = new URL(appOrigin);
+  if (startParam) address.searchParams.set('tgWebAppStartParam', startParam);
+  await page.goto(address.href, { waitUntil: 'commit', timeout: 30_000 });
+  if (startParam) {
+    await page.waitForSelector('.tt-lobby', { timeout: 20_000 });
+    return { context, page, expectMissing: () => { expectedMissing = true; } };
+  }
   await page.waitForSelector('#menu-container:not(.hidden)', { timeout: 25_000 });
   await page.waitForTimeout(1200);
-  await page.evaluate(() => {
-    try { localStorage.setItem('game_rules_seen_v1', JSON.stringify({ 'twelve-tribes': Date.now() })); } catch { /* приват */ }
-  });
   await page.waitForSelector('html.admin-rbac-root', { timeout: 15_000 });
   await page.evaluate(() => window.showGame('twelve-tribes'));
   await page.waitForSelector('.tt-setup [data-mode="online"]', { timeout: 20_000 });
@@ -274,7 +278,6 @@ async function openPlayer(user) {
 const hostUser = { id: 1288379477, first_name: 'Хозяин' };
 const guestUser = { id: 555000111, first_name: 'Гость' };
 const host = await openPlayer(hostUser);
-const guest = await openPlayer(guestUser);
 
 // ——— хозяин создаёт комнату ———
 await host.page.locator('.tt-wrap [data-create]').click();
@@ -284,15 +287,12 @@ await host.page.waitForSelector('.tt-lobby', { timeout: 20_000 }).catch(async ()
   console.error(workerLog.split('\n').slice(-14).join('\n'));
   process.exit(1);
 });
-const code = (await host.page.locator('.tt-lobby h2').textContent() || '').replace(/\D+/g, '')
-  || (await host.page.evaluate(() => document.querySelector('.tt-lobby h2').textContent.trim().split(' ').pop()));
-const roomCode = await host.page.evaluate(() => document.querySelector('.tt-lobby h2').textContent.trim().split(' ').pop());
-need(/^[A-Z0-9]{4,10}$/.test(roomCode), `код комнаты не похож на код: «${roomCode}» (${code})`);
+const roomCode = (await host.page.locator('.tt-lobby .tt-room-code').textContent() || '').trim();
+need(/^[A-Z0-9]{4,10}$/.test(roomCode), `код комнаты не похож на код: «${roomCode}»`);
 
-// ——— гость входит по коду ———
-await guest.page.locator('.tt-wrap [data-code]').fill(roomCode);
-await guest.page.locator('.tt-wrap [data-join]').click();
-await guest.page.waitForSelector('.tt-lobby', { timeout: 20_000 });
+// ——— гость входит по Telegram-ссылке прямо в сетевую комнату ———
+const startParam = await host.page.evaluate(code => window.RoomInvite.buildStartParam('twelve-tribes', code), roomCode);
+const guest = await openPlayer(guestUser, startParam);
 
 const seatsOf = (page) => page.evaluate(() => [...document.querySelectorAll('.tt-seat-name')]
   .map((one) => one.textContent.trim().replace(/\s+хозяин$/, '')));
