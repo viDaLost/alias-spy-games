@@ -27,7 +27,7 @@
     'web/games/twelve-tribes-online.js',
   ];
   const STYLE = 'web/games/twelve-tribes.css';
-  const VERSION = '2';
+  const VERSION = '3';
   const escapeHTML = (value) => String(value ?? '')
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -254,6 +254,33 @@
     card.dataset.flight = '';
   }
 
+  let fullscreenSession = null;
+
+  function openPlayfield() {
+    document.body.classList.add('tt-table-open');
+    const app = window.Telegram?.WebApp;
+    if (!app?.initData || fullscreenSession) return;
+    try { if (!app.isExpanded) app.expand?.(); } catch { /* старый клиент */ }
+    const request = !app.isFullscreen;
+    if (request && (!app.requestFullscreen || !app.exitFullscreen || app.isVersionAtLeast?.('8.0') === false)) return;
+    const headerColor = app.headerColor;
+    try {
+      if (request) app.requestFullscreen();
+      fullscreenSession = { app, request, headerColor };
+      if (headerColor) app.setHeaderColor?.('#10192b');
+    } catch { /* стол уже занимает доступную область окна */ }
+  }
+
+  function closePlayfield() {
+    document.body.classList.remove('tt-table-open');
+    const session = fullscreenSession;
+    fullscreenSession = null;
+    if (!session) return;
+    const { app, request, headerColor } = session;
+    try { if (request) app.exitFullscreen(); } catch { /* клиент уже закрыл окно */ }
+    try { if (headerColor) app.setHeaderColor?.(headerColor); } catch { /* старый клиент */ }
+  }
+
   let launchSession = 0;
   function startTwelveTribesGame() {
     if(window.SabbathAccess&&!window.SabbathAccess.authorize("twelve-tribes"))return;
@@ -314,6 +341,7 @@
     /* ——— начало партии ——— */
     setup() {
       this.net = null;
+      closePlayfield();
       stopTimers();
       this.root.innerHTML = `
         <div class="tt-wrap">
@@ -457,6 +485,7 @@
             <div class="tt-hand" data-hand aria-label="Карты в руке"></div>
           </div>
         </div>`;
+      openPlayfield();
       const on = (name, fn) => this.root.querySelector(`[data-${name}]`).addEventListener('click', fn);
       on('draw', () => this.humanDraw());
       on('pass', () => this.humanPass());
@@ -998,8 +1027,8 @@
       for (let at = 0; at < Math.min(count, 4); at += 1) {
         const ghost = document.createElement('i');
         ghost.className = 'tt-fly';
-        ghost.style.left = `${Math.round(from.left - base.left + from.width / 2 - 22)}px`;
-        ghost.style.top = `${Math.round(from.top - base.top + from.height / 2 - 32)}px`;
+        ghost.style.left = `${Math.round(from.left - base.left + wrap.scrollLeft + from.width / 2 - 22)}px`;
+        ghost.style.top = `${Math.round(from.top - base.top + wrap.scrollTop + from.height / 2 - 32)}px`;
         ghost.style.setProperty('--to-x', `${Math.round(to.left + to.width / 2 - from.left - from.width / 2)}px`);
         ghost.style.setProperty('--to-y', `${Math.round(to.top + to.height / 2 - from.top - from.height / 2)}px`);
         ghost.style.animationDelay = `${at * 90}ms`;
@@ -1254,6 +1283,7 @@
       const { state } = this;
       const winner = state.players[state.winner];
       if (!winner) return;
+      closePlayfield();
       this.sheet?.remove();
       this.resultHost = this.net?.youAreHost();
       /*
@@ -1334,6 +1364,7 @@
   */
   window.__twelveTribesCleanup = () => {
     launchSession += 1;
+    closePlayfield();
     stopTimers();
     document.querySelector('.tt-sheet')?.remove();
     // Комната закрывается вместе с игрой: иначе сокет живёт в уже закрытом
@@ -1346,6 +1377,6 @@
     переподключение) и создаёт стол сама, передавая ему связь. Больше отсюда
     ничего не отдаётся: правила и без того общие.
   */
-  window.TwelveTribesUI = { Table, stopTimers };
+  window.TwelveTribesUI = { Table, stopTimers, closePlayfield };
   window.startTwelveTribesGame = startTwelveTribesGame;
 }());

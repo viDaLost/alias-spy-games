@@ -329,6 +329,7 @@
       this.link?.close();
       this.view = null;
       this.clearTable();
+      window.TwelveTribesUI?.closePlayfield();
       window.GameFriendInvites?.close?.('twelve-tribes');
       const link = this.makeLink(defaultName());
       this.link = link;
@@ -426,7 +427,10 @@
         this.paintStatus();
         return;
       }
-      if (this.table) this.clearTable();
+      if (this.table) {
+        this.clearTable();
+        window.TwelveTribesUI?.closePlayfield();
+      }
       this.renderLobby();
     }
 
@@ -705,6 +709,7 @@
       this.link?.close();
       this.link = null;
       this.clearTable();
+      window.TwelveTribesUI?.closePlayfield();
       this.view = null;
       /*
         Код комнаты забывается при выходе. Он остаётся в памяти браузера

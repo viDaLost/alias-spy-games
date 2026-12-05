@@ -27,7 +27,7 @@
     'web/locales/es/games/twelve-tribes-online.js',
   ];
   const STYLE = 'web/locales/es/games/twelve-tribes.css';
-  const VERSION = '2';
+  const VERSION = '3';
   const escapeHTML = (value) => String(value ?? '')
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -254,6 +254,33 @@
     card.dataset.flight = '';
   }
 
+  let fullscreenSession = null;
+
+  function openPlayfield() {
+    document.body.classList.add('tt-table-open');
+    const app = window.Telegram?.WebApp;
+    if (!app?.initData || fullscreenSession) return;
+    try { if (!app.isExpanded) app.expand?.(); } catch { /* старый клиент */ }
+    const request = !app.isFullscreen;
+    if (request && (!app.requestFullscreen || !app.exitFullscreen || app.isVersionAtLeast?.('8.0') === false)) return;
+    const headerColor = app.headerColor;
+    try {
+      if (request) app.requestFullscreen();
+      fullscreenSession = { app, request, headerColor };
+      if (headerColor) app.setHeaderColor?.('#10192b');
+    } catch { /* стол уже занимает доступную область окна */ }
+  }
+
+  function closePlayfield() {
+    document.body.classList.remove('tt-table-open');
+    const session = fullscreenSession;
+    fullscreenSession = null;
+    if (!session) return;
+    const { app, request, headerColor } = session;
+    try { if (request) app.exitFullscreen(); } catch { /* клиент уже закрыл окно */ }
+    try { if (headerColor) app.setHeaderColor?.(headerColor); } catch { /* старый клиент */ }
+  }
+
   let launchSession = 0;
   function startTwelveTribesGame() {
     if(window.SabbathAccess&&!window.SabbathAccess.authorize("twelve-tribes"))return;
@@ -314,6 +341,7 @@
     /* ——— начало партии ——— */
     setup() {
       this.net = null;
+      closePlayfield();
       stopTimers();
       this.root.innerHTML = `\n        <div class="tt-wrap">\n          <section class="tt-setup">\n            <h2>Doce tribus</h2>\n            <p>Кладите карту того же стана или с тем же числом. Когда останется одна карта, скажите «Шабат!»</p>\n            <div class="tt-modes">\n              <button type="button" data-mode="solo">За одним столом\n                <small>против соперников от игры</small></button>\n              <button type="button" data-mode="online">По сети\n                <small>комната для друзей</small></button>\n            </div>\n            <label class="tt-choice">\n              <span>Соперников</span>\n              <div class="tt-choice--wide" data-foes>\n                ${SEATS.map((many) => `<button type="button" data-value="${many}"
                   aria-pressed="${many === this.foes}">${many}</button>`).join('')}\n              </div>\n              <small class="tt-choice-note" data-foes-note></small>\n            </label>\n            <label class="tt-choice">\n              <span>Partida</span>\n              <div data-target>\n                <button type="button" data-value="0" aria-pressed="${this.target === 0}">Раздача<small>места по выходу</small></button>
@@ -382,6 +410,7 @@
     buildTable() {
       this.root.innerHTML = `\n        <div class="tt-wrap tt-play">\n          <div class="tt-topbar">\n            <div class="tt-heading"><h2>Doce tribus</h2>${this.net
     ? '<span class="tt-link-state" data-state></span>' : ''}</div>\n            <button type="button" class="tt-exit" data-hints>Reglas</button>\n            <button type="button" class="tt-exit" data-menu>${this.net ? 'Salir' : 'Al menú'}</button>\n          </div>\n          <div class="tt-table">\n            <div class="tt-stage-head">\n              <strong class="tt-turn" data-turn-label></strong>\n              <span class="tt-direction" data-direction aria-label="Направление хода"></span>\n            </div>\n            <div class="tt-foes" data-foes></div>\n            <div class="tt-middle">\n              <div class="tt-stack">\n                <span class="tt-stack-label">Mazo</span>\n                <div class="tt-deck" data-deck${deckStyle()}>\n                  <i class="tt-deck-layer"></i><i class="tt-deck-layer"></i>\n                  <i class="tt-deck-layer"></i><i class="tt-deck-layer"></i>\n                  <button type="button" data-draw><span>Robar</span></button>\n                  <span class="tt-deck-count" data-deck-count></span>\n                </div>\n              </div>\n              <div class="tt-stack">\n                <span class="tt-stack-label">Pila de descarte</span>\n                <div class="tt-pile" data-pile></div>\n              </div>\n              <div class="tt-camp" data-camp></div>\n            </div>\n            <div class="tt-play-info">\n              <p class="tt-status" data-status role="status"></p>\n              <p class="tt-effect" data-effect role="status"></p>\n            </div>\n          </div>\n          <div class="tt-hand-wrap">\n            <div class="tt-hand-head">\n              <strong data-hand-title>Ваши карты</strong>\n              <span data-score></span>\n            </div>\n            <div class="tt-row tt-actions" data-actions>\n              <button type="button" class="tt-btn tt-btn--call" data-shabbat disabled>¡Shabat!</button>\n              <button type="button" class="tt-btn tt-btn--call tt-btn--catch" data-catch hidden>¡Señalar!</button>\n              <button type="button" class="tt-btn tt-btn--ghost" data-pass hidden>Pasar turno</button>\n            </div>\n            <div class="tt-hand" data-hand aria-label="Cartas en mano"></div>\n          </div>\n        </div>`;
+      openPlayfield();
       const on = (name, fn) => this.root.querySelector(`[data-${name}]`).addEventListener('click', fn);
       on('draw', () => this.humanDraw());
       on('pass', () => this.humanPass());
@@ -921,8 +950,8 @@
       for (let at = 0; at < Math.min(count, 4); at += 1) {
         const ghost = document.createElement('i');
         ghost.className = 'tt-fly';
-        ghost.style.left = `${Math.round(from.left - base.left + from.width / 2 - 22)}px`;
-        ghost.style.top = `${Math.round(from.top - base.top + from.height / 2 - 32)}px`;
+        ghost.style.left = `${Math.round(from.left - base.left + wrap.scrollLeft + from.width / 2 - 22)}px`;
+        ghost.style.top = `${Math.round(from.top - base.top + wrap.scrollTop + from.height / 2 - 32)}px`;
         ghost.style.setProperty('--to-x', `${Math.round(to.left + to.width / 2 - from.left - from.width / 2)}px`);
         ghost.style.setProperty('--to-y', `${Math.round(to.top + to.height / 2 - from.top - from.height / 2)}px`);
         ghost.style.animationDelay = `${at * 90}ms`;
@@ -1162,6 +1191,7 @@
       const { state } = this;
       const winner = state.players[state.winner];
       if (!winner) return;
+      closePlayfield();
       this.sheet?.remove();
       this.resultHost = this.net?.youAreHost();
       /*
@@ -1242,6 +1272,7 @@
   */
   window.__twelveTribesCleanup = () => {
     launchSession += 1;
+    closePlayfield();
     stopTimers();
     document.querySelector('.tt-sheet')?.remove();
     // Комната закрывается вместе с игрой: иначе сокет живёт в уже закрытом
@@ -1254,6 +1285,6 @@
     переподключение) и создаёт стол сама, передавая ему связь. Больше отсюда
     ничего не отдаётся: правила и без того общие.
   */
-  window.TwelveTribesUI = { Table, stopTimers };
+  window.TwelveTribesUI = { Table, stopTimers, closePlayfield };
   window.startTwelveTribesGame = startTwelveTribesGame;
 }());

@@ -211,19 +211,46 @@
   «В меню», уже занявшей её место, выходя из партии, которую не думал бросать.
   Свой угол избавляет кнопку выхода от чужого исчезновения рядом.
 */
+.tt-table-open {
+  --tt-safe-top: calc(max(env(safe-area-inset-top, 0px), var(--tg-safe-area-inset-top, 0px)) + var(--tg-content-safe-area-inset-top, 0px));
+  --tt-safe-right: calc(max(env(safe-area-inset-right, 0px), var(--tg-safe-area-inset-right, 0px)) + var(--tg-content-safe-area-inset-right, 0px));
+  --tt-safe-bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--tg-safe-area-inset-bottom, 0px)) + var(--tg-content-safe-area-inset-bottom, 0px));
+  --tt-safe-left: calc(max(env(safe-area-inset-left, 0px), var(--tg-safe-area-inset-left, 0px)) + var(--tg-content-safe-area-inset-left, 0px));
+  overflow: hidden;
+}
+body[data-current-game="twelve-tribes"].tt-table-open #game-container {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  width: 100% !important;
+  max-width: none !important;
+  padding: 0 !important;
+  display: block;
+  overflow: hidden;
+  animation: none;
+}
+body[data-mode="game"] #game-container > .tt-play { animation: none; }
+.tt-table-open .rules-help { display: none; }
 .tt-play {
-  width: min(100%, 840px);
-  min-height: min(76svh, 710px);
-  padding: clamp(8px, 2vw, 18px);
-  border: 1px solid #293b56;
-  border-radius: 26px;
+  --tt-space: clamp(6px, 1.8vmin, 16px);
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: calc(var(--tt-space) + var(--tt-safe-top, 0px))
+    calc(var(--tt-space) + var(--tt-safe-right, 0px))
+    calc(var(--tt-space) + var(--tt-safe-bottom, 0px))
+    calc(var(--tt-space) + var(--tt-safe-left, 0px));
+  gap: var(--tt-space);
+  overflow: auto;
+  overscroll-behavior: contain;
   background: radial-gradient(80% 130% at 45% 0%, #243650, #10192b 78%);
-  box-shadow: 0 20px 50px -30px #081529;
   color: #f1f5ff;
 }
 .tt-topbar {
   display: flex; align-items: center; gap: 6px;
   min-width: 0;
+  flex: none;
 }
 .tt-heading { flex: 1; min-width: 0; padding-inline: 5px; }
 body[data-mode="game"] #game-container .tt-heading h2:first-child {
@@ -252,7 +279,7 @@ body[data-mode="game"] #game-container .tt-heading h2:first-child {
 /* ——— стол ——— */
 .tt-table {
   position: relative;
-  flex: 1 1 auto;
+  flex: 1 0 auto;
   justify-content: space-between;
   isolation: isolate;
   overflow: hidden;
@@ -737,7 +764,7 @@ img.tt-sign { object-fit: contain; display: block; }
 .tt-card--wild .tt-name { background: rgba(15, 23, 42, .88); color: #fff; }
 
 /* ——— рука ——— */
-.tt-hand-wrap { display: grid; gap: 7px; min-width: 0; position: relative; }
+.tt-hand-wrap { display: grid; flex: none; gap: 7px; min-width: 0; position: relative; }
 .tt-hand-head {
   display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
   font-size: 13px; color: #dae6f8; padding: 0 5px;
@@ -872,7 +899,10 @@ img.tt-sign { object-fit: contain; display: block; }
 /* ——— выбор стана ——— */
 .tt-sheet {
   position: fixed; inset: 0; z-index: 40; display: flex; align-items: flex-end; justify-content: center;
-  background: rgba(15, 23, 42, .55); padding: 16px;
+  width: 100%;
+  background: rgba(15, 23, 42, .55);
+  padding: calc(12px + var(--tt-safe-top, 0px)) calc(12px + var(--tt-safe-right, 0px))
+    calc(12px + var(--tt-safe-bottom, 0px)) calc(12px + var(--tt-safe-left, 0px));
 }
 /*
   Лист не бывает выше экрана. Подсказки растут вместе с правилами, и однажды
@@ -884,7 +914,7 @@ img.tt-sign { object-fit: contain; display: block; }
   width: min(100%, 420px); background: var(--surface-strong, #fff); color: var(--ink, #111827);
   border-radius: 22px; padding: 16px; display: grid; gap: 12px;
   box-shadow: 0 24px 48px -24px rgba(0, 0, 0, .6);
-  max-height: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: contain;
+  max-height: 100%; overflow-y: auto; overscroll-behavior: contain;
 }
 .tt-sheet-card h3 { margin: 0; font-size: 18px; }
 /*
@@ -955,18 +985,26 @@ img.tt-sign { object-fit: contain; display: block; }
   .tt-rank { font-size: 27px; }
   .tt-deck, .tt-pile { width: 64px; height: 94px; }
 }
-@media (orientation: landscape) and (max-height: 540px) and (min-width: 600px) {
+@media (max-height: 800px) {
+  .tt-play { --tt-space: 6px; }
+  .tt-table { gap: 6px; padding-block: 6px; }
+  .tt-hand-wrap { gap: 5px; }
+  .tt-hand { padding-block: 12px 10px; }
+  #game-container .tt-play .tt-effect:empty { display: none; }
+}
+@media (max-height: 650px) {
+  .tt-middle { min-height: 112px; }
+  .tt-deck, .tt-pile, .tt-card { width: 65px; height: 93px; }
+}
+@media (orientation: landscape) and (min-width: 600px) {
   .tt-play {
     display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); align-items: stretch;
-    min-height: 0; gap: 7px; padding: 8px;
+    grid-template-rows: auto 1fr;
   }
   .tt-topbar { grid-column: 1 / -1; }
-  .tt-table { gap: 6px; padding-block: 6px; }
   .tt-foes .tt-foe { padding-block: 3px; gap: 1px; }
   .tt-foe-cards i { height: 9px; }
   .tt-foe-tag { display: none; }
-  .tt-middle { min-height: 112px; gap: 20px; }
-  .tt-deck, .tt-pile, .tt-card { width: 65px; height: 93px; }
   .tt-hand-wrap { align-self: center; }
   .tt-play[data-watching="true"] .tt-table { grid-column: 1 / -1; }
 }
