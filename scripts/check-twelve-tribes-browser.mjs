@@ -51,6 +51,7 @@ const need = (condition, message) => { if (!condition) problems.push(message); }
 
 /** Партия на экране заданного размера. Возвращает, чем она кончилась. */
 async function play(width, height, foes = 2) {
+  const nativeFullscreen = width >= 390;
   const context = await browser.newContext({
     viewport: { width, height }, isMobile: true, hasTouch: true, deviceScaleFactor: 2,
   });
@@ -59,7 +60,8 @@ async function play(width, height, foes = 2) {
   page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
   page.on('pageerror', (error) => errors.push(String(error?.message || error)));
 
-  await page.addInitScript(() => {
+  await page.addInitScript((native) => {
+    window.__ttFullscreen = { entered: 0, exited: 0 };
     window.Telegram = {
       WebApp: {
         /*
@@ -70,11 +72,27 @@ async function play(width, height, foes = 2) {
         initData: 'user=%7B%22id%22%3A1288379477%7D&hash=qa',
         initDataUnsafe: { user: { id: 1288379477, first_name: 'Тест' } },
         ready() {}, expand() {}, colorScheme: 'light', onEvent() {}, offEvent() {},
+        isVersionAtLeast: (version) => version !== '8.0' || native,
+        isFullscreen: false,
+        headerColor: '#eaf3ff',
+        setHeaderColor(color) { this.headerColor = color; },
+        requestFullscreen() {
+          window.__ttFullscreen.entered += 1;
+          this.isFullscreen = true;
+          const style = document.documentElement.style;
+          style.setProperty('--tg-safe-area-inset-top', '47px');
+          style.setProperty('--tg-content-safe-area-inset-top', '26px');
+          style.setProperty('--tg-safe-area-inset-bottom', '30px');
+        },
+        exitFullscreen() {
+          window.__ttFullscreen.exited += 1;
+          this.isFullscreen = false;
+        },
         MainButton: { show() {}, hide() {} }, BackButton: { show() {}, hide() {}, onClick() {} },
         HapticFeedback: { impactOccurred() {}, notificationOccurred() {} },
       },
     };
-  });
+  }, nativeFullscreen);
   /*
     Роль приходит с сервера — той же проверкой, что зажигает кнопку админки.
     Здесь её отдаёт заглушка: эта партия всегда играется главным
@@ -132,8 +150,9 @@ async function play(width, height, foes = 2) {
   await card.click();
 
   await page.waitForSelector('.tt-setup [data-start]', { timeout: 20_000 });
-    await page.locator(`[data-foes] button[data-value="${foes}"]`).click();
+  await page.locator(`[data-foes] button[data-value="${foes}"]`).click();
   await page.locator('[data-target] button[data-value="0"]').click();
+  const previousHeader = await page.evaluate(() => window.Telegram.WebApp.headerColor);
   // Reproduce the same deck on every runner. Randomized rule coverage lives
   // in check-twelve-tribes.mjs; this fixture measures a complete UI round.
   const deckSeed = 0x5abb47 + foes;
@@ -146,6 +165,25 @@ async function play(width, height, foes = 2) {
   }, deckSeed);
   await page.locator('[data-start]').click();
   await page.waitForSelector('.tt-hand .tt-card', { timeout: 10_000 });
+
+  const viewport = await page.evaluate(() => {
+    const board = document.querySelector('.tt-play');
+    const bounds = board.getBoundingClientRect();
+    const bar = board.querySelector('.tt-topbar').getBoundingClientRect();
+    const hand = board.querySelector('[data-hand]').getBoundingClientRect();
+    const help = document.getElementById('game-rules-help');
+    return {
+      fills: bounds.left === 0 && bounds.top === 0 && bounds.right === innerWidth && bounds.bottom === innerHeight,
+      safe: bar.top >= 73 && hand.bottom <= innerHeight - 30,
+      cardsVisible: hand.bottom <= innerHeight,
+      helpHidden: !help || getComputedStyle(help).display === 'none',
+      entered: window.__ttFullscreen.entered,
+    };
+  });
+  need(viewport.fills && viewport.cardsVisible, `игровое поле и рука не помещаются на ${width}×${height}`);
+  need(viewport.helpHidden, 'плавающая кнопка правил закрывает первое или последнее место в руке');
+  need(viewport.entered === Number(nativeFullscreen), 'игра неверно обрабатывает поддержку полноэкранного режима Telegram');
+  if (nativeFullscreen) need(viewport.safe, 'кнопки или рука попали под интерфейс телефона');
 
   // ——— раздача сдана честно ———
   const dealt = await page.evaluate(() => {
@@ -580,6 +618,13 @@ async function play(width, height, foes = 2) {
     need(places.join(',') === wanted.join(','), `места розданы как ${places.join(',')}`);
     need(result.rows.every((line, at) => line.startsWith(`${at + 1}.`)),
       `итоги не пронумерованы местами: ${result.rows.join(' | ')}`);
+    const released = await page.evaluate((header) => ({
+      noTable: !document.body.classList.contains('tt-table-open'),
+      headerRestored: window.Telegram.WebApp.headerColor === header,
+      exited: window.__ttFullscreen.exited,
+    }), previousHeader);
+    need(released.noTable && released.headerRestored && released.exited === Number(nativeFullscreen),
+      'игра не вернула обычный экран после раздачи');
   }
 
   // ——— ничего не вылезло за край ———
