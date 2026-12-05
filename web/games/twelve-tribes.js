@@ -27,7 +27,7 @@
     'web/games/twelve-tribes-online.js',
   ];
   const STYLE = 'web/games/twelve-tribes.css';
-  const VERSION = '3';
+  const VERSION = '4';
   const escapeHTML = (value) => String(value ?? '')
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
