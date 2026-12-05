@@ -204,7 +204,7 @@
     const mount = () => {
       const localized = (path) => window.AppLanguage?.asset?.(path) || path;
       loadPlayerSocial().catch(() => {});
-      ensureScript('game-friend-invites-js', `${localized('web/js/game-friend-invites.js')}?v=3`);
+      ensureScript('game-friend-invites-js', `${localized('web/js/game-friend-invites.js')}?v=4`);
     };
     const ready = () => Boolean(document.documentElement.dataset.languageReady);
     if (ready()) { mount(); return; }

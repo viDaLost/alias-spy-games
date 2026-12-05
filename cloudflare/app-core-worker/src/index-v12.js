@@ -16,6 +16,10 @@ const PROFILE_ACTIONS = new Set([
 const INVITABLE_GAMES = new Map([
   ['quartet', { title: 'Квартет', startKey: 'quartet' }],
   ['bible-sketch', { title: 'Библейский художник', startKey: 'sketch' }],
+  ['twelve-tribes', { title: 'Двенадцать колен', startKey: 'tribes' }],
+  ['bible-azbuka', { title: 'Библейская азбука', startKey: 'azbuka' }],
+  ['promised-land', { title: 'Земля обетованная', startKey: 'promised-land' }],
+  ['spy', { title: 'Соглядатай', startKey: 'spy' }],
 ]);
 
 const INVITE_COOLDOWN_MS = 12_000;

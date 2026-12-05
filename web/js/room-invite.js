@@ -13,6 +13,7 @@
     sketch: 'bible-sketch',
     'bible-sketch': 'bible-sketch',
     bible_sketch: 'bible-sketch',
+    spy: 'spy',
     // «Двенадцать колен»: короткое имя нужно в ссылке и в QR — там дорога
     // каждая буква, и «twelve-tribes» в коде читалось бы вдвое дольше.
     tribes: 'twelve-tribes',
@@ -39,19 +40,14 @@
   let autoOpenTimer = null;
   let autoOpenObserver = null;
 
-  if (pendingInvite) {
-    persistInviteRoom(pendingInvite);
-    removeConsumedUrlParameter();
-    startAutoOpen();
-  }
-
   function normalizeRoomId(value) {
     const room = String(value || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
     return /^[A-Z0-9]{4,10}$/.test(room) ? room : '';
   }
 
   function normalizeGame(value) {
-    return GAME_KEYS[String(value || '').trim().toLowerCase()] || '';
+    const key = String(value || '').trim().toLowerCase();
+    return Object.prototype.hasOwnProperty.call(GAME_KEYS, key) ? GAME_KEYS[key] : '';
   }
 
   function parseInvite(value) {
@@ -421,4 +417,10 @@
     openQr,
     closeQr,
   });
+
+  if (pendingInvite) {
+    persistInviteRoom(pendingInvite);
+    removeConsumedUrlParameter();
+    startAutoOpen();
+  }
 })();

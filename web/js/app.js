@@ -824,8 +824,8 @@ function showGame(gameName) {
       const frameUrl = new URL(window.__gameFrameInsets?.seedUrl?.(named(base)) || named(base),
         location.href);
       frameUrl.searchParams.set('parentOrigin', location.origin);
-      const invite = window.RoomInvite?.peek?.();
-      if (invite?.game === 'promised-land') frameUrl.searchParams.set('room', invite.room);
+      const invite = window.RoomInvite?.consume?.('promised-land');
+      if (invite) frameUrl.searchParams.set('room', invite.room);
       const src = frameUrl.href;
       container.innerHTML = `
         <div class="game-frame-wrap">
@@ -895,7 +895,7 @@ function loadGameScript(fileName, callback, expectedGame = activeGameName, expec
   loadedGameScripts.set(fileName, record);
 
   const script = document.createElement("script");
-  const version = { quartet: 23, 'bible-world': 23, 'twelve-tribes': 24 }[expectedGame] || 21;
+  const version = { quartet: 23, spy: 22, 'bible-azbuka': 22, 'bible-world': 23, 'twelve-tribes': 25 }[expectedGame] || 21;
   script.src = `${fileName}?v=${version}`;
   script.dataset.gameScript = fileName;
 
@@ -1346,7 +1346,11 @@ window.addEventListener('message', (event) => {
   const data = event.data;
   if (data?.type === 'promised-land:scan') window.RoomQrScanner?.open?.();
   if (data?.type === 'promised-land:qr' && /^[A-Z0-9]{5}$/.test(data.room || '')) {
-    window.RoomInvite?.openQr?.('promised-land', data.room, 'Земля обетованная · подключение к комнате');
+    if (data.preferFriends === true && window.GameFriendInvites?.open) {
+      window.GameFriendInvites.open('promised-land', data.room);
+    } else {
+      window.RoomInvite?.openQr?.('promised-land', data.room, 'Земля обетованная · подключение к комнате');
+    }
   }
   /*
     Код комнаты из кадра. Игра на своём адресе, её хранилище отсюда не

@@ -179,7 +179,7 @@
     addSketchScannerButton();
     replaceLegacyShareButtons();
     const invite = window.RoomInvite.peek();
-    if (!invite || invite.game === 'promised-land') return;
+    if (!invite || !['quartet', 'bible-sketch'].includes(invite.game)) return;
     if (finishInviteIfLobbyOpened(invite)) return;
     fallbackJoinFromForm(invite);
   }

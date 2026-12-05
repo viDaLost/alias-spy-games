@@ -23,7 +23,9 @@ try {
   await page.evaluate(() => {
     document.documentElement.style.setProperty('--game-chrome-top', '94px');
     window.scans = 0;
+    window.friendInvites = [];
     window.RoomQrScanner = { open() { window.scans++; } };
+    window.GameFriendInvites = { open(game, room) { window.friendInvites.push({ game, room }); } };
   });
   await page.addScriptTag({ url: `${origin}/web/js/room-invite.js` });
   const bridge = fs.readFileSync('web/js/app.js', 'utf8').split('// Only the active, trusted game frame')[1];
@@ -72,7 +74,22 @@ try {
   await frame.waitForSelector('#orientation-tip');
   await frame.click('#orientation-tip button');
   assert.equal(await frame.locator('#orientation-tip').count(), 0);
-  console.log('OK: QR scanner bridge, scanned room, untrusted-message rejection, menu separation at 320/390/844px, dismissible orientation tip.');
+
+  const invitedRoom = 'GHT2J';
+  const view = { roomId: invitedRoom, phase: 'lobby', players: [{ name: 'Гость', online: true }], settings: {} };
+  await page.route(`**/api/rooms/${invitedRoom}/join`, route => route.fulfill({
+    json: { ok: true, roomId: invitedRoom, token: 'test-room-token', view },
+  }));
+  const gameUrl = new URL('/cloudflare/promised-land-preview/public/index.html', origin);
+  gameUrl.searchParams.set('parentOrigin', origin);
+  gameUrl.searchParams.set('room', invitedRoom);
+  await frame.goto(gameUrl.href);
+  await frame.waitForSelector('#online-room:not([hidden])');
+  assert.equal(await frame.locator('#lobby-code').textContent(), invitedRoom);
+  await frame.click('#lobby-share');
+  await page.waitForFunction(() => window.friendInvites.length === 1);
+  assert.deepEqual(await page.evaluate(() => window.friendInvites), [{ game: 'promised-land', room: invitedRoom }]);
+  console.log('OK: embedded room auto-join, friend picker and QR bridge, untrusted-message rejection, menu separation and orientation tip.');
 } finally {
   await browser.close();
   server.close();

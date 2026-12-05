@@ -1,6 +1,13 @@
 import fs from 'node:fs';
+import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
+import { register } from 'node:module';
+import { JSDOM } from 'jsdom';
 import { isBundled } from './web-sources.mjs';
 import { coreWorkerHasLayer } from './core-worker-chain.mjs';
+
+register('./lib/cloudflare-workers-loader.mjs', import.meta.url);
+const { default: core } = await import('../cloudflare/app-core-worker/src/index-v12.js');
 const require = (condition, message) => { if (!condition) throw new Error(message); };
 
 const read = (path) => fs.readFileSync(path, 'utf8');
@@ -56,7 +63,7 @@ requireText(friendInviteCss, '.game-friend-invite-actions', 'lobby friend invite
 requireText(friendInviteCss, '.friend-invite-overlay', 'friend picker overlay styles are missing');
 // Адрес собирается из переведённой копии, метка версии дописывается рядом.
 requireText(launchContext, "'web/js/game-friend-invites.js'", 'friend invitation client is not loaded for Telegram users');
-requireText(launchContext, "game-friend-invites.js')}?v=3`", 'friend invitation client lost its cache key');
+requireText(launchContext, "game-friend-invites.js')}?v=4`", 'friend invitation client lost its cache key');
 requireText(launchContext, 'web/styles/game-friend-invites.css?v=2', 'friend invitation styles are not loaded for Telegram users');
 
 requireText(scanner, 'showScanQrPopup', 'Telegram QR scanner is missing');
@@ -129,4 +136,87 @@ require(isBundled('web/js/room-qr-addon.js'), 'updated room QR addon is not moun
 require(isBundled('web/js/telegram-gesture-guard.js'), 'Telegram gesture guard is not mounted');
 require(isBundled('web/styles/quartet-gesture-guard.css'), 'Quartet gesture styles are not mounted');
 
-console.log('Room QR, Telegram Mini App links and direct app-friend invitations are wired through the Core v14 RBAC/social entry chain.');
+const senderId = '123456789';
+const friendId = '987654321';
+const env = { TELEGRAM_BOT_TOKEN: 'invite-test', ALLOWED_ORIGINS: 'https://vidalost.github.io' };
+const initData = new URLSearchParams({
+  auth_date: String(Math.floor(Date.now() / 1000)),
+  user: JSON.stringify({ id: Number(senderId), first_name: 'Тест' }),
+});
+const secret = createHmac('sha256', 'WebAppData').update(env.TELEGRAM_BOT_TOKEN).digest();
+const signedFields = [...initData].map(([key, value]) => `${key}=${value}`).join('\n');
+initData.set('hash', createHmac('sha256', secret).update(signedFields).digest('hex'));
+env.USERS = {
+  idFromName: name => name,
+  get: () => ({
+    async fetch(url, { body }) {
+      assert.equal(new URL(url).pathname, '/profile/search');
+      const request = JSON.parse(body);
+      assert.equal(request.userId, senderId);
+      return Response.json({ found: true, user: { isFriend: request.query === friendId } });
+    },
+  }),
+};
+
+const deliveries = [];
+const realFetch = globalThis.fetch;
+globalThis.fetch = async (url, options) => {
+  if (new URL(url).pathname.endsWith('/getMe')) {
+    return Response.json({ ok: true, result: { username: 'InviteTestBot' } });
+  }
+  assert.ok(new URL(url).pathname.endsWith('/sendMessage'), url);
+  deliveries.push(JSON.parse(options.body));
+  return Response.json({ ok: true, result: {} });
+};
+
+function send(game, room, recipient = friendId) {
+  return core.fetch(new Request('https://core.test/compat', {
+    method: 'POST',
+    headers: { Origin: env.ALLOWED_ORIGINS, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      telegramInitData: initData.toString(),
+      payload: { action: 'profileInviteFriend', game, room, friendId: recipient },
+    }),
+  }), env, {});
+}
+
+try {
+  for (const [game, room] of [
+    ['quartet', 'AB234'],
+    ['bible-sketch', 'BCD35'],
+    ['twelve-tribes', 'GJT3Y'],
+    ['bible-azbuka', 'AZB4N8'],
+    ['promised-land', 'ABCDE'],
+    ['spy', 'JP7V6'],
+  ]) {
+    const response = await send(game, room);
+    const result = await response.json();
+    assert.equal(response.status, 200, `${game}: ${result.error || ''}`);
+    assert.equal(result.delivered, true, game);
+    assert.equal(deliveries.at(-1).chat_id, friendId, game);
+    const telegramUrl = new URL(deliveries.at(-1).reply_markup.inline_keyboard[0][0].url);
+    assert.equal(telegramUrl.href, result.inviteUrl, game);
+    const startParam = telegramUrl.searchParams.get('startapp');
+    const dom = new JSDOM('<main id="menu-container"></main>', {
+      url: `https://vidalost.github.io/alias-spy-games/?tgWebAppStartParam=${startParam}`,
+      runScripts: 'outside-only',
+    });
+    try {
+      const { window } = dom;
+      const opened = [];
+      window.showGame = gameKey => {
+        opened.push({ game: gameKey, room: window.RoomInvite.consume(gameKey)?.room });
+      };
+      window.eval(invite);
+      assert.equal(window.RoomInvite.buildStartParam(game, room), startParam, game);
+      assert.deepEqual(opened, [{ game, room }], game);
+    } finally { dom.window.close(); }
+  }
+  const count = deliveries.length;
+  assert.equal(count, 6);
+  assert.equal((await send('alias', 'AB234')).status, 400, 'Games without rooms do not send invitations');
+  assert.equal((await send('twelve-tribes', 'GJT3Y', '234567890')).status, 403, 'Direct delivery requires a friend');
+  assert.equal(deliveries.length, count);
+} finally { globalThis.fetch = realFetch; }
+
+console.log('Room QR and friend invitations verified for all six online games.');

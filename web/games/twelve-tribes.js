@@ -296,7 +296,9 @@
       .then(() => {
         if(session!==launchSession)return;
         if(window.SabbathAccess&&!window.SabbathAccess.authorize("twelve-tribes"))return;
-        new Table(container).setup();
+        const table = new Table(container);
+        if (window.RoomInvite?.peek?.()?.game === 'twelve-tribes') table.openOnline();
+        else table.setup();
       })
       .catch((error) => {
         if(session!==launchSession)return;
@@ -394,10 +396,7 @@
       pick('foes', (value) => { this.foes = value; sayFoes(); });
       sayFoes();
       pick('target', (value) => { this.target = value; });
-      this.root.querySelector('[data-mode="online"]').addEventListener('click', () => {
-        stopTimers();
-        window.TwelveTribesOnline.open(this.root, { back: () => this.setup() });
-      });
+      this.root.querySelector('[data-mode="online"]').addEventListener('click', () => this.openOnline());
       this.root.querySelector('[data-mode="solo"]').addEventListener('click', () => {
         this.root.querySelector('[data-start]').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       });
@@ -405,6 +404,11 @@
       this.root.querySelector('[data-menu]').addEventListener('click', () => {
         if (typeof goToMainMenu === 'function') goToMainMenu();
       });
+    }
+
+    openOnline() {
+      stopTimers();
+      window.TwelveTribesOnline.open(this.root, { back: () => this.setup() });
     }
 
     begin() {

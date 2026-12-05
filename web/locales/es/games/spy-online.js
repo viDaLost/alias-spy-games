@@ -29,12 +29,10 @@ function startSpyOnlineGame() {
   const telegramInitData = String(tg?.initData || '');
   const telegramUser = tg?.initDataUnsafe?.user || {};
   const defaultName = String(telegramUser.first_name || telegramUser.username || '').trim();
-  const previewInvite = window.FullPreviewMenu && window.RoomInvite?.peek();
-  const inviteCode = previewInvite?.game === 'spy' ? previewInvite.room : '';
+  const inviteCode = window.RoomInvite?.consume?.('spy')?.room || '';
 
   let state = null;
   let roomId = localStorage.getItem(LS.roomId) || '';
-  if (inviteCode && roomId !== inviteCode) roomId = '';
   let playerName = localStorage.getItem(LS.name) || defaultName;
   let sessionToken = '';
   let socket = null;
@@ -66,14 +64,17 @@ function startSpyOnlineGame() {
 
   async function boot() {
     if (!backendBase) return renderBackendMissing();
-    if (roomId) {
-      renderConnecting('Volviendo a la sala…');
+    const code = inviteCode || roomId;
+    if (code) {
+      renderConnecting(inviteCode ? 'Entrando en la sala…' : 'Volviendo a la sala…');
       try {
-        await joinRoom(roomId, true);
+        await joinRoom(code, true);
         return;
       } catch (error) {
+        if (destroyed) return;
         console.warn('Spy online resume failed', error);
-        forgetRoom();
+        if (code === roomId) forgetRoom();
+        if (inviteCode) errorText = error.message;
       }
     }
     renderHome();
@@ -128,7 +129,7 @@ function startSpyOnlineGame() {
     if (normalized.length < 4) throw new Error('El código de sala debe tener al menos cuatro caracteres');
     if (!silent) renderConnecting('Entrando en la sala…');
     const payload = await api(`/rooms/${normalized}`.concat('/join'), identity());
-    adoptSession(payload);
+    if (!destroyed) adoptSession(payload);
   }
 
   function adoptSession(payload) {
@@ -400,13 +401,12 @@ function startSpyOnlineGame() {
         </button>
         <div class="spy-room-meta">
           <span class="spy-room-dot ${transport === 'ws' ? 'is-live' : 'is-poll'}"></span>
-          ${online} de ${state.players.length} conectados\n        </div>\n        ${window.FullPreviewMenu ? '<button type="button" class="menu-button" data-spy-room="invite">Invitar</button>' : ''}
-      </div>`;
+          ${online} de ${state.players.length} conectados\n        </div>\n        <button type="button" class="menu-button" data-spy-room="invite">QR</button>\n      </div>`;
   }
 
   function renderLobby() {
     const canStart = state.isHost && state.players.length >= state.minPlayers;
-    return `\n      <h2>Los jugadores se reúnen</h2>\n      <p class="spy-online-lead">Comparte el código con amigos. La partida empieza cuando el anfitrión pulsa Repartir roles.</p>\n      ${renderPlayers()}
+    return `\n      <h2>Los jugadores se reúnen</h2>\n      <p class="spy-online-lead">Comparte el código con amigos. La partida empieza cuando el anfitrión pulsa Repartir roles.</p>\n      <button type="button" class="menu-button" data-spy-room="friends">Amigos</button>\n      ${renderPlayers()}
       ${state.isHost ? `\n        <div class="setup-grid">\n          <div class="setup-block">\n            <label class="setup-label" for="spySpyCount">Espías</label>\n            <input id="spySpyCount" type="number" class="number-input input-lg" min="1" max="${Math.max(1, state.players.length - 1)}" value="${state.spyCount}">\n          </div>\n          <div class="setup-block">\n            <label class="setup-label" for="spyRoundMinutes">Debate, min</label>\n            <input id="spyRoundMinutes" type="number" class="number-input input-lg" min="1" max="20" value="${Math.round(state.roundSeconds / 60)}">
           </div>
         </div>` : `\n        <div class="card"><strong>Ajustes del anfitrión</strong>\n          <p style="margin-top:8px;color:var(--ink-soft);font-size:1rem;">Espías: ${state.spyCount} · debate ${Math.round(state.roundSeconds / 60)} min</p>\n        </div>`}
@@ -638,7 +638,8 @@ function startSpyOnlineGame() {
 
   async function onRoomAction(action, node) {
     if (action === 'copy') return copyRoomCode();
-    if (action === 'invite') return window.RoomInvite?.openQr?.('spy', roomId, 'Пригласить в «Соглядатай»');
+    if (action === 'friends' && window.GameFriendInvites?.open) return window.GameFriendInvites.open('spy', roomId);
+    if (action === 'invite' || action === 'friends') return window.RoomInvite?.openQr?.('spy', roomId, 'Пригласить в «Соглядатай»');
     if (action === 'flip') { roleFaceUp = !roleFaceUp; return renderRoom(); }
     if (action === 'roleSeen') return send('roleSeen');
     if (action === 'start') return send('startGame');

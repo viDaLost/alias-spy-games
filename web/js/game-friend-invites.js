@@ -19,20 +19,10 @@
       storageKey: 'bible_sketch_room_id_v1',
       buttonClass: 'bsk-secondary',
     },
-    /*
-      «Двенадцать колен» зовут друзей своей кнопкой в лобби, а не подставленной
-      сюда: лобби перерисовывается на каждый чужой ход, и кнопка, вставленная
-      наблюдателем, мигала бы при каждом. Поэтому actionSelector указывает на
-      место, которого в разметке нет, — а всё остальное берётся отсюда.
-    */
-    'twelve-tribes': {
-      title: 'Двенадцать колен',
-      addFriends: true,
-      actionSelector: '.tt-friend-slot',
-      roomSelector: '.tt-room-code',
-      storageKey: 'tt_room_id',
-      buttonClass: 'tt-btn tt-btn--ghost',
-    },
+    'twelve-tribes': { title: 'Двенадцать колен', addFriends: true },
+    'bible-azbuka': { title: 'Библейская азбука' },
+    'promised-land': { title: 'Земля обетованная' },
+    spy: { title: 'Соглядатай' },
   });
 
   let overlay = null;
@@ -79,7 +69,7 @@
 
   function resolveRoom(game) {
     const config = GAMES[game];
-    if (!config) return '';
+    if (!config?.roomSelector) return '';
     const fromDom = normalizeRoom(document.querySelector(config.roomSelector)?.textContent || '');
     if (fromDom) return fromDom;
     try { return normalizeRoom(localStorage.getItem(config.storageKey) || ''); } catch { return ''; }
@@ -87,7 +77,7 @@
 
   function addInviteButton(game) {
     const config = GAMES[game];
-    if (!config) return;
+    if (!config?.actionSelector) return;
     const actions = document.querySelector(config.actionSelector);
     const room = resolveRoom(game);
     if (!actions || !room || actions.querySelector('[data-friend-invite-trigger]')) return;
@@ -99,14 +89,14 @@
     button.dataset.friendInviteTrigger = game;
     button.innerHTML = '<span aria-hidden="true">👥</span><span>Друзья</span>';
     button.setAttribute('aria-label', `Пригласить друзей в ${config.title}`);
-    button.addEventListener('click', () => openPicker(game, room));
+    button.addEventListener('click', () => openPicker(game));
     actions.appendChild(button);
   }
 
   function update() {
     const game = currentGame();
-    if (!game) return;
-    addInviteButton(game);
+    if (activeGame && activeGame !== game) closePicker();
+    if (game) addInviteButton(game);
   }
 
   function ensureOverlay() {

@@ -51,8 +51,8 @@
   })();
   const inApp = window.parent !== window && Boolean(parentOrigin);
   document.body.classList.toggle('is-embedded', inApp);
-  const askApp = (type, room) => {
-    if (inApp) window.parent.postMessage({ type: `promised-land:${type}`, room }, parentOrigin);
+  const askApp = (type, room, options) => {
+    if (inApp) window.parent.postMessage({ type: `promised-land:${type}`, room, ...options }, parentOrigin);
   };
   /** Сообщение о беде — приложению, чтобы оно донесло его до наблюдения. */
   const askReport = (what, detail) => {
@@ -547,7 +547,7 @@
   async function shareRoom() {
     const code = roomView?.roomId || '';
     if (!code) return;
-    if (inApp) { askApp('qr', code); return; }
+    if (inApp) { askApp('qr', code, { preferFriends: true }); return; }
     const address = `${location.origin}${location.pathname}?room=${code}`;
     const text = `Заходите в «Землю обетованную». Код комнаты: ${code}`;
     try {
@@ -2325,5 +2325,6 @@
   if (/^[A-Z0-9]{5}$/i.test(new URLSearchParams(location.search).get('room') || '')) {
     showScreen('online');
     startOnline();
+    if (inApp) $('online-join').click();
   }
 })();
