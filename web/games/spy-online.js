@@ -29,12 +29,10 @@ function startSpyOnlineGame() {
   const telegramInitData = String(tg?.initData || '');
   const telegramUser = tg?.initDataUnsafe?.user || {};
   const defaultName = String(telegramUser.first_name || telegramUser.username || '').trim();
-  const previewInvite = window.FullPreviewMenu && window.RoomInvite?.peek();
-  const inviteCode = previewInvite?.game === 'spy' ? previewInvite.room : '';
+  const inviteCode = window.RoomInvite?.consume?.('spy')?.room || '';
 
   let state = null;
   let roomId = localStorage.getItem(LS.roomId) || '';
-  if (inviteCode && roomId !== inviteCode) roomId = '';
   let playerName = localStorage.getItem(LS.name) || defaultName;
   let sessionToken = '';
   let socket = null;
@@ -66,14 +64,17 @@ function startSpyOnlineGame() {
 
   async function boot() {
     if (!backendBase) return renderBackendMissing();
-    if (roomId) {
-      renderConnecting('Возвращаемся в комнату…');
+    const code = inviteCode || roomId;
+    if (code) {
+      renderConnecting(inviteCode ? 'Входим в комнату…' : 'Возвращаемся в комнату…');
       try {
-        await joinRoom(roomId, true);
+        await joinRoom(code, true);
         return;
       } catch (error) {
+        if (destroyed) return;
         console.warn('Spy online resume failed', error);
-        forgetRoom();
+        if (code === roomId) forgetRoom();
+        if (inviteCode) errorText = error.message;
       }
     }
     renderHome();
@@ -128,7 +129,7 @@ function startSpyOnlineGame() {
     if (normalized.length < 4) throw new Error('Код комнаты — от четырёх символов');
     if (!silent) renderConnecting('Входим в комнату…');
     const payload = await api(`/rooms/${normalized}`.concat('/join'), identity());
-    adoptSession(payload);
+    if (!destroyed) adoptSession(payload);
   }
 
   function adoptSession(payload) {
@@ -436,7 +437,7 @@ function startSpyOnlineGame() {
           <span class="spy-room-dot ${transport === 'ws' ? 'is-live' : 'is-poll'}"></span>
           ${online} из ${state.players.length} на связи
         </div>
-        ${window.FullPreviewMenu ? '<button type="button" class="menu-button" data-spy-room="invite">Пригласить</button>' : ''}
+        <button type="button" class="menu-button" data-spy-room="invite">QR</button>
       </div>`;
   }
 
@@ -445,6 +446,7 @@ function startSpyOnlineGame() {
     return `
       <h2>Комната собирается</h2>
       <p class="spy-online-lead">Передайте код друзьям. Партия начнётся, когда ведущий нажмёт «Раздать роли».</p>
+      <button type="button" class="menu-button" data-spy-room="friends">Друзья</button>
       ${renderPlayers()}
       ${state.isHost ? `
         <div class="setup-grid">
@@ -717,7 +719,8 @@ function startSpyOnlineGame() {
 
   async function onRoomAction(action, node) {
     if (action === 'copy') return copyRoomCode();
-    if (action === 'invite') return window.RoomInvite?.openQr?.('spy', roomId, 'Пригласить в «Соглядатай»');
+    if (action === 'friends' && window.GameFriendInvites?.open) return window.GameFriendInvites.open('spy', roomId);
+    if (action === 'invite' || action === 'friends') return window.RoomInvite?.openQr?.('spy', roomId, 'Пригласить в «Соглядатай»');
     if (action === 'flip') { roleFaceUp = !roleFaceUp; return renderRoom(); }
     if (action === 'roleSeen') return send('roleSeen');
     if (action === 'start') return send('startGame');

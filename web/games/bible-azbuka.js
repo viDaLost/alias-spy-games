@@ -24,7 +24,7 @@
 
   function loadAssets() {
     assets ||= Promise.all([
-      loadText('web/games/bible-azbuka.html?v=4'),
+      loadText('web/games/bible-azbuka.html?v=5'),
       loadText('web/games/bible-azbuka.css?v=2'),
     ]).catch(error => {
       assets = null;
@@ -265,9 +265,15 @@
     $('create').onclick = () => enterRoom('create');
     $('join-form').onsubmit = event => { event.preventDefault(); void joinRoom($('join-code').value); };
     $('copy-code').onclick = copyCode;
-    $('share-room').onclick = () => {
+    const shareRoom = () => {
       if (room) void window.RoomInvite.openQr(GAME, room.code, 'Библейская азбука');
     };
+    $('share-room').onclick = shareRoom;
+    $('invite-friends')?.addEventListener('click', () => {
+      if (!room) return;
+      if (window.GameFriendInvites?.open) window.GameFriendInvites.open(GAME, room.code);
+      else shareRoom();
+    });
     $('leave-room').onclick = () => window.goToMainMenu();
     $('save-settings').onclick = () => updateRoom('settings', {
       mode: $('lobby-mode').value, duration: Number($('lobby-duration').value), rounds: Number($('lobby-rounds').value),
