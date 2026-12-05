@@ -19,7 +19,7 @@
 //     подсунутый из кеша, — это чужой прогресс и просроченные права.
 
 /* build:precache */
-const VERSION = 'd8fb1b877f';
+const VERSION = '2d8641b992';
 const PRECACHE = [
   'index.html',
   'install.html',
@@ -30,8 +30,8 @@ const PRECACHE = [
   'web/assets/twelve-tribes/art.json',
   'web/assets/bible-geography/map.json',
   'web/assets/bible-geography/art.json',
-  'web/dist/app.dcac64dd67.css',
-  'web/dist/app.cb455c9d34.js',
+  'web/dist/app.306ea8ec34.css',
+  'web/dist/app.b83d420c46.js',
   'web/games/alias.js',
   'web/games/bible-azbuka.css',
   'web/games/bible-azbuka.html',

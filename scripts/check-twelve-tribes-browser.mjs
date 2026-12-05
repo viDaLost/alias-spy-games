@@ -367,6 +367,8 @@ async function play(width, height, foes = 2) {
   */
   await page.evaluate(() => {
     const state = window.TwelveTribesGame.state();
+    state.phase = 'play';
+    state.drawn = null;
     state.players[0].hand.unshift({ id: 'lot-check', kind: 'lot', camp: null, rank: null });
     window.TwelveTribesGame.refresh();
   });
@@ -527,6 +529,8 @@ async function play(width, height, foes = 2) {
         wilds += 1;
         await page.locator('.tt-sheet [data-camp]').first().click({ timeout: 4_000 }).catch(() => {});
       }
+    } else if (await page.locator('[data-pass]:not([hidden])').count()) {
+      await page.locator('[data-pass]').click({ timeout: 4_000 }).catch(() => {});
     } else if (!(await page.locator('[data-draw]').isDisabled().catch(() => true))) {
       await page.locator('[data-draw]').click({ timeout: 4_000 }).catch(() => {});
       const fresh = page.locator('.tt-hand .tt-card.is-live').first();
@@ -541,10 +545,11 @@ async function play(width, height, foes = 2) {
     } else {
       await page.waitForTimeout(220);
     }
-    // Осталась одна карта — говорим «Шабат». Кнопка обязана быть видна.
-    if (await page.locator('[data-shabbat]:not([hidden])').count()) {
+    // С двумя картами готовим объявление, с одной можем сказать сразу.
+    const call = page.locator('[data-shabbat]:enabled:not([aria-pressed="true"])');
+    if (await call.count()) {
       shabbat += 1;
-      await page.locator('[data-shabbat]').click({ timeout: 4_000 }).catch(() => {});
+      await call.click({ timeout: 4_000 }).catch(() => {});
     }
     steps += 1;
   }
@@ -561,7 +566,7 @@ async function play(width, height, foes = 2) {
       rows: [...document.querySelectorAll('.tt-score')].map((one) => one.textContent.trim()),
       places: window.TwelveTribesGame.state().players.map((one) => one.place),
     }));
-    need(/вышел первым|вышли первым|набрал|набрали/i.test(result.title),
+    need(/перв(ое|ым) место|победили|очков/i.test(result.title),
       `итоги не названы: «${result.title}»`);
     // В итогах строка на каждого, кто сидел за столом, — вместе с вами.
     need(result.rows.length === foes + 1, `в итогах ${result.rows.length} строк вместо ${foes + 1}`);

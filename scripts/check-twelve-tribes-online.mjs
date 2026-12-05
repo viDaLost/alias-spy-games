@@ -176,12 +176,19 @@ const browser = await chromium.launch({
 });
 
 const errors = [];
+const addedFriend = { id: '550001222', username: 'test_friend', displayName: 'Друг по игре' };
+const invitations = [];
 
 async function openPlayer(user) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const page = await context.newPage();
   page.on('pageerror', (error) => errors.push(`${user.first_name}: ${String(error?.message || error)}`));
-  page.on('console', (message) => { if (message.type() === 'error') errors.push(`${user.first_name}: ${message.text()}`); });
+  let added = false;
+  let expectedMissing = false;
+  page.on('console', (message) => {
+    if (expectedMissing && message.location().url.includes('/poll') && message.text().includes('404')) return;
+    if (message.type() === 'error') errors.push(`${user.first_name}: ${message.text()}`);
+  });
   const initData = signInitData(user);
   await page.addInitScript(([data, info]) => {
     window.Telegram = {
@@ -197,15 +204,28 @@ async function openPlayer(user) {
       },
     };
   }, [initData, user]);
-  const stub = (route) => route.fulfill({
-    status: 200,
-    contentType: 'application/json',
-    body: JSON.stringify({
+  const stub = (route) => {
+    let payload;
+    try { payload = route.request().postDataJSON()?.payload; } catch { /* другой формат */ }
+    let profile = {};
+    if (payload?.action === 'profileBootstrap') {
+      profile = { friends: added ? [addedFriend] : [], profile: { favorites: [] } };
+    } else if (payload?.action === 'profileSearch') {
+      const found = payload.query === '@test_friend';
+      profile = { found, user: found ? { ...addedFriend, isFriend: added } : null };
+    } else if (payload?.action === 'profileAddFriend' && payload.friendId === addedFriend.id) {
+      added = true;
+      profile = { friend: addedFriend };
+    } else if (payload?.action === 'profileInviteFriend') {
+      invitations.push(payload);
+    }
+    return route.fulfill({ json: {
       success: true, isBanned: false, lastGames: [], users: [],
       isAdmin: true, isRoot: true, role: 'owner', userId: String(user.id),
       answered: true, skip: true, eligible: false,
-    }),
-  });
+      ...profile,
+    } });
+  };
   await page.route('https://telegram.org/**', (route) => route.fulfill({
     status: 200, contentType: 'text/javascript; charset=utf-8', body: 'window.Telegram=window.Telegram||{};',
   }));
@@ -248,7 +268,7 @@ async function openPlayer(user) {
   */
   need(await page.locator('.tt-wrap [data-scan]').count() === 1,
     `${user.first_name}: на входе нет кнопки сканера QR`);
-  return { context, page };
+  return { context, page, expectMissing: () => { expectedMissing = true; } };
 }
 
 const hostUser = { id: 1288379477, first_name: 'Хозяин' };
@@ -339,6 +359,14 @@ const friends = await host.page.evaluate(() => ({
 }));
 need(friends.open, 'список друзей не открылся');
 need(friends.room.includes(roomCode), `в списке друзей комната «${friends.room}»`);
+await host.page.locator('#friend-invite-query').fill('@test_friend');
+await host.page.locator('[data-invite-search] button[type="submit"]').click();
+await host.page.locator('[data-invite-add]').click();
+const friend = host.page.locator(`[data-invite-friend="${addedFriend.id}"]`);
+await friend.click();
+await friend.filter({ hasText: 'Отправлено' }).waitFor();
+need(invitations.some((one) => one.friendId === addedFriend.id && one.room === roomCode && one.game === 'twelve-tribes'),
+  'добавленному другу не отправлено приглашение в текущую комнату');
 await host.page.locator('[data-invite-close]').click().catch(() => {});
 await host.page.waitForTimeout(300);
 
@@ -395,6 +423,9 @@ const seen = await tableOf(host.page);
 need(seen.players === 3, `за столом ${seen.players} мест вместо троих (хозяин, гость и соперник от игры)`);
 need(seen.others.every((many) => many === 0), `на телефон пришли чужие карты: ${seen.others.join(',')}`);
 need(seen.counts.slice(1).every((many) => many === 7), `у соседей ${seen.counts.slice(1).join(',')} карт вместо семи`);
+await host.page.locator('[data-chat-fab]').click();
+await host.page.locator('.tt-sheet [data-lines]').waitFor();
+await host.page.locator('.tt-sheet [data-cancel]').click();
 
 /*
   Чужим ходом не походить. Просьба уходит прямо в комнату, минуя кнопки, —
@@ -477,6 +508,52 @@ await looker.page.waitForFunction((was) => window.TwelveTribesGame.state().moves
 const kept = await looker.page.evaluate(() => window.TwelveTribesGame.state().moves);
 need(kept > movesBefore, `после обрыва связи стол замер: ходов было ${movesBefore}, стало ${kept}`);
 
+// Снимки итогов и ответа на реванш проверяют переходы интерфейса без ожидания полной партии.
+const ending = await looker.page.evaluate(() => {
+  const online = window.TwelveTribesOnline.current();
+  online.link.stopSocket();
+  online.link.stopPolling();
+  const view = structuredClone(online.view);
+  view.version += 1;
+  view.youAreHost = true;
+  view.game.status = 'over';
+  view.game.winner = 0;
+  online.apply(view);
+  return view;
+});
+let rematch = {
+  ...ending,
+  version: ending.version + 1,
+  startedAt: ending.startedAt + 1,
+  game: { ...ending.game, status: 'playing', moves: 0, winner: null },
+};
+let rematchRequests = 0;
+await looker.page.route(`${workerBase}/rooms/*/poll?*`, (route) => {
+  if (route.request().method() !== 'POST' || route.request().postDataJSON()?.action !== 'playAgain') return route.continue();
+  rematchRequests += 1;
+  const headers = { 'Access-Control-Allow-Origin': appOrigin };
+  if (rematch) return route.fulfill({ headers, json: { ok: true, state: rematch } });
+  return route.fulfill({
+    status: 404, headers, json: { ok: false, code: 'ROOM_NOT_FOUND', error: 'Комната не найдена' },
+  });
+});
+await looker.page.locator('[data-next]').click();
+await looker.page.locator('.tt-play [data-hand]').waitFor();
+need(await looker.page.locator('.tt-results').count() === 0, 'новая партия осталась на экране итогов');
+
+await looker.page.evaluate(() => {
+  const online = window.TwelveTribesOnline.current();
+  online.apply({ ...online.view, version: online.view.version + 1,
+    game: { ...online.view.game, winner: 0, status: 'over' } });
+});
+rematch = null;
+looker.expectMissing();
+await looker.page.locator('[data-next]').click();
+await looker.page.locator('.app-toast', { hasText: 'Комната не найдена' }).waitFor();
+need(rematchRequests === 2, 'реванш не отправился ровно один раз после каждого нажатия');
+need(await looker.page.locator('#menu-container:not(.hidden)').isVisible(), 'закрытая комната не вернула игрока в меню');
+need(await looker.page.evaluate(() => !localStorage.getItem('tt_room_id')), 'сохранился код закрытой комнаты');
+
 await browser.close();
 server.close();
 stop();
@@ -494,4 +571,5 @@ console.log('OK: комната поднялась на настоящем во�
   + 'зовут в ту же комнату, на входе есть сканер; '
   + 'настройки у хозяина, партия начинается по его нажатию; '
   + 'каждому сдана своя рука и чужих карт на телефоне нет; чужим ходом не походить; '
-  + 'ход одного доходит до другого, а ушедшего доигрывает сервер.');
+  + 'ход одного доходит до другого, а ушедшего доигрывает сервер; '
+  + 'друга можно добавить и пригласить из комнаты, а повтор возвращает за стол или в меню с уведомлением.');

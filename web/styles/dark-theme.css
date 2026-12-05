@@ -5169,6 +5169,23 @@ html.theme-dark .friend-invite-sheet {
   border-bottom: 1px solid rgba(20, 20, 20, 0.78) !important;
 }
 }
+html.theme-dark .friend-invite-search {
+  border: 1px solid rgba(15, 18, 168, 0.137) !important;
+  background: rgba(20, 20, 20, 0.6) !important;
+  color: #a4a3d4 !important;
+}
+html.theme-dark .friend-invite-search input {
+  border: 1px solid rgba(15, 18, 168, 0.286) !important;
+  background: #141414 !important;
+  color: #a6a2de !important;
+}
+html.theme-dark .friend-invite-search button[type="submit"] {
+  background: #3d32bc !important;
+}
+html.theme-dark .friend-invite-search-result,
+html.theme-dark .friend-invite-list-empty {
+  color: #7d83aa !important;
+}
 
 /* web/styles/social-dock-v2.css */
 html.theme-dark .social-bottom-dock {

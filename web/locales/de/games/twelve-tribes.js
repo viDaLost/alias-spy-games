@@ -27,7 +27,9 @@
     'web/locales/de/games/twelve-tribes-online.js',
   ];
   const STYLE = 'web/locales/de/games/twelve-tribes.css';
-  const VERSION = '1';
+  const VERSION = '2';
+  const escapeHTML = (value) => String(value ?? '')
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
   /*
     Правила лежат отдельными файлами, а оболочка приложения умеет загружать
@@ -249,6 +251,7 @@
     if (!to.width || !from.width) return;
     card.style.setProperty('--fly-x', `${Math.round(from.left + from.width / 2 - to.left - to.width / 2)}px`);
     card.style.setProperty('--fly-y', `${Math.round(from.top + from.height / 2 - to.top - to.height / 2)}px`);
+    card.dataset.flight = '';
   }
 
   let launchSession = 0;
@@ -299,7 +302,8 @@
       this.target = 300;
       this.state = null;
       this.wild = null;      // карта, для которой спрашиваем стан
-      this.fresh = null;     // только что взятая карта: её видно по подсветке
+      this.fresh = new Set();
+      this.shabbatReady = false;
       this.landing = null;   // место, с которого летит карта на сброс, или null
       this.sawReshuffle = -1; // какую перетасовку стол уже показал
       this.sawDir = 1;       // в какую сторону шёл круг, когда стол рисовали
@@ -311,9 +315,9 @@
     setup() {
       this.net = null;
       stopTimers();
-      this.root.innerHTML = `\n        <div class="tt-wrap">\n          <section class="tt-setup">\n            <h2>Zwölf Stämme</h2>\n            <p>Израиль в пустыне стоял четырьмя станами вокруг скинии: Иуда на востоке,\n              Рувим на юге, Ефрем на западе, Дан на севере (Числа 2). Кладите карту того же\n              стана или того же жребия, а кто первым останется без карт, тот и взял раздачу.</p>\n            <div class="tt-modes">\n              <button type="button" data-mode="solo">За одним столом\n                <small>против соперников от игры</small></button>\n              <button type="button" data-mode="online">По сети\n                <small>комната для друзей</small></button>\n            </div>\n            <label class="tt-choice">\n              <span>Соперников</span>\n              <div class="tt-choice--wide" data-foes>\n                ${SEATS.map((many) => `<button type="button" data-value="${many}"
+      this.root.innerHTML = `\n        <div class="tt-wrap">\n          <section class="tt-setup">\n            <h2>Zwölf Stämme</h2>\n            <p>Кладите карту того же стана или с тем же числом. Когда останется одна карта, скажите «Шабат!»</p>\n            <div class="tt-modes">\n              <button type="button" data-mode="solo">За одним столом\n                <small>против соперников от игры</small></button>\n              <button type="button" data-mode="online">По сети\n                <small>комната для друзей</small></button>\n            </div>\n            <label class="tt-choice">\n              <span>Соперников</span>\n              <div class="tt-choice--wide" data-foes>\n                ${SEATS.map((many) => `<button type="button" data-value="${many}"
                   aria-pressed="${many === this.foes}">${many}</button>`).join('')}\n              </div>\n              <small class="tt-choice-note" data-foes-note></small>\n            </label>\n            <label class="tt-choice">\n              <span>Partie</span>\n              <div data-target>\n                <button type="button" data-value="0" aria-pressed="${this.target === 0}">Раздача<small>места по выходу</small></button>
-                <button type="button" data-value="300" aria-pressed="${this.target === 300}">До 300<small>очки за сброшенные карты</small></button>\n              </div>\n            </label>\n            <div class="tt-row">\n              <button type="button" class="tt-btn" data-start>Сдавать</button>\n              <button type="button" class="tt-btn tt-btn--ghost" data-menu>Zum Menü</button>\n            </div>\n          </section>\n        </div>`;
+                <button type="button" data-value="300" aria-pressed="${this.target === 300}">До 300<small>очки за сброшенные карты</small></button>\n              </div>\n            </label>\n            <div class="tt-row">\n              <button type="button" class="tt-btn" data-start>Spiel starten</button>\n              <button type="button" class="tt-btn tt-btn--ghost" data-menu>Zum Menü</button>\n            </div>\n          </section>\n        </div>`;
       const pick = (group, apply) => {
         const box = this.root.querySelector(`[data-${group}]`);
         box.addEventListener('click', (event) => {
@@ -347,6 +351,15 @@
     }
 
     begin() {
+      stopTimers();
+      this.fresh.clear();
+      this.shabbatReady = false;
+      this.dealt = [];
+      this.landing = null;
+      this.flash = null;
+      this.sawDraw = '';
+      this.sawReshuffle = -1;
+      this.sawDir = 1;
       const players = [{ name: 'Du' }];
       for (let i = 0; i < this.foes; i += 1) players.push({ name: BOT_NAMES[i], isBot: true });
       this.state = this.E.createGame({ players, target: this.target });
@@ -367,44 +380,17 @@
 
     /* ——— разметка стола ——— */
     buildTable() {
-      this.root.innerHTML = `
-        <div class="tt-wrap">
-          <div class="tt-topbar">
-            <button type="button" class="tt-exit" data-menu
-              >${this.net ? 'Verlassen' : 'Zum Menü'}</button>
-          </div>
-          <div class="tt-table">
-            <div class="tt-foes" data-foes></div>
-            <div class="tt-middle">
-              <div class="tt-deck" data-deck${deckStyle().slice(1) ? ' ' + deckStyle().trim() : ''}>
-                <i class="tt-deck-layer"></i><i class="tt-deck-layer"></i>
-                <i class="tt-deck-layer"></i><i class="tt-deck-layer"></i>
-                <button type="button" data-draw><span>взять</span></button>
-                <span class="tt-deck-count" data-deck-count></span>
-              </div>
-              <div class="tt-pile" data-pile></div>
-              <div class="tt-camp" data-camp></div>
-            </div>
-            <p class="tt-status" data-status></p>
-          </div>
-          <div class="tt-hand-wrap">
-            <div class="tt-hand-head">
-              <span data-hand-title>Ваши карты</span>
-              <button type="button" class="tt-tip-btn" data-hints>Что делают карты</button>
-              <span data-score></span>
-            </div>
-            <div class="tt-hand" data-hand></div>
-          </div>
-          <div class="tt-row">
-            <button type="button" class="tt-btn tt-btn--ghost" data-pass hidden>Оставить себе</button>
-            <button type="button" class="tt-btn tt-btn--call" data-shabbat hidden>Шабат!</button>
-            <button type="button" class="tt-btn tt-btn--call" data-catch hidden>Перебить!</button>
-          </div>
-        </div>`;
+      this.root.innerHTML = `\n        <div class="tt-wrap tt-play">\n          <div class="tt-topbar">\n            <div class="tt-heading"><h2>Zwölf Stämme</h2>${this.net
+    ? '<span class="tt-link-state" data-state></span>' : ''}</div>\n            <button type="button" class="tt-exit" data-hints>Regeln</button>\n            <button type="button" class="tt-exit" data-menu>${this.net ? 'Verlassen' : 'Zum Menü'}</button>\n          </div>\n          <div class="tt-table">\n            <div class="tt-stage-head">\n              <strong class="tt-turn" data-turn-label></strong>\n              <span class="tt-direction" data-direction aria-label="Направление хода"></span>\n            </div>\n            <div class="tt-foes" data-foes></div>\n            <div class="tt-middle">\n              <div class="tt-stack">\n                <span class="tt-stack-label">Nachziehstapel</span>\n                <div class="tt-deck" data-deck${deckStyle()}>\n                  <i class="tt-deck-layer"></i><i class="tt-deck-layer"></i>\n                  <i class="tt-deck-layer"></i><i class="tt-deck-layer"></i>\n                  <button type="button" data-draw><span>Ziehen</span></button>\n                  <span class="tt-deck-count" data-deck-count></span>\n                </div>\n              </div>\n              <div class="tt-stack">\n                <span class="tt-stack-label">Ablagestapel</span>\n                <div class="tt-pile" data-pile></div>\n              </div>\n              <div class="tt-camp" data-camp></div>\n            </div>\n            <div class="tt-play-info">\n              <p class="tt-status" data-status role="status"></p>\n              <p class="tt-effect" data-effect role="status"></p>\n            </div>\n          </div>\n          <div class="tt-hand-wrap">\n            <div class="tt-hand-head">\n              <strong data-hand-title>Ваши карты</strong>\n              <span data-score></span>\n            </div>\n            <div class="tt-row tt-actions" data-actions>\n              <button type="button" class="tt-btn tt-btn--call" data-shabbat disabled>Schabbat!</button>\n              <button type="button" class="tt-btn tt-btn--call tt-btn--catch" data-catch hidden>Aufdecken!</button>\n              <button type="button" class="tt-btn tt-btn--ghost" data-pass hidden>Zug beenden</button>\n            </div>\n            <div class="tt-hand" data-hand aria-label="Handkarten"></div>\n          </div>\n        </div>`;
       const on = (name, fn) => this.root.querySelector(`[data-${name}]`).addEventListener('click', fn);
       on('draw', () => this.humanDraw());
       on('pass', () => this.humanPass());
       on('shabbat', () => {
+        if (this.state.players[0].hand.length === 2) {
+          this.shabbatReady = !this.shabbatReady;
+          this.render();
+          return;
+        }
         if (this.net) { this.net.send('shabbat'); return; }
         this.E.shabbat(this.state, 0);
         this.render();
@@ -447,7 +433,7 @@
       атрибута style подряд: второй браузер молча отбрасывал вместе с цветом
       стана, и вся колода становилась серой. Один тег собирается в одном месте.
     */
-    cardHTML(card, extra = '', style = '', attrs = '') {
+    cardHTML(card, extra = '', style = '', index = null) {
       const R = this.R;
       const kind = R.KINDS[card.kind];
       /*
@@ -472,7 +458,10 @@
       const plus = draws ? `<span class="tt-plus">+${draws}</span>` : '';
       // Короткая подсказка живёт на самой карте: и мышь её покажет, и голос
       // экранного чтения прочитает.
-      const hint = `${kind.title}${draws ? ` +${draws}` : ''} — ${kind.note}`;
+      const hint = escapeHTML(`${kind.title}${draws ? ` +${draws}` : ''} — ${kind.note}`);
+      const tagName = index === null ? 'div' : 'button';
+      const attrs = index === null ? '' : `type="button" data-index="${index}" data-card-id="${card.id}"
+        aria-disabled="${!extra.includes('is-live')}" `;
 
       if (kind.wild) {
         const quarters = R.CAMP_IDS.map((id) => `<i style="background:var(--${id})"></i>`).join('');
@@ -481,12 +470,12 @@
         const face = art
           ? `<img class="tt-wild-art" src="${art}" alt="" loading="eager" decoding="async" />`
           : '';
-        return `<div ${attrs}class="tt-card tt-card--wild ${extra}" style="${style}" title="${hint}" aria-label="${hint}">
-          <div class="tt-quarters">${quarters}</div>
+        return `<${tagName} ${attrs}class="tt-card tt-card--wild ${extra}" style="${style}" title="${hint}" aria-label="${hint}">
+          <span class="tt-quarters">${quarters}</span>
           ${corners}${plus}
           <span class="tt-face">${face}<span class="tt-kind">${label}</span></span>
           <span class="tt-name">${card.camp ? R.campOf(card.camp).name : 'все станы'}</span>
-        </div>`;
+        </${tagName}>`;
       }
       const camp = R.campOf(card.camp);
       /*
@@ -501,11 +490,12 @@
       const face = card.kind === 'number'
         ? `<span class="tt-rank">${card.rank}</span>`
         : `${actionHTML(card.kind, card.camp, 26)}<span class="tt-kind">${kind.title}</span>`;
-      return `<div ${attrs}class="tt-card ${extra}" style="--camp:var(--${card.camp});${style}" title="${hint}" aria-label="${hint}">
+      const label = escapeHTML(`${camp.name}, ${card.kind === 'number' ? card.rank : kind.title}${draws ? ` +${draws}` : ''}`);
+      return `<${tagName} ${attrs}class="tt-card ${extra}" style="--camp:var(--${card.camp});${style}" title="${hint}" aria-label="${label}">
         ${water}${corners}${plus}
         <span class="tt-face">${face}</span>
         <span class="tt-name">${camp.name}</span>
-      </div>`;
+      </${tagName}>`;
     }
 
     /*
@@ -520,7 +510,6 @@
       с прошлым видом — сервер об этом не рассказывает, да и не должен.
     */
     applyView(view) {
-      const R = this.R;
       const game = view.game;
       if (!game) return;
       const previous = this.state;
@@ -537,7 +526,8 @@
           // обходит, а стол показывает, кто каким вышел.
           out: Boolean(one.out),
           place: Number(one.place || 0),
-          hand: seat === 0 ? game.hand.map((card) => ({ ...card })) : new Array(one.cards).fill(null),
+          hand: seat === 0 && !game.watching
+            ? game.hand.map((card) => ({ ...card })) : new Array(one.cards).fill(null),
         })),
         deck: new Array(game.deck).fill(null),
         pile: game.pile,
@@ -545,6 +535,7 @@
         turn: game.turn,
         dir: game.dir,
         phase: game.phase,
+        drawn: game.drawn,
         status: game.status,
         target: game.target,
         round: game.round,
@@ -552,31 +543,23 @@
         reshuffled: game.reshuffled,
         risk: game.risk,
         penalty: game.penalty || null,
+        lastPlay: game.lastPlay,
+        lastDraw: game.lastDraw,
         winner: game.winner,
         log: game.log,
         watching: game.watching,
       };
-      if (previous && previous.players.length === state.players.length) {
-        this.dealt = state.players
-          .map((one, seat) => ({ seat, count: one.hand.length - previous.players[seat].hand.length }))
-          .filter((one) => one.count > 0);
-        // Своя новая карта летит лицом, а не рубашкой: у неё свой полёт.
-        const had = new Set(previous.players[0].hand.filter(Boolean).map((card) => card.id));
-        const own = state.players[0].hand.find((card) => card && !had.has(card.id));
-        if (own && this.dealt.some((one) => one.seat === 0 && one.count === 1)) {
-          this.fresh = own.id;
-          this.dealt = this.dealt.filter((one) => one.seat !== 0);
-        }
-        // Новая карта на сбросе — значит, кто-то походил: откуда, видно по ходу.
+      this.state = state;
+      if (previous && previous.players.length === state.players.length && previous.watching === state.watching) {
+        this.trackDraws(previous.players.map((one) => one.hand.length), previous.players[0].hand);
         const top = state.pile[state.pile.length - 1];
         const was = previous.pile[previous.pile.length - 1];
-        if (top && (!was || was.id !== top.id)) {
-          const mover = (state.turn - state.dir * (state.phase === 'play' ? 1 : 0)
-            + state.players.length * 2) % state.players.length;
-          this.landing = Number.isFinite(mover) ? mover : 0;
+        if (state.lastPlay && state.lastPlay.move !== previous.lastPlay?.move) {
+          this.landing = state.lastPlay.seat;
+        } else if (!state.lastPlay && top && top.id !== was?.id) {
+          this.landing = previous.turn;
         }
       }
-      this.state = state;
       /*
         Ход наружу для проверок — тот же, что и за одним столом. Без него
         проверка видит только разметку и не может отличить «карта не пришла» от
@@ -585,9 +568,12 @@
       window.TwelveTribesGame = { state: () => this.state, refresh: () => this.render() };
       if (state.status !== 'playing' && !this.overShown) {
         this.overShown = true;
-        later(() => this.finish(), 700);
+        later(() => {
+          if (this.state.status === 'over' && this.root.querySelector('.tt-play')) this.finish();
+        }, 700);
       }
       if (state.status === 'playing') this.overShown = false;
+      if (!this.root.querySelector('.tt-play') && this.resultHost !== view.youAreHost) this.finish();
       this.render();
     }
 
@@ -599,11 +585,23 @@
         оторванный от страницы, нечего — а querySelector в нём вернул бы null,
         и перерисовка падала бы уже на первом же месте за столом.
       */
-      if (!this.root || !this.root.isConnected) return;
+      const board = this.root?.querySelector('.tt-play');
+      if (!board?.isConnected || !this.state) return;
       const { state, R, E } = this;
       const me = state.players[0];
-      // Зритель вошёл в идущую партию: стол он видит, но ходов у него нет.
-      const mine = state.turn === 0 && state.status === 'playing' && !state.watching;
+      const canAct = state.status === 'playing' && !state.watching && !me.out;
+      const mine = canAct && state.turn === 0;
+      const ownHand = state.watching ? [] : me.hand;
+      board.dataset.watching = String(Boolean(state.watching));
+      board.dataset.turn = mine ? 'you' : 'other';
+      const turnLabel = board.querySelector('[data-turn-label]');
+      turnLabel.textContent = state.status !== 'playing' ? 'Partie beendet'
+        : mine ? 'Du bist dran' : `Am Zug ${state.players[state.turn].name}`;
+      const direction = board.querySelector('[data-direction]');
+      const directionName = state.dir === 1 ? 'Im Uhrzeigersinn' : 'Gegen den Uhrzeigersinn';
+      direction.textContent = state.dir === 1 ? '↻' : '↺';
+      direction.setAttribute('aria-label', directionName);
+      direction.title = directionName;
 
       /*
         ——— места за столом ———
@@ -649,7 +647,9 @@
       */
       seats.push(`<div class="tt-foe tt-foe--me${
   state.turn === 0 && state.status === 'playing' ? ' is-turn' : ''}" data-seat="0"
-        style="--away:${place(0, queue.length + 1).toFixed(3)}">\n        <b>Du</b>\n        <span class="tt-foe-meta">${seatMeta(state, me)}</span>
+        style="--away:${place(0, queue.length + 1).toFixed(3)}">
+        <b>${state.watching ? escapeHTML(me.name) : 'Du'}</b>
+        <span class="tt-foe-meta">${seatMeta(state, me)}</span>
       </div>`);
       seats.push(...queue.map((player, at) => {
         const turn = state.turn === player.id && state.status === 'playing' ? ' is-turn' : '';
@@ -665,7 +665,7 @@
           data-seat="${player.id}"
           data-place="${at + 1}" style="--away:${place(at + 1, queue.length + 1).toFixed(3)}">
           <span class="tt-order">${at + 1}</span>
-          <b>${player.name}</b>
+          <b>${escapeHTML(player.name)}</b>
           <span class="tt-foe-cards">${backs}</span>
           <span class="tt-foe-meta">${seatMeta(state, player)}</span>
           ${risk ? '<span class="tt-foe-tag tt-foe-tag--risk">молчит!</span>'
@@ -691,19 +691,17 @@
       }).join('');
       const camp = R.campOf(state.camp);
       // Кружок стана — маленькая карта той же масти: на столе всё карты.
-      this.root.querySelector('[data-camp]').innerHTML = `
-        <span class="tt-camp-dot" style="--camp:var(--${state.camp})">${signHTML(state.camp, 26)}</span>
-        <span>${camp.name}</span>
-        <span style="opacity:.75;font-weight:600">${camp.side}</span>`;
+      this.root.querySelector('[data-camp]').innerHTML = `\n        <span class="tt-stack-label">Aktuelles Lager</span>\n        <span class="tt-camp-dot" style="--camp:var(--${state.camp})">${signHTML(state.camp, 26)}</span>
+        <b>${camp.name}</b>`;
 
       // Рука раскладывается по станам перед каждой перерисовкой: взятая карта
       // сама уходит к своим, а не остаётся с краю.
-      orderHand(me.hand, R);
-      const legal = new Set(E.legalMoves(state, 0));
+      orderHand(ownHand, R);
+      const legal = new Set(mine ? E.legalMoves(state, 0) : []);
       const handBox = this.root.querySelector('[data-hand]');
       // Восемь карт — тот предел, за которым рука перестаёт помещаться в
       // ширину телефона: дальше карты наезжают друг на друга.
-      handBox.dataset.many = String(me.hand.length > 8);
+      handBox.dataset.many = String(ownHand.length > 8);
       /*
         Рука держится веером. Каждой карте даётся её место в дуге — поворот и
         подъём считаются от середины руки, — и рука перестаёт быть рядом
@@ -713,24 +711,24 @@
         карт, и заводить под них классы значило бы писать таблицу стилей на
         двенадцать случаев.
       */
-      const many = me.hand.length;
-      handBox.style.setProperty('--hand', String(many));
+      const many = ownHand.length;
       /*
         Подбросить можно не в свою очередь, и карта, которой это можно
         сделать, должна быть видна сразу: окно подброса живёт до чужого хода,
         то есть считаные секунды. Она светится иначе, чем законный свой ход, —
         иначе игрок решит, что настала его очередь.
       */
-      const jumps = new Set(mine ? [] : E.canJump(state, 0));
-      handBox.innerHTML = me.hand.map((card, index) => {
+      const jumps = new Set(canAct && !mine ? E.canJump(state, 0) : []);
+      const focusedCard = handBox.contains(document.activeElement) ? document.activeElement.dataset.cardId : '';
+      handBox.innerHTML = ownHand.map((card, index) => {
         const live = mine ? legal.has(index) : jumps.has(index);
         const extra = `${live ? 'is-live' : 'is-dim'}${jumps.has(index) ? ' is-jump' : ''}${
-  card.id === this.fresh ? ' is-fresh' : ''}`;
+  this.fresh.has(card.id) ? ' is-fresh' : ''}`;
         // Середина руки — ноль; края — крайние углы веера.
         const away = many > 1 ? (index - (many - 1) / 2) / ((many - 1) / 2) : 0;
-        return this.cardHTML(card, extra, `--away:${away.toFixed(3)}`,
-          `role="button" tabindex="0" data-index="${index}" `);
+        return this.cardHTML(card, extra, `--away:${away.toFixed(3)}`, index);
       }).join('');
+      if (focusedCard) handBox.querySelector(`[data-card-id="${focusedCard}"]`)?.focus({ preventScroll: true });
       /*
         Сколько карт в колоде — видно на самой колоде. В карточной игре это
         знание общее: по нему решают, тянуть ли до последнего, и по нему же
@@ -766,15 +764,20 @@
         deckBox.classList.add('is-refilled');
         this.flash = 'Колода кончилась: сброс перевёрнут и перетасован';
       }
-      this.root.querySelector('[data-hand-title]').textContent = `Ваши карты: ${me.hand.length}`;
-      this.root.querySelector('[data-score]').textContent = state.target
-        ? `${me.score} von ${state.target} Punkte` : '';
+      this.root.querySelector('[data-hand-title]').textContent = `Ваши карты: ${many}`;
+      this.root.querySelector('[data-score]').textContent = state.target ? `${me.score} / ${state.target} Punkte` : '';
 
       // кнопки и строка состояния
       const pass = this.root.querySelector('[data-pass]');
       pass.hidden = !(mine && state.phase === 'drawn');
       const call = this.root.querySelector('[data-shabbat]');
-      call.hidden = !(me.hand.length === 1 && !me.said && state.status === 'playing');
+      if (many !== 2 || !canAct) this.shabbatReady = false;
+      call.disabled = !canAct || (many !== 2 && (many !== 1 || me.said));
+      call.textContent = this.shabbatReady ? 'Schabbat bereit ✓' : many === 1 && me.said ? 'Шабат ✓' : 'Schabbat!';
+      call.title = many === 2 ? 'Объявить «Шабат» со следующим сбросом'
+        : many === 1 ? 'Объявить, что у вас осталась одна карта' : 'Доступно с одной или двумя картами';
+      if (many === 2) call.setAttribute('aria-pressed', String(this.shabbatReady));
+      else call.removeAttribute('aria-pressed');
       /*
         «Перебить!» стоит там же, где «Шабат!», и по той же причине: обе кнопки
         живут считаные секунды, и искать их в этот миг некогда. Раньше она
@@ -782,9 +785,9 @@
         восьмерых за столом ещё и во втором ряду.
       */
       const catcher = this.root.querySelector('[data-catch]');
-      const risky = E.riskOpen(state) && state.risk.seat !== 0 ? state.players[state.risk.seat] : null;
+      const risky = canAct && E.canCatch(state, 0) ? state.players[state.risk.seat] : null;
       catcher.hidden = !risky;
-      if (risky) catcher.textContent = `Перебить: ${risky.name}`;
+      if (risky) catcher.setAttribute('aria-label', `Перебить: ${risky.name}`);
       /*
         Кнопка колоды говорит, сколько с неё придётся взять. Пока штрафа нет —
         это «взять» одну карту; когда на столе висит перевод, счёт другой, и
@@ -793,12 +796,14 @@
       const drawBtn = this.root.querySelector('[data-draw]');
       drawBtn.disabled = !(mine && state.phase === 'play');
       drawBtn.querySelector('span').textContent = state.penalty
-        ? `взять ${state.penalty.count}` : 'взять';
+        ? `Ziehen ${state.penalty.count}` : 'Ziehen';
       drawBtn.classList.toggle('is-penalty', Boolean(state.penalty));
 
       const status = this.root.querySelector('[data-status]');
       if (this.flash) { status.textContent = this.flash; this.flash = null; }
       else if (state.status !== 'playing') status.textContent = '';
+      else if (state.watching) status.textContent = 'Du siehst beim Spiel zu';
+      else if (me.out) status.textContent = `Ваше место — ${me.place}. Остальные доигрывают`;
       else if (!mine && jumps.size) {
         // Подброс важнее всего прочего, что можно сказать на чужом ходу: он
         // живёт до следующего хода, и сказать про него надо сейчас.
@@ -808,17 +813,31 @@
         // Следом вы — это стоит сказать: значит, действие чужой карты придёт
         // именно вам, и руку надо готовить сейчас.
         const next = E.nextSeat(state, state.turn);
-        status.innerHTML = `Am Zug <b>${state.players[state.turn].name}</b>`
-          + (next === 0 ? ' — следом <b>du</b>' : '');
+        status.textContent = next === 0 ? 'Du bist als Nächstes dran' : 'Warte, bis du dran bist';
       }
-      else if (state.phase === 'drawn') status.textContent = 'Взяли карту: сыграйте её или оставьте себе';
+      else if (state.phase === 'drawn') status.textContent = legal.size
+        ? 'Spiele die gezogene Karte oder beende deinen Zug' : 'Die Karte passt nicht. Beende deinen Zug.';
       else if (state.penalty && legal.size) {
         status.innerHTML = `На вас <b>${state.penalty.count}</b> — переведите такой же картой `
           + 'или возьмите';
       }
       else if (state.penalty) status.innerHTML = `Переводить нечем — <b>берите ${state.penalty.count}</b>`;
-      else if (legal.size) status.innerHTML = 'Du bist dran — <b>кладите карту</b>';
-      else status.innerHTML = 'Нечем ходить — <b>возьмите карту</b>';
+      else if (legal.size) status.textContent = 'Wähle eine markierte Karte';
+      else status.innerHTML = 'Keine passende Karte — <b>ziehe eine Karte</b>';
+
+      const draw = state.lastDraw;
+      if (draw) {
+        const key = `${draw.move}:${draw.kind}:${draw.seat}`;
+        if (key !== this.sawDraw) {
+          this.sawDraw = key;
+          const effect = board.querySelector('[data-effect]');
+          const label = draw.kind === 'catch' ? 'Штраф за «Шабат»' : R.KINDS[draw.kind].title;
+          const player = state.players[draw.seat];
+          const recipient = !state.watching && draw.seat === 0 ? 'Вам' : player.name;
+          effect.textContent = draw.count ? `${label} · ${recipient} +${draw.count}` : `${label} · колода пуста`;
+          later(() => { if (this.sawDraw === key) effect.textContent = ''; }, 3500);
+        }
+      }
 
       /*
         Полёты считаются последними — когда обе стороны уже нарисованы и у них
@@ -827,8 +846,12 @@
         края стола. Само движение живёт в таблице стилей, отсюда идут только
         точки отправления.
       */
-      if (this.fresh) {
-        flyFrom(handBox.querySelector('.tt-card.is-fresh'), deckBox.getBoundingClientRect());
+      if (this.fresh.size) {
+        const from = deckBox.getBoundingClientRect();
+        handBox.querySelectorAll('.tt-card.is-fresh').forEach((card, at) => {
+          card.style.setProperty('--flight-delay', `${Math.min(at, 4) * 55}ms`);
+          flyFrom(card, from);
+        });
       }
       /*
         Карты, выданные картой действия, летят из колоды к тому, кому они
@@ -847,7 +870,7 @@
         flyFrom(pile.querySelector('.tt-card.is-landing'), from && from.getBoundingClientRect());
       }
       this.landing = null;
-      this.fresh = null;
+      this.fresh.clear();
     }
 
     /*
@@ -858,12 +881,22 @@
       бы однажды забыть: «Плен» выдаёт четыре, «Странствие» две, перебивание
       две, а взятая своей рукой — одна, и у неё своя дорога.
     */
-    act(fn, skipSeat = -1) {
-      const before = this.state.players.map((one) => one.hand.length);
-      const result = fn();
-      this.dealt = this.state.players
+    trackDraws(before, previousHand) {
+      const state = this.state;
+      if (!state.watching) {
+        const had = new Set(previousHand.map((card) => card.id));
+        this.fresh = new Set(state.players[0].hand.filter((card) => !had.has(card.id)).map((card) => card.id));
+      }
+      this.dealt = state.players
         .map((one, seat) => ({ seat, count: one.hand.length - before[seat] }))
-        .filter((one) => one.count > 0 && one.seat !== skipSeat);
+        .filter((one) => one.count > 0 && (one.seat !== 0 || state.watching || one.count > 1));
+    }
+
+    act(fn) {
+      const before = this.state.players.map((one) => one.hand.length);
+      const previousHand = [...this.state.players[0].hand];
+      const result = fn();
+      this.trackDraws(before, previousHand);
       return result;
     }
 
@@ -873,9 +906,10 @@
       странствие, четыре — плен.
     */
     flyBacks(seat, count) {
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       const wrap = this.root.querySelector('.tt-wrap');
       const deck = this.root.querySelector('[data-deck]');
-      const target = seat === 0
+      const target = seat === 0 && !this.state.watching
         ? this.root.querySelector('.tt-hand-wrap')
         : this.root.querySelector(`[data-seat="${seat}"]`);
       if (!wrap || !deck || !target) return;
@@ -900,22 +934,21 @@
 
     /* ——— ходы человека ——— */
     humanPlay(index) {
-      const { state, R, E } = this;
-      if (state.status !== 'playing' || state.turn !== 0) return;
+      const { state, R } = this;
+      if (state.status !== 'playing' || state.turn !== 0 || state.watching) return;
       const card = state.players[0].hand[index];
       if (!card || !R.playable(state, card, state.players[0].hand)) {
-        // Отказ объясняется словами, а не молчанием: игрок должен понять, чем
-        // именно эта карта не подошла.
-        this.root.querySelector('[data-status]').textContent = card && card.kind === 'exile'
-          ? 'Плен кладут, только когда в руке нет карт нынешнего стана'
-          : `Не подходит: нужен стан ${R.campOf(state.camp).name} или тот же жребий`;
+        const status = this.root.querySelector('[data-status]');
+        if (state.phase === 'drawn') status.textContent = 'После добора можно сыграть только взятую карту';
+        else if (card?.kind === 'exile') status.textContent = 'Плен кладут, когда в руке нет карт текущего стана';
+        else status.textContent = `Нужен стан ${R.campOf(state.camp).name} или совпадение со сбросом`;
         return;
       }
-      if (R.KINDS[card.kind].wild) { this.askCamp(index); return; }
+      if (R.KINDS[card.kind].wild) { this.askCamp(card.id); return; }
       this.commit(index, card.camp);
     }
 
-    askCamp(index) {
+    askCamp(cardId) {
       const R = this.R;
       const sheet = document.createElement('div');
       sheet.className = 'tt-sheet';
@@ -927,7 +960,12 @@
             <b>${camp.name}</b><small>${camp.side}</small></button>`).join('')}\n        </div>\n        <button type="button" class="tt-btn tt-btn--ghost" data-cancel>Abbrechen</button>\n      </div>`;
       sheet.addEventListener('click', (event) => {
         const pickCamp = event.target.closest('[data-camp]');
-        if (pickCamp) { sheet.remove(); this.commit(index, pickCamp.dataset.camp); return; }
+        if (pickCamp) {
+          sheet.remove();
+          const index = this.state.players[0].hand.findIndex((card) => card.id === cardId);
+          this.commit(index, pickCamp.dataset.camp);
+          return;
+        }
         if (event.target.closest('[data-cancel]') || event.target === sheet) sheet.remove();
       });
       document.body.appendChild(sheet);
@@ -970,25 +1008,14 @@
           : kind.note;
         return `<div class="tt-tip">
           <span class="tt-tip-sign" style="--camp:var(--${camp})">${face}</span>
-          <span class="tt-tip-text"><b>${kind.title}${plus}</b><small>${note}</small></span>
+          <span class="tt-tip-text"><b>${kind.title}${plus}</b><small>${escapeHTML(note)}</small></span>
         </div>`;
       }).join('');
       const sheet = document.createElement('div');
       sheet.className = 'tt-sheet';
       sheet.innerHTML = `<div class="tt-sheet-card">
         <h3>Что делают карты</h3>
-        <div class="tt-tips">${rows}</div>
-        <p class="tt-tip-foot">Места на столе стоят по очереди хода: первое ваше, за ним тот, кто
-          ходит следом за вами. Почти всё, что делает карта, она делает с ним.<br>
-          Оставшись с одной картой, скажите <b>Шабат!</b> — иначе сосед перебьёт вас, и вы
-          возьмёте две.<br>
-          Подкинули «Странствие» или «Плен» — брать не обязательно: положите
-          <b>такую же карту</b>, и долг вырастет и уйдёт дальше. Тот, кому он достанется, тоже
-          волен перевести его следующему.<br>
-          На столе лежит карта, точно такая же, как у вас на руке, — <b>подбросьте её</b>, не
-          дожидаясь очереди: круг перескочит к вам. Совпасть должно всё, и стан, и жребий, а
-          действие подброшенной карты не срабатывает.<br>
-          ${state.target
+        <div class="tt-tips">${rows}</div>\n        <p class="tt-tip-foot">Места на столе стоят по очереди хода: первое ваше, за ним тот, кто\n          ходит следом за вами. Почти всё, что делает карта, она делает с ним.<br>\n          Оставшись с одной картой, нажмите <b>Schabbat!</b>, иначе соперник может выдать вам две карты.\n          С двумя картами можно подготовить объявление заранее. Оно прозвучит при сбросе.<br>\n          «Странствие» и «Плен» сразу добавляют 2 или 4 карты в руку следующего игрока.\n          Этот игрок пропускает ход.<br>\n          На столе лежит карта, точно такая же, как у вас на руке, — <b>подбросьте её</b>, не\n          дожидаясь очереди: круг перескочит к вам. Совпасть должно всё, и стан, и жребий, а\n          действие подброшенной карты не срабатывает.<br>\n          ${state.target
     ? `Счёт растёт сразу за каждую сброшенную карту: жребий — своей цифрой, действие — тройкой.
           Выложили всё, а до ${state.target} не дошли — берёте ещё шесть и играете дальше.`
     : 'Кто раньше остался без карт, тот выше: первое место, второе, третье. Остальные доигрывают '
@@ -1001,22 +1028,25 @@
     }
 
     commit(index, camp) {
+      const { state } = this;
+      const hand = state.players[0].hand;
+      const card = hand[index];
+      if (state.status !== 'playing' || state.watching || state.turn !== 0 || !card
+        || !this.R.playable(state, card, hand)) return;
+      const shabbat = this.shabbatReady && hand.length === 2;
       if (this.net) {
-        const card = this.state.players[0].hand[index];
-        if (card) this.net.send('play', { card: card.id, camp });
+        this.net.send('play', { card: card.id, camp, shabbat });
         return;
       }
       this.landing = 0;
-      this.act(() => this.E.play(this.state, 0, index, camp));
+      this.act(() => this.E.play(state, 0, index, camp, shabbat));
       this.render();
       this.tick();
     }
 
     humanDraw() {
       if (this.net) { this.net.send('draw'); return; }
-      // Своя карта летит лицом в веер, и рубашка ей не нужна: полёт у неё свой.
-      const card = this.act(() => this.E.draw(this.state, 0), 0);
-      this.fresh = card ? card.id : null;
+      this.act(() => this.E.draw(this.state, 0));
       this.render();
       this.tick();
     }
@@ -1040,11 +1070,13 @@
       ход перескакивает к подбросившему.
     */
     humanJump(index) {
-      const card = this.state.players[0].hand[index];
-      if (!card) return;
-      if (this.net) { this.net.send('jump', { card: card.id }); return; }
+      const { state } = this;
+      const hand = state.players[0].hand;
+      if (state.watching || !this.E.canJump(state, 0).includes(index)) return;
+      const shabbat = this.shabbatReady && hand.length === 2;
+      if (this.net) { this.net.send('jump', { card: hand[index].id, shabbat }); return; }
       this.landing = 0;
-      this.act(() => this.E.jump(this.state, 0, index));
+      this.act(() => this.E.jump(state, 0, index, shabbat));
       this.render();
       this.tick();
     }
@@ -1061,12 +1093,13 @@
       if (this.net) return;
       const { state, E, Bots } = this;
       if (state.status !== 'playing') { later(() => this.finish(), 700); return; }
+      const at = state.moves;
 
       // Соперники говорят «Шабат» и перебивают зазевавшихся — с их забывчивостью.
       for (const player of state.players) {
         if (!player.isBot || player.hand.length !== 1 || player.said) continue;
         if (Bots.remembers(player.botLevel, Math.random)) {
-          later(() => { E.shabbat(state, player.id); this.render(); }, 500 + Math.random() * 700);
+          later(() => { if (E.shabbat(state, player.id)) this.render(); }, 500 + Math.random() * 700);
         }
       }
       if (E.riskOpen(state) && state.risk.seat === 0) {
@@ -1074,10 +1107,7 @@
           && Bots.notices(one.botLevel, Math.random));
         if (hunter) {
           later(() => {
-            if (this.act(() => E.catchOut(state, hunter.id, 0))) {
-              this.root.querySelector('[data-status]').textContent = `${hunter.name} перебил вас: берёте две карты`;
-              this.render();
-            }
+            if (state.risk?.until === at + 1 && this.act(() => E.catchOut(state, hunter.id, 0))) this.render();
           }, 1500 + Math.random() * 900);
         }
       }
@@ -1092,7 +1122,6 @@
       const jumper = state.players.find((one) => one.isBot && !one.out
         && E.canJump(state, one.id).length && Bots.jumps(one.botLevel, Math.random));
       if (jumper) {
-        const at = state.moves;
         later(() => {
           if (this.state !== state || state.moves !== at || state.status !== 'playing') return;
           const moves = E.canJump(state, jumper.id);
@@ -1108,7 +1137,7 @@
       if (state.turn === 0) return;
       const seat = state.turn;
       later(() => {
-        if (this.state !== state || state.turn !== seat || state.status !== 'playing') return;
+        if (this.state !== state || state.moves !== at || state.turn !== seat || state.status !== 'playing') return;
         this.act(() => {
           const choice = Bots.pick(state, seat);
           if (choice) {
@@ -1132,7 +1161,9 @@
     finish() {
       const { state } = this;
       const winner = state.players[state.winner];
-      const series = false;   // раздач больше нет: партия на счёт идёт одна и до конца
+      if (!winner) return;
+      this.sheet?.remove();
+      this.resultHost = this.net?.youAreHost();
       /*
         Итоги читаются по местам, когда места есть, и по счёту, когда партия
         шла до трёхсот. Место — это не «выиграл или нет», а порядок выхода:
@@ -1142,37 +1173,37 @@
       const byPlace = (a, b) => (a.place || 99) - (b.place || 99) || b.score - a.score;
       const rows = [...state.players]
         .sort(state.target ? (a, b) => b.score - a.score : byPlace)
-        .map((player) => `<div class="tt-score${player.id === 0 ? ' is-you' : ''}">
-          <span>${state.target || !player.place ? '' : `${player.place}. `}${player.name}</span>
+        .map((player) => `<div class="tt-score${!state.watching && player.id === 0 ? ' is-you' : ''}">
+          <span>${state.target || !player.place ? '' : `${player.place}. `}${escapeHTML(player.name)}</span>
           <span>${state.target
     ? `${player.score} ${plural(player.score, 'очко', 'очка', 'Punkte')}`
     : `${player.score} ${plural(player.score, 'очко', 'очка', 'Punkte')}${
       player.hand.length ? ` · ${player.hand.length} ${cardsWord(player.hand.length)}` : ''}`}</span>
         </div>`).join('');
       const log = state.log.slice(-6).reverse()
-        .map((entry) => `<div>${entry.text}</div>`).join('');
-      const place = winner ? winner.place : 0;
+        .map((entry) => `<div>${escapeHTML(entry.text)}</div>`).join('');
+      const youWon = !state.watching && winner.id === 0;
+      const winnerName = escapeHTML(winner.name);
       this.root.innerHTML = `
         <div class="tt-wrap">
-          <section class="tt-setup">
+          <section class="tt-setup tt-results">
             <h2>${state.target
-    ? (winner.id === 0 ? `Вы набрали ${winner.score}` : `${winner.name} набрал ${winner.score}`)
-    : (winner.id === 0 ? 'Вы вышли первым' : `${winner.name} вышел первым`)}</h2>
+    ? (youWon ? `Du hast gewonnen · ${winner.score}` : `${winnerName} · ${winner.score} Punkte`)
+    : (youWon ? 'Du hast den ersten Platz belegt' : `Erster Platz · ${winnerName}`)}</h2>
             <p>${state.target
     ? 'Очки шли за каждую сброшенную карту: жребий — своей цифрой, действие — тройкой.'
-    : `Места по выходу из раздачи${place ? '' : ''}: кто раньше остался без карт, тот и выше.`}</p>
+    : 'Места в порядке выхода из раздачи.'}</p>
             <div class="tt-over">${rows}</div>
             <div class="tt-log">${log}</div>
             <div class="tt-row">
-              ${this.net && !this.net.youAreHost()
-    ? `<p class="tt-wait">${series ? 'Следующую раздачу сдаёт хозяин комнаты' : 'Хозяин комнаты решает, играть ли ещё'}</p>`
-    : `<button type="button" class="tt-btn" data-next>${
-      series ? 'Следующая раздача' : 'Играть ещё раз'
-    }</button>`}
-              ${this.net && this.net.youAreHost() && !series
+              ${this.net && !this.resultHost
+    ? '<p class="tt-wait">Der Gastgeber startet die nächste Runde</p>'
+    : '<button type="button" class="tt-btn" data-next>Erneut spielen</button>'}
+              ${this.net && this.resultHost
     ? '<button type="button" class="tt-btn tt-btn--ghost" data-lobby>В комнату</button>' : ''}
               <button type="button" class="tt-btn tt-btn--ghost" data-menu>${this.net ? 'Raum verlassen' : 'Zum Menü'}</button>
             </div>
+            <p class="tt-note" data-message role="status"></p>
           </section>
         </div>`;
       /*
@@ -1181,9 +1212,17 @@
         готовность: комната сдаёт заново тем же составом. Кому нужно поменять
         настройки или позвать кого-то ещё — рядом стоит «В комнату».
       */
-      this.root.querySelector('[data-next]')?.addEventListener('click', () => {
-        if (this.net) { this.net.send('playAgain'); return; }
-        this.setup();
+      this.root.querySelector('[data-next]')?.addEventListener('click', async (event) => {
+        if (!this.net) { this.begin(); return; }
+        const button = event.currentTarget;
+        button.disabled = true;
+        button.textContent = 'Karten werden verteilt…';
+        try {
+          await this.net.playAgain();
+        } finally {
+          button.disabled = false;
+          button.textContent = 'Erneut spielen';
+        }
       });
       this.root.querySelector('[data-lobby]')?.addEventListener('click', () => {
         this.net?.send('backToLobby');

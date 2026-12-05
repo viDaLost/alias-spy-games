@@ -186,7 +186,7 @@
     if (window.__APP_TELEMETRY_DISABLED__ === true) return;
     if (!/^\d{5,20}$/.test(String(user?.id || ''))) return;
 
-    ensureStyle('game-friend-invites-css', 'web/styles/game-friend-invites.css?v=1');
+    ensureStyle('game-friend-invites-css', 'web/styles/game-friend-invites.css?v=2');
 
     /*
       Нижняя панель и приглашения подключаются на ходу, и переведённая копия у
@@ -204,7 +204,7 @@
     const mount = () => {
       const localized = (path) => window.AppLanguage?.asset?.(path) || path;
       loadPlayerSocial().catch(() => {});
-      ensureScript('game-friend-invites-js', `${localized('web/js/game-friend-invites.js')}?v=1`);
+      ensureScript('game-friend-invites-js', `${localized('web/js/game-friend-invites.js')}?v=3`);
     };
     const ready = () => Boolean(document.documentElement.dataset.languageReady);
     if (ready()) { mount(); return; }

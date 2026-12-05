@@ -1,4 +1,4 @@
-/* global goToMainMenu */
+/* global goToMainMenu, showToast */
 // «Двенадцать колен» по сети: комната, лобби и переписка.
 //
 // Здесь нет ни одного правила игры и ни одной карты. Партию ведёт сервер
@@ -61,6 +61,7 @@
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
   const normalizeCode = (value) => String(value || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
+  const roomMissing = (error) => ['ROOM_NOT_FOUND', 'ROOM_CLOSED', 'PLAYER_NOT_FOUND'].includes(error?.code);
 
   /*
     Связь с комнатой. Сокет, переподключение и запасной опрос — всё здесь, и
@@ -105,7 +106,11 @@
         });
         let payload = null;
         try { payload = await response.json(); } catch { /* тело не JSON */ }
-        if (!response.ok || !payload?.ok) throw new Error(payload?.error || `El servidor respondió ${response.status}`);
+        if (!response.ok || !payload?.ok) {
+          throw Object.assign(new Error(payload?.error || `El servidor respondió ${response.status}`), {
+            code: payload?.code,
+          });
+        }
         return payload;
       } catch (error) {
         if (error?.name === 'AbortError') throw new Error('El servidor tarda en responder');
@@ -120,9 +125,11 @@
         method: 'POST',
         body: this.body({ requestId: `${guestId()}-${Date.now()}` }),
       });
+      if (this.closed) return;
       this.roomId = normalizeCode(answer.roomId);
       this.token = String(answer.sessionToken || '');
       this.remember();
+      if (answer.state) this.onView(answer.state);
       this.connect();
       return answer;
     }
@@ -134,9 +141,11 @@
         method: 'POST',
         body: this.body(),
       });
+      if (this.closed) return;
       this.roomId = roomId;
       this.token = String(answer.sessionToken || '');
       this.remember();
+      if (answer.state) this.onView(answer.state);
       this.connect();
       return answer;
     }
@@ -160,6 +169,7 @@
       this.socket = socket;
 
       socket.addEventListener('open', () => {
+        if (this.socket !== socket || this.closed) return;
         this.attempt = 0;
         this.stopPolling();
         this.onStatus('online');
@@ -169,14 +179,21 @@
         }, 25000);
       });
       socket.addEventListener('message', (event) => {
+        if (this.socket !== socket || this.closed) return;
         let message = null;
         try { message = JSON.parse(event.data); } catch { return; }
         if (message.type === 'state' && message.state) this.onView(message.state);
-        else if (message.type === 'error') this.onError(String(message.error || 'Отказ комнаты'));
+        else if (message.type === 'error') {
+          this.onError({ message: String(message.error || 'Отказ комнаты'), code: message.code });
+        }
       });
-      socket.addEventListener('close', () => {
-        if (this.closed) return;
+      socket.addEventListener('close', (event) => {
+        if (this.socket !== socket || this.closed) return;
         this.stopPing();
+        if (/^Room (expired|closed)$/.test(event.reason)) {
+          this.onError({ code: 'ROOM_CLOSED' });
+          return;
+        }
         this.retry();
       });
       socket.addEventListener('error', () => { try { socket.close(); } catch { /* уже закрыт */ } });
@@ -199,15 +216,17 @@
     fallback() {
       if (this.closed || this.pollTimer) return;
       this.onStatus('polling');
+      let pending = false;
       const ask = async () => {
-        if (this.closed) return;
+        if (this.closed || pending) return;
+        pending = true;
         try {
-          const answer = await this.http(
-            `/rooms/${encodeURIComponent(this.roomId)}/poll?token=${encodeURIComponent(this.token)}`,
-            { method: 'POST', body: {} },
-          );
-          if (answer.state) this.onView(answer.state);
-        } catch { /* следующая попытка через пару секунд */ }
+          await this.requestAction();
+        } catch (error) {
+          if (!this.closed && roomMissing(error)) this.onError(error);
+        } finally {
+          pending = false;
+        }
       };
       ask();
       this.pollTimer = setInterval(ask, POLL_MS);
@@ -221,11 +240,21 @@
       if (this.socket && this.socket.readyState === WebSocket.OPEN) {
         try { this.socket.send(message); return; } catch { /* упало — уйдём опросом */ }
       }
-      this.http(
+      this.requestAction(action, payload).catch((error) => {
+        if (!this.closed) this.onError(error);
+      });
+    }
+
+    async requestAction(action, payload = {}) {
+      if (this.closed) return;
+      const answer = await this.http(
         `/rooms/${encodeURIComponent(this.roomId)}/poll?token=${encodeURIComponent(this.token)}`,
-        { method: 'POST', body: { action, payload, requestId: `${Date.now()}-${Math.random().toString(16).slice(2)}` } },
-      ).then((answer) => { if (answer.state) this.onView(answer.state); })
-        .catch((error) => this.onError(String(error?.message || error)));
+        { method: 'POST', body: action
+          ? { action, payload, requestId: `${Date.now()}-${Math.random().toString(16).slice(2)}` } : {} },
+      );
+      if (this.closed) return;
+      if (answer.closed && action !== 'leave') throw Object.assign(new Error('Sala cerrada'), { code: 'ROOM_CLOSED' });
+      if (answer.state) this.onView(answer.state);
     }
 
     stopPing() { if (this.pingTimer) { clearInterval(this.pingTimer); this.pingTimer = 0; } }
@@ -296,13 +325,19 @@
     }
 
     async enterRoom(code) {
+      if (this.view?.roomId === normalizeCode(code)) return;
+      this.link?.close();
+      this.view = null;
+      this.clearTable();
+      window.GameFriendInvites?.close?.('twelve-tribes');
+      const link = this.makeLink(defaultName());
+      this.link = link;
       this.renderEntry(`Входим в комнату ${code}…`);
       try {
-        this.link?.close();
-        this.link = this.makeLink(defaultName());
-        await this.link.join(code);
+        await link.join(code);
       } catch (error) {
-        this.link?.close();
+        if (this.link !== link) return;
+        link.close();
         this.link = null;
         this.renderEntry(String(error?.message || error));
       }
@@ -339,19 +374,21 @@
       const open = async (fn) => {
         busy(true);
         say('Соединяемся…');
+        const link = this.makeLink(nameField.value);
+        this.link = link;
         try {
-          this.link = this.makeLink(nameField.value);
-          await fn();
+          await fn(link);
         } catch (error) {
-          this.link?.close();
+          if (this.link !== link) return;
+          link.close();
           this.link = null;
           busy(false);
           say(String(error?.message || error));
         }
       };
 
-      this.root.querySelector('[data-create]').addEventListener('click', () => open(() => this.link.create()));
-      this.root.querySelector('[data-join]').addEventListener('click', () => open(() => this.link.join(codeField.value)));
+      this.root.querySelector('[data-create]').addEventListener('click', () => open((link) => link.create()));
+      this.root.querySelector('[data-join]').addEventListener('click', () => open((link) => link.join(codeField.value)));
       this.root.querySelector('[data-back]').addEventListener('click', () => { this.destroy(); this.back(); });
       /*
         Сканер камеры — общий на всё приложение: он же читает коды «Квартета» и
@@ -377,31 +414,48 @@
 
     /* ——— пришёл новый вид комнаты ——— */
     apply(view) {
-      const wasPhase = this.view?.phase;
+      const previous = this.view;
+      if (previous?.roomId === view.roomId && view.version < previous.version) return;
       this.view = view;
       if (view.phase === 'playing' && view.game) {
-        if (!this.table || wasPhase !== 'playing') this.openTable();
+        const newDeal = previous?.startedAt !== view.startedAt
+          || (previous?.game?.status === 'over' && view.game.status === 'playing');
+        if (!this.table || newDeal) this.openTable();
         this.table.applyView(view);
         this.paintChatBadge();
         this.paintStatus();
         return;
       }
-      if (this.table) { this.table = null; }
+      if (this.table) this.clearTable();
       this.renderLobby();
     }
 
     net() {
       return {
         send: (action, payload) => this.link.send(action, payload),
+        playAgain: async () => {
+          const link = this.link;
+          try { await link?.requestAction('playAgain'); }
+          catch (error) { if (this.link === link) this.showError(error); }
+        },
         leave: () => { this.link.send('leave'); this.destroy(); this.back(); },
         youAreHost: () => Boolean(this.view?.youAreHost),
       };
     }
 
     openTable() {
+      window.GameFriendInvites?.close?.('twelve-tribes');
+      this.clearTable();
       this.table = new window.TwelveTribesUI.Table(this.root, this.net());
       this.table.buildTable();
       this.mountChatButton();
+    }
+
+    clearTable() {
+      window.TwelveTribesUI?.stopTimers();
+      document.querySelector('.tt-sheet')?.remove();
+      this.table = null;
+      this.chatOpen = false;
     }
 
     /* ——— лобби ——— */
@@ -432,7 +486,7 @@
             <span class="tt-link-state" data-state></span>
           </div>
           <div class="tt-room-line">
-            <span class="tt-room-code" data-room-code>${escapeHTML(view.roomId)}</span>\n            <button type="button" class="tt-btn tt-btn--ghost" data-copy>Copiar</button>\n          </div>\n          <div class="tt-invites">\n            <button type="button" class="tt-invite" data-qr><b>▦</b>QR-código</button>\n            <button type="button" class="tt-invite" data-friends><b>👥</b>Amigos</button>\n            <button type="button" class="tt-invite" data-share><b>↗</b>Ссылка</button>\n          </div>\n          <div class="tt-seats">${rows}</div>
+            <span class="tt-room-code" data-room-code>${escapeHTML(view.roomId)}</span>\n            <button type="button" class="tt-btn tt-btn--ghost" data-copy>Copiar</button>\n          </div>\n          <div class="tt-invites">\n            <button type="button" class="tt-invite" data-qr><b>▦</b>QR-código</button>\n            <button type="button" class="tt-invite" data-friends><b aria-hidden="true">👥</b>Invitar amigos</button>\n            <button type="button" class="tt-invite" data-share><b>↗</b>Ссылка</button>\n          </div>\n          <div class="tt-seats">${rows}</div>
           ${host ? `
             <label class="tt-choice">
               <span>Соперников от игры</span>
@@ -441,13 +495,13 @@
                   aria-pressed="${many === view.settings.bots}">${many}</button>`).join('')}\n              </div>\n            </label>\n            <label class="tt-choice">\n              <span>Partida</span>\n              <div data-target>\n                <button type="button" data-value="0" aria-pressed="${view.settings.target === 0}"
                   >Раздача<small>кто первым сбросит</small></button>
                 <button type="button" data-value="300" aria-pressed="${view.settings.target === 300}"
-                  >До 300<small>очки за чужие карты</small></button>
+                  >До 300<small>очки за сброшенные карты</small></button>
               </div>
             </label>` : `
             <p class="tt-note">Настройки партии выбирает хозяин комнаты:
               ${view.settings.target ? 'до 300 очков' : 'одна раздача'},
               соперников от игры — ${view.settings.bots}.</p>`}\n          <div class="tt-chat" data-chat>\n            <div class="tt-chat-lines" data-lines></div>\n            <form class="tt-chat-send" data-chat-form>\n              <input type="text" data-chat-text maxlength="200" placeholder="Mensaje…" />\n              <button type="submit" class="tt-btn" data-chat-send>→</button>\n            </form>\n          </div>\n          <div class="tt-row">\n            ${host
-    ? `<button type="button" class="tt-btn" data-start ${view.canStart ? '' : 'disabled'}>Сдавать</button>`
+    ? `<button type="button" class="tt-btn" data-start ${view.canStart ? '' : 'disabled'}>Empezar partida</button>`
     : `<button type="button" class="tt-btn" data-ready>${you.ready ? 'Я не готов' : 'Я готов'}</button>`}\n            <button type="button" class="tt-btn tt-btn--ghost" data-leave>Salir</button>\n          </div>\n          <p class="tt-note" data-message>${escapeHTML(this.error)}</p>
         </section></div>`;
 
@@ -501,7 +555,6 @@
         : '<div class="tt-chat-empty">Пока тихо. Напишите первым.</div>';
       box.scrollTop = box.scrollHeight;
       this.seenChat = lines.length;
-      this.paintChatBadge();
     }
 
     /*
@@ -517,17 +570,17 @@
       button.dataset.chatFab = '1';
       button.innerHTML = 'Chat<span class="tt-chat-badge" data-chat-badge hidden>0</span>';
       button.addEventListener('click', () => this.openChatSheet());
-      wrap.appendChild(button);
+      wrap.querySelector('.tt-topbar')?.appendChild(button);
       this.paintChatBadge();
     }
 
     paintChatBadge() {
       const badge = this.root.querySelector('[data-chat-badge]');
       if (!badge || !this.view) return;
+      if (this.chatOpen) this.paintChat(document.querySelector('.tt-sheet [data-lines]'));
       const unread = Math.max(0, (this.view.chat || []).length - this.seenChat);
       badge.hidden = unread === 0;
       badge.textContent = String(Math.min(unread, 99));
-      if (this.chatOpen) this.paintChat(document.querySelector('.tt-sheet [data-lines]'));
     }
 
     openChatSheet() {
@@ -550,7 +603,7 @@
       });
       document.body.appendChild(sheet);
       this.chatOpen = true;
-      this.paintChat(sheet.querySelector('[data-lines]'));
+      this.paintChatBadge();
     }
 
     /* ——— позвать в комнату ——— */
@@ -571,7 +624,7 @@
     inviteFriends() {
       const code = this.view?.roomId || '';
       if (!code) return;
-      if (!window.GameFriendInvites?.open) { this.say('Список друзей пока недоступен'); return; }
+      if (!window.GameFriendInvites?.open) { this.say('Войдите через Telegram, чтобы пригласить друзей'); return; }
       window.GameFriendInvites.open('twelve-tribes', code);
     }
 
@@ -615,9 +668,19 @@
       if (box) box.textContent = text;
     }
 
-    showError(text) {
+    showError(error) {
+      if (roomMissing(error)) {
+        this.destroy();
+        if (typeof goToMainMenu === 'function') goToMainMenu();
+        else this.back();
+        if (typeof showToast === 'function') showToast('No se encontró la sala', 'error');
+        return;
+      }
+      const text = error?.message || 'Не удалось связаться с комнатой';
       this.say(text);
-      if (/комната не найдена/i.test(text)) this.renderEntry(text);
+      if (!this.root.querySelector('[data-message]') && typeof showToast === 'function') {
+        showToast(text, 'error');
+      }
     }
 
     paintStatus() {
@@ -641,7 +704,7 @@
       }
       this.link?.close();
       this.link = null;
-      this.table = null;
+      this.clearTable();
       this.view = null;
       /*
         Код комнаты забывается при выходе. Он остаётся в памяти браузера
@@ -651,8 +714,7 @@
         в админ-панели, кнопкой наблюдения за комнатой, которой уже нет.
       */
       try { localStorage.removeItem(LS.room); } catch { /* приватный режим */ }
-      document.querySelector('.tt-sheet')?.remove();
-      window.TwelveTribesUI?.stopTimers();
+      window.GameFriendInvites?.close?.('twelve-tribes');
     }
   }
 

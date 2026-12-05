@@ -100,10 +100,10 @@
     // Social/profile functionality is part of the product UI and must never be
     // coupled to telemetry. Tests and privacy modes may disable telemetry while
     // Profile/Favorites remain fully operational.
-    ensureStyle('game-friend-invites-css', 'web/styles/game-friend-invites.css?v=1');
+    ensureStyle('game-friend-invites-css', 'web/styles/game-friend-invites.css?v=2');
     const localized = (path) => window.AppLanguage?.asset?.(path) || path;
     window.TelegramLaunchContext.loadPlayerSocial?.().catch(() => {});
-    ensureScript('game-friend-invites-js', `${localized('web/js/game-friend-invites.js')}?v=2`);
+    ensureScript('game-friend-invites-js', `${localized('web/js/game-friend-invites.js')}?v=3`);
   }
 
   installIdentity();

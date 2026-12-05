@@ -144,9 +144,9 @@ function playRound(state, random, tale) {
       if (card.kind !== top.kind || card.camp !== top.camp) {
         fault('подброшена не та же карта', `${card.kind} ${card.camp} на ${top.kind} ${top.camp}`);
       }
-      const penaltyBefore = state.penalty;
+      const lastDraw = state.lastDraw;
       if (!E.jump(state, one.id, hasJump[0])) fault('движок отказал в законном подбросе', one.name);
-      if (state.penalty !== penaltyBefore) {
+      if (state.lastDraw !== lastDraw) {
         fault('подброшенная карта сработала действием', `${card.kind}`);
       }
       tale.jumped += 1;
@@ -164,14 +164,12 @@ function playRound(state, random, tale) {
       const card = player.hand[choice.index];
       // «Плен» кладётся только при пустом стане — это проверяется до хода,
       // а не после: движок обязан отказать, если условие нарушено.
-      // Под переводом запрет не действует: «Плен» кроют «Пленом» от беды, а
-      // не от хорошей жизни.
-      if (!state.penalty && card.kind === 'exile'
+      if (card.kind === 'exile'
         && player.hand.some((one) => one.camp === state.camp)) {
         fault('плен предложен при своём стане на руках', `${player.name}`);
       }
       const scoreBefore = player.score;
-      const covering = Boolean(state.penalty);
+      const lastDraw = state.lastDraw;
       const wasLast = player.hand.length === 1;
       const done = E.play(state, seat, choice.index, choice.camp);
       if (!done) fault('движок отказал в законном ходе', `${player.name}, ${card.kind}`);
@@ -184,7 +182,7 @@ function playRound(state, random, tale) {
       if (gained !== R.scoreOf(card)) {
         fault('за сброшенную карту начислено не то', `${card.kind} ${card.rank}: ${gained}`);
       }
-      if (covering) tale.passed += 1;
+      if (state.lastDraw !== lastDraw) tale.penalties += 1;
       /*
         Выложил всё при игре на счёт — значит, добрал шесть. Считается по руке
         до хода, а не после: после хода в ней уже лежат те самые шесть, и по
@@ -201,13 +199,7 @@ function playRound(state, random, tale) {
         Взял карту — сыграй её, если подошла. Так играет человек, и так
         раздача не превращается в бесконечное перекладывание колоды.
       */
-      const penalty = state.penalty ? state.penalty.count : 0;
-      const had = player.hand.length;
       E.draw(state, seat);
-      if (penalty && player.hand.length !== had + penalty && state.deck.length + state.pile.length > 1) {
-        fault('штраф выдан не полностью', `${player.name}: ${player.hand.length - had} из ${penalty}`);
-      }
-      if (penalty && state.penalty) fault('штраф взят, а долг остался', `${player.name}`);
       if (state.status === 'playing' && state.turn === seat && state.phase === 'drawn') {
         const after = Bots.pick(state, seat);
         if (after) E.play(state, seat, after.index, after.camp);
@@ -249,7 +241,7 @@ const tale = {
   // разные по длине игры, и мерить их одной цифрой значит не померить ни одну.
   score: { games: 0, moves: 0, longest: 0 },
   places: { games: 0, moves: 0, longest: 0 },
-  passed: 0,   // сколько раз долг перевели дальше, а не взяли
+  penalties: 0, // сколько штрафов раздали в руки
   jumped: 0,   // сколько раз подбросили карту вне очереди
   topped: 0,   // сколько раз выложивший всё добрал шесть карт на счёт
 };
@@ -358,19 +350,10 @@ function bench({ hands, camp, kind = 'number', rank = 5, seats = 2 }) {
   });
   const had = clean.players[1].hand.length;
   need(E.play(clean, 0, 0, 'reuben'), 'плен не принят при чужом стане на руках');
-  /*
-    Плен теперь не выдаёт карты сразу: он кладёт на стол долг, и ход переходит
-    соседу — тому надо дать ответить. Карты соседу достаются, когда он этот
-    долг возьмёт, и на этом его ход кончается.
-  */
-  need(clean.players[1].hand.length === had, 'плен выдал карты сразу, не дав ответить');
-  need(clean.penalty && clean.penalty.count === 4, `на столе долг ${clean.penalty?.count} вместо четырёх`);
+  need(clean.players[1].hand.length === had + 4, 'четыре карты не попали в руку автоматически');
   need(clean.camp === 'reuben', 'плен не сменил стан на названный');
-  need(clean.turn === 1, 'после плена ход не перешёл к тому, на кого он положен');
-  need(E.draw(clean, 1) === null, 'взятие долга вернуло карту, как обычный добор');
-  need(clean.players[1].hand.length === had + 4, 'по плену сосед взял не четыре карты');
-  need(clean.penalty === null, 'долг взят, а на столе остался');
-  need(clean.turn === 0, 'взявший долг не кончил ход');
+  need(clean.penalty === null, 'плен оставил на столе долг');
+  need(clean.turn === 0, 'ход получателя штрафа не пропущен');
 }
 
 // 2. «Суббота» пропускает соседа, «Иордан» разворачивает круг.
@@ -476,77 +459,40 @@ function bench({ hands, camp, kind = 'number', rank = 5, seats = 2 }) {
   need(state.turn === 1, 'при пустом столе ход не перешёл дальше');
 }
 
-/*
-  8. Перевод штрафа. Подкинули «Странствие» — сосед волен не брать, а положить
-  своё: долг растёт и уходит дальше. Проверяется вся цепочка, потому что
-  ломается она посередине: долг может не сложиться, не перейти или выдаться не
-  тому.
-*/
+// 8. Штрафные карты идут следующему активному игроку даже при пустой колоде.
 {
   const state = bench({
-    camp: 'judah', seats: 3,
+    camp: 'judah', seats: 4,
     hands: [
       [{ kind: 'journey', camp: 'judah' }],
-      [{ kind: 'journey', camp: 'dan' }, { kind: 'number', camp: 'judah', rank: 4 }],
+      [{ kind: 'journey', camp: 'dan' }],
+      [],
       [{ kind: 'number', camp: 'judah', rank: 7 }],
     ],
   });
+  state.dir = -1;
+  state.players[2].out = true;
+  state.players[2].place = 1;
+  state.places = [2];
+  state.pile.unshift(...state.deck.splice(0));
+  const recipient = state.players[3];
   need(E.play(state, 0, 0, 'judah'), 'странствие не принято');
-  need(state.penalty?.count === 2, `после странствия долг ${state.penalty?.count} вместо двух`);
-  need(state.turn === 1, 'долг положен не на соседа');
-
-  // Под долгом законна одна карта — такая же. Цифра своего стана не спасает.
-  const moves = R.legalMoves(state, 1);
-  need(moves.length === 1 && state.players[1].hand[moves[0]].kind === 'journey',
-    `под долгом законны ходы ${moves.length}, а должен быть один`);
-  need(!R.playable(state, state.players[1].hand[1], state.players[1].hand),
-    'цифра своего стана прошла под долгом');
-
-  need(E.play(state, 1, 0, 'dan'), 'перевод странствия не принят');
-  need(state.penalty?.count === 4, `после перевода долг ${state.penalty?.count} вместо четырёх`);
-  need(state.turn === 2, 'переведённый долг не ушёл дальше');
-  need(state.players[1].hand.length === 1, 'переводивший всё-таки взял карты');
-
-  const had = state.players[2].hand.length;
-  E.draw(state, 2);
-  need(state.players[2].hand.length === had + 4, 'последний в цепочке взял не четыре карты');
-  need(state.penalty === null, 'взятый долг остался на столе');
-  /*
-    Ход уходит не к первому игроку, а мимо него: он сыграл здесь свою
-    единственную карту и вышел из раздачи первым. Проверяется заодно и это —
-    очередь обязана обходить вышедшего, иначе стол встанет на пустом месте.
-  */
-  need(state.players[0].out === true && state.players[0].place === 1,
-    'сыгравший последнюю карту не вышел из раздачи');
-  need(state.turn === 1, `после взятия долга ходит ${state.turn}, а должен второй игрок`);
+  need(recipient.hand.length === 3, 'при пустой колоде странствие не выдало две карты');
+  need(state.pile.length === 1 && state.reshuffled >= 0, 'не перетасован сброс для штрафа');
+  need(state.lastDraw?.seat === 3 && state.lastDraw.count === 2, 'штраф отдан неверному игроку');
+  need(state.turn === 1, 'ход не обошёл получателя штрафа и вышедшего игрока');
+  need(state.players[0].place === 2, 'сыгравший последнюю карту не занял место');
 }
 
-/*
-  9. Плен кроется пленом, и вдвоём тоже: долг доходит до восьми и возвращается
-  тому, кто его начал, — если крыть ему нечем.
-*/
+// 9. Последний «Плен» выдаёт штраф в той же операции, что завершает партию.
 {
   const state = bench({
     camp: 'judah', seats: 2,
-    hands: [
-      [{ kind: 'exile' }, { kind: 'number', camp: 'dan', rank: 2 }],
-      [{ kind: 'exile' }, { kind: 'number', camp: 'dan', rank: 6 }],
-    ],
+    hands: [[{ kind: 'exile' }], [{ kind: 'exile' }, { kind: 'number', camp: 'dan', rank: 6 }]],
   });
   need(E.play(state, 0, 0, 'reuben'), 'плен не принят');
-  need(state.penalty?.count === 4, 'плен положил не четыре');
-  /*
-    Запрет «плен только при пустом стане» под долгом не действует: иначе
-    перевести было бы нечем как раз тогда, когда это и нужно.
-  */
-  need(R.playable(state, state.players[1].hand[0], state.players[1].hand),
-    'плен не кроется пленом');
-  need(E.play(state, 1, 0, 'dan'), 'перевод плена не принят');
-  need(state.penalty?.count === 8, `после перевода долг ${state.penalty?.count} вместо восьми`);
-  need(state.turn === 0, 'долг не вернулся к начавшему');
-  const had = state.players[0].hand.length;
-  E.draw(state, 0);
-  need(state.players[0].hand.length === had + 8, 'начавший взял не восемь карт');
+  need(state.status === 'over' && state.players[1].hand.length === 6,
+    'крайний «Плен» не выдал четыре карты перед итогами');
 }
 
 /*
@@ -652,22 +598,20 @@ function bench({ hands, camp, kind = 'number', rank = 5, seats = 2 }) {
   need(state.players[1].score === 3, `за подброшенное действие начислено ${state.players[1].score}`);
 }
 
-/*
-  15. Под долгом подбрасывать нельзя: стол занят другим разговором, и до
-  ответа на перевод очередь никуда не идёт.
-*/
+// 15. После взятия сыграть можно именно взятую карту.
 {
   const state = bench({
-    camp: 'judah', seats: 3,
+    camp: 'judah', seats: 2,
     hands: [
-      [{ kind: 'journey', camp: 'judah' }],
+      [{ kind: 'number', camp: 'judah', rank: 1 }],
       [{ kind: 'number', camp: 'dan', rank: 2 }],
-      [{ kind: 'journey', camp: 'judah' }],
     ],
   });
-  need(E.play(state, 0, 0, 'judah'), 'странствие не сыгралось');
-  need(state.penalty?.count === 2, 'долг не положен');
-  need(E.canJump(state, 2).length === 0, 'под долгом разрешили подбросить');
+  const next = state.deck.findIndex((card) => card.kind === 'number' && card.camp === 'judah');
+  state.deck.push(state.deck.splice(next, 1)[0]);
+  const drawn = E.draw(state, 0);
+  need(!E.play(state, 0, 0, 'judah'), 'после добора разрешили сыграть старую карту');
+  need(drawn && E.play(state, 0, 1, 'judah'), 'игра отклонила взятую подходящую карту');
 }
 
 if (problems.length) {
@@ -684,8 +628,8 @@ console.log(`OK: колода из 108 карт собрана верно (76 ж
   + `${tale.places.games} партий, ${mean(tale.places)} ходов в среднем, самая длинная `
   + `${tale.places.longest}. После каждого хода сходятся все карты, стан стола и объявления, а счёт `
   + `растёт ровно на цену сброшенной карты. Карту подбросили вне очереди ${tale.jumped} раз, `
-  + `долг переведён дальше ${tale.passed} раз, `
+  + `штраф выдан автоматически ${tale.penalties} раз, `
   + `${tale.topped} раз выложивший всё добрал шесть. Перебито на «Шабате»: ${tale.caught}. Суббота, `
-  + `иордан, плен, перевод долга, подброс вне очереди, места и перетасовка сброса проверены `
+  + `иордан, плен, добор, подброс вне очереди, места и перетасовка сброса проверены `
   + `нарочно. `
   + `Победы: ${spread}.`);

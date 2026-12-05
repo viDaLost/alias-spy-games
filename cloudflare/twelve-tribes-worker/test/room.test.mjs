@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 
 import {
   AWAY_TURN_LIMIT_MS,
+  BOT_STEP_MS,
   MAX_PLAYERS,
   OFFLINE_TURN_LIMIT_MS,
   TURN_LIMIT_MS,
@@ -19,11 +20,13 @@ import {
   buildView,
   canStart,
   createRoomState,
+  forStorage,
   joinRoom,
   leaveRoom,
   nextStepAt,
   playAgain,
   playerAction,
+  reviveGame,
   sanitizeSettings,
   seatOf,
   setReady,
@@ -115,6 +118,45 @@ test('стол повёрнут к смотрящему: своё место в�
   assert.equal(mine.turn, (room.game.turn - seat + room.game.players.length) % room.game.players.length);
 });
 
+test('карты штрафа сразу попадают в руку игрока и в его сетевой снимок', () => {
+  const room = started();
+  const game = room.game;
+  const card = { id: 'journey', kind: 'journey', camp: game.camp };
+  game.players[0].hand = [card, game.players[0].hand[0]];
+  const before = buildView(room, guest.playerId).game.hand.length;
+  playerAction(room, host.playerId, 'play', { card: card.id, shabbat: true }, 2000);
+  const received = buildView(room, guest.playerId).game;
+  assert.equal(received.hand.length, before + 2);
+  assert.equal(received.lastDraw.seat, 0);
+  assert.equal(received.lastDraw.count, 2);
+  assert.equal(received.players[2].said, true);
+  assert.equal(received.risk, null);
+  assert.equal(received.turn, 1, 'ход должен перейти дальше');
+});
+
+test('перебивание использует то же место, что и повёрнутый вид стола', () => {
+  const room = started();
+  const game = room.game;
+  game.players[0].hand = game.players[0].hand.slice(0, 1);
+  game.risk = { seat: 0, until: game.moves + 1 };
+  const fromGuest = buildView(room, guest.playerId).game;
+  assert.equal(fromGuest.risk.seat, 2);
+  playerAction(room, guest.playerId, 'catch', { seat: fromGuest.risk.seat }, 2000);
+  assert.equal(buildView(room, host.playerId).game.hand.length, 3);
+  assert.equal(game.risk, null);
+});
+
+test('старый накопленный штраф выдаётся один раз при загрузке комнаты', () => {
+  const room = started();
+  room.game.penalty = { kind: 'exile', count: 8 };
+  room.game.turn = 1;
+  const saved = structuredClone(forStorage(room));
+  const before = saved.game.players[1].hand.length;
+  assert.equal(reviveGame(saved, seeded(5), 5000).game.players[1].hand.length, before + 8);
+  assert.equal(saved.game.turn, 2);
+  assert.equal(reviveGame(saved, seeded(6), 5001).game.players[1].hand.length, before + 8);
+});
+
 test('чужим ходом не походить даже напрямую', () => {
   const room = started();
   const notTurn = room.game.turn === 0 ? 1 : 0;
@@ -139,6 +181,9 @@ test('за соперника от игры ходит сервер, а за ч�
   assert.equal(stepTable(room, room.turnAt + 1000, seeded(3)), false, 'ход у человека, а сервер походил');
   assert.equal(room.game.players[0].hand.length, before);
   assert.ok(nextStepAt(room, room.turnAt) >= room.turnAt + TURN_LIMIT_MS - 1);
+  room.game.turn = 2;
+  const due = room.turnAt + BOT_STEP_MS;
+  assert.equal(nextStepAt(room, due), due, 'будильник должен сработать в назначенное время');
 });
 
 test('потерявшего связь ждут двадцать секунд, ушедшего — считаные', () => {
@@ -221,6 +266,8 @@ test('ещё одна раздача сдаётся тем же составом
   const room = started();
   const before = room.game;
   assert.throws(() => playAgain(room, guest.playerId, 5000), /хозяин/i);
+  assert.throws(() => playAgain(room, host.playerId, 5000), /ещё идёт/i);
+  room.game.status = 'over';
 
   playAgain(room, host.playerId, 5001, seeded(9));
   assert.equal(room.phase, 'playing', 'комната не вернулась за стол');
@@ -236,9 +283,20 @@ test('ещё одна раздача сдаётся тем же составом
   // Ушедший в новую раздачу не попадает — его вычёркивает тот же возврат в
   // лобби, что и обычно.
   leaveRoom(room, guest.playerId, 5002);
+  room.game.status = 'over';
   playAgain(room, host.playerId, 5003, seeded(10));
   assert.equal(room.seats.filter(Boolean).length, 1, 'ушедший снова оказался за столом');
   assert.equal(room.players.length, 1);
+});
+
+test('если для повтора остался только хозяин, комната возвращается в лобби', () => {
+  const room = started(1000, 0);
+  room.game.status = 'over';
+  leaveRoom(room, guest.playerId, 5000);
+  playAgain(room, host.playerId, 5001);
+  assert.equal(room.phase, 'lobby');
+  assert.equal(room.players.length, 1);
+  assert.equal(canStart(room), false);
 });
 
 test('ещё раз не сдаётся, пока партия не началась', () => {
