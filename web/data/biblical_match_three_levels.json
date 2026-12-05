@@ -253,10 +253,6 @@
       "symbolCount": 7,
       "goals": [
         {
-          "type": "cascade",
-          "count": 3
-        },
-        {
           "type": "score",
           "count": 3400
         }
@@ -507,10 +503,6 @@
         {
           "type": "activateSpecials",
           "count": 5
-        },
-        {
-          "type": "cascade",
-          "count": 3
         }
       ],
       "starThresholds": [
@@ -649,10 +641,6 @@
           "type": "clearBlockers",
           "blocker": "tablet",
           "count": 8
-        },
-        {
-          "type": "cascade",
-          "count": 3
         }
       ],
       "blockers": [
@@ -813,10 +801,6 @@
           "type": "clearBlockers",
           "blocker": "chain",
           "count": 12
-        },
-        {
-          "type": "cascade",
-          "count": 4
         }
       ],
       "blockers": [
@@ -977,10 +961,6 @@
           "type": "collect",
           "symbol": "bible",
           "count": 8
-        },
-        {
-          "type": "cascade",
-          "count": 2
         }
       ],
       "blockers": [
@@ -1369,10 +1349,6 @@
           "type": "clearBlockers",
           "blocker": "vine",
           "count": 10
-        },
-        {
-          "type": "cascade",
-          "count": 4
         }
       ],
       "blockers": [
@@ -1976,10 +1952,6 @@
           "type": "clearBlockers",
           "blocker": "vine",
           "count": 12
-        },
-        {
-          "type": "cascade",
-          "count": 4
         }
       ],
       "relics": [

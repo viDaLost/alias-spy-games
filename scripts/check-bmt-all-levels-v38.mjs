@@ -89,6 +89,8 @@ for (const [offset, level] of levels.entries()) {
   assert(level.id === offset + 1, `Level ids are not continuous at ${level.id}`);
   assert(level.rows >= 5 && level.rows <= 8, `Level ${level.id}: invalid row count`);
   assert(level.moves >= 20, `Level ${level.id}: too few moves for a campaign level`);
+  assert(level.goals.length && level.goals.every(goal => goal.type !== 'cascade'),
+    `Level ${level.id}: expected a goal without a mandatory cascade`);
   const mask = maskFor(level);
   assert(mask.filter(Boolean).length >= 24, `Level ${level.id}: fewer than 24 active cells`);
   if (level.excavation) {
