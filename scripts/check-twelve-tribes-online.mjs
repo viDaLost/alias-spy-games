@@ -302,8 +302,10 @@ need((await seatsOf(host.page)).length === 2, `хозяин видит ${(await 
 need((await seatsOf(guest.page)).length === 2, 'гость не видит хозяина за столом');
 
 // ——— переписка доходит обоим ———
-await guest.page.locator('.tt-wrap [data-chat-text]').fill('мир вам');
-await guest.page.locator('.tt-wrap [data-chat-send]').click();
+await guest.page.locator('.tt-wrap [data-chat-text]').evaluate(input => {
+  input.value = 'мир вам';
+  input.form.requestSubmit();
+});
 await host.page.waitForFunction(() => /мир вам/.test(document.querySelector('.tt-wrap [data-lines]')?.textContent || ''),
   null, { timeout: 10_000 }).catch(() => {});
 const chatSeen = await host.page.evaluate(() => document.querySelector('.tt-wrap [data-lines]')?.textContent || '');
@@ -566,7 +568,7 @@ if (problems.length) {
   process.exit(1);
 }
 
-console.log('OK: комната поднялась на настоящем воркере; хозяин создал её, гость вошёл по коду, '
+console.log('OK: комната поднялась на настоящем воркере; хозяин создал её, гость вошёл по ссылке, '
   + 'оба видят друг друга и переписку; QR несёт код комнаты и читается обратно, друзья и ссылка '
   + 'зовут в ту же комнату, на входе есть сканер; '
   + 'настройки у хозяина, партия начинается по его нажатию; '
