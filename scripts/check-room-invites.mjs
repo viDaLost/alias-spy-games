@@ -63,7 +63,7 @@ requireText(friendInviteCss, '.game-friend-invite-actions', 'lobby friend invite
 requireText(friendInviteCss, '.friend-invite-overlay', 'friend picker overlay styles are missing');
 // Адрес собирается из переведённой копии, метка версии дописывается рядом.
 requireText(launchContext, "'web/js/game-friend-invites.js'", 'friend invitation client is not loaded for Telegram users');
-requireText(launchContext, "game-friend-invites.js')}?v=4`", 'friend invitation client lost its cache key');
+requireText(launchContext, "game-friend-invites.js')}?v=5`", 'friend invitation client lost its cache key');
 requireText(launchContext, 'web/styles/game-friend-invites.css?v=2', 'friend invitation styles are not loaded for Telegram users');
 
 requireText(scanner, 'showScanQrPopup', 'Telegram QR scanner is missing');
@@ -218,5 +218,43 @@ try {
   assert.equal((await send('twelve-tribes', 'GJT3Y', '234567890')).status, 403, 'Direct delivery requires a friend');
   assert.equal(deliveries.length, count);
 } finally { globalThis.fetch = realFetch; }
+
+for (const game of ['quartet', 'bible-sketch', 'twelve-tribes', 'bible-azbuka', 'promised-land', 'spy']) {
+  const dom = new JSDOM(`<body data-current-game="${game}"></body>`, {
+    url: 'https://app.test', runScripts: 'outside-only',
+  });
+  try {
+    const { window } = dom;
+    const calls = [];
+    const user = { id: friendId, username: 'test_friend', displayName: 'Анна' };
+    window.CSS ??= { escape: value => value };
+    window.PlayerSocial = {
+      refresh: async () => ({ friends: [] }),
+      async api(action, payload) {
+        calls.push({ action, ...payload });
+        if (action === 'profileSearch') return { found: true, user };
+        if (action === 'profileAddFriend') return { friend: user };
+        return { delivered: true };
+      },
+    };
+    window.eval(friendInvites);
+    await window.GameFriendInvites.open(game, 'AB2345');
+    const form = window.document.querySelector('[data-invite-search]');
+    assert.ok(form, `${game}: search is available with an empty list`);
+    form.elements.query.value = '@test_friend';
+    form.dispatchEvent(new window.Event('submit', { cancelable: true }));
+    await new Promise(resolve => setImmediate(resolve));
+    window.document.querySelector('[data-invite-add]').click();
+    await new Promise(resolve => setImmediate(resolve));
+    window.document.querySelector('[data-invite-friend]').click();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(calls, [
+      { action: 'profileSearch', query: '@test_friend' },
+      { action: 'profileAddFriend', friendId },
+      { action: 'profileInviteFriend', friendId, game, room: 'AB2345' },
+    ], game);
+    assert.match(window.document.querySelector('[data-invite-friend]').textContent, /Отправлено/);
+  } finally { dom.window.close(); }
+}
 
 console.log('Room QR and friend invitations verified for all six online games.');

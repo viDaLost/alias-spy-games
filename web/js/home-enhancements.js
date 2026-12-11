@@ -10,7 +10,7 @@
     'Квартет': { key: 'quartet', desc: 'Собери четыре связанные карты', icon: 'quartet' },
     'Библейский художник': { key: 'bible-sketch', desc: 'Рисуйте по очереди и найдите шпиона', icon: 'bibleSketch' },
     'Библейские слова': { key: 'bible-wow', desc: 'Собери слова из букв', icon: 'words' },
-    'Библейская азбука': { key: 'bible-azbuka', desc: 'Онлайн-игра на общую букву', icon: 'azbuka' },
+    'Библейская азбука': { key: 'bible-azbuka', desc: 'Слова на одну букву. Одному или с соперниками', icon: 'azbuka' },
     'Где я в Библии?': { key: 'bible-world', desc: 'Угадай библейскую историю по панораме 360°', icon: 'world' },
     'Поиск библейских слов': { key: 'bible-wordsearch', desc: 'Найди скрытые слова', icon: 'search' },
     'Библейские сокровища': { key: 'biblical-match-three', desc: 'Комбинации, бустеры и путь из 50 уровней', icon: 'matchThree' },

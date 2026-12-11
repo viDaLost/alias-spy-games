@@ -1,17 +1,23 @@
 <main aria-label="Bibelalphabet">
-<header class="top"><div class="brand"><img src="web/assets/icons/unified-v1/bible-azbuka.webp" alt=""><div><strong>Bibelalphabet</strong><small id="hero-info">Словесная игра • online</small></div></div><div class="top-actions"><button class="soft" id="rules" type="button">Regeln</button><button class="soft" id="home" type="button">Главная</button></div></header>
+<header class="top"><div class="brand"><img src="web/assets/icons/unified-v1/bible-azbuka.webp" alt=""><div><strong>Bibelalphabet</strong><small id="hero-info"></small></div></div><div class="top-actions"><button class="soft" id="rules" type="button">Regeln</button><button class="soft" id="home" type="button">Главная</button></div></header>
 
 <div class="shell"><div class="content">
 <section class="pane" id="welcome" hidden>
-<h2>Onlinespiel</h2>
+<h2 id="play-title">Mit wem möchtest du spielen?</h2>
+<div class="option-row play-modes" role="radiogroup" aria-labelledby="play-title">
+  <label class="option"><input type="radio" name="play" value="solo"><b>Allein</b></label>
+  <label class="option"><input type="radio" name="play" value="computer"><b>Gegen Computer</b></label>
+  <label class="option"><input type="radio" name="play" value="online" checked><b>Mit Freunden</b></label>
+</div>
 <label class="field-label" for="nickname">Как тебя зовут?</label><input id="nickname" maxlength="28" autocomplete="nickname" placeholder="Spielername">
-<label class="field-label">Выбери режим</label><div class="option-row"><label class="option"><input type="radio" name="mode" value="stop" checked><span><b>Первый СТОП</b><small>Wer zuerst die Kategorien prüft oder überspringt, beendet die Runde</small></span></label><label class="option"><input type="radio" name="mode" value="timed"><span><b>Auf Zeit</b><small>Все пишут до общего сигнала таймера</small></span></label></div>
+<label class="field-label">Выбери режим</label><div class="option-row"><label class="option"><input type="radio" name="mode" value="stop" checked><span><b id="stop-mode-label">Первый СТОП</b><small id="stop-mode-help">Wer zuerst die Kategorien prüft oder überspringt, beendet die Runde</small></span></label><label class="option"><input type="radio" name="mode" value="timed"><span><b>Auf Zeit</b><small>Antworte, bevor die Zeit abläuft</small></span></label></div>
 <div id="duration-wrap" hidden><label class="field-label" for="duration">Rundendauer</label><select id="duration"><option value="30">30 Sekunden</option><option value="60" selected>1 минута</option><option value="90">1 минута 30 секунд</option></select></div>
 <label class="field-label" for="rounds">Anzahl der Runden</label><select id="rounds"><option value="5" selected>5</option><option value="10">10</option><option value="15">15</option></select>
 <div style="margin-top:14px"><button class="primary large" id="create" type="button">＋ Raum erstellen</button></div>
-<div style="border-top:1px solid var(--line);margin:22px 0 14px"></div><h2>Raum beitreten</h2>
+<div id="join-pane"><h2>Raum beitreten</h2>
 <form id="join-form"><label class="field-label" for="join-code">Raumcode</label><div class="actions"><input id="join-code" maxlength="6" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="A2B3C4" style="text-transform:uppercase;flex:2"><button class="soft" id="join" type="submit">Anmelden</button></div></form>
 <button type="button" class="soft scan-button" id="scan-qr">▣ Отсканировать QR-Code</button>
+</div>
 </section>
 <section class="room-id" id="lobby" hidden aria-label="Приглашение в комнату">
   <div><small>Raumcode</small><strong id="room-code"></strong></div>
@@ -42,4 +48,4 @@
 <button type="button" id="scan-close" class="soft large">Закрыть сканер</button>
 </div>
 </dialog>
-<dialog id="rules-dialog"><div class="rules"><h2>Правила «Библейской азбуки»</h2><p>Все участники получают одну букву и заполняют пять категорий: имя, город или местность, растение, предмет, животное. Подходят библейские названия, подтверждённые словарём Синодального перевода.</p><p>Можно указать до <b>трёх разных слов</b> в каждой категории. Система автоматически выбирает лучший правильный вариант: если слово не встречается в предложениях других игроков, даёт <b>10 Punkte</b>; если встречается — <b>5 Punkte</b>. Fehler, leere Felder und übersprungene Kategorien ergeben 0 Punkte. Eindeutige Tippfehler werden automatisch korrigiert. Gibt ein Mitspieler das gleiche Wort als Alternative ein, zählt es als Übereinstimmung.</p><p><b>«Первый СТОП»:</b> Der Spieler prüft seine Antworten, kann offene Kategorien überspringen und drückt STOPP, wenn mindestens eine Antwort richtig ist. Die Runde endet für alle gleichzeitig. <b>«На время»:</b> ответы сохраняются автоматически, окончание через 30, 60 или 90 секунд.</p><p>Ведущий запускает следующий раунд. В партии 5, 10 или 15 раундов. Все ответы и очки проверяет сервер, черновики соперников до конца раунда скрыты.</p><button class="primary large" id="close-rules">Verstanden</button></div></dialog>
+<dialog id="rules-dialog"><div class="rules"><h2>Правила «Библейской азбуки»</h2><p>Все участники получают одну букву и заполняют пять категорий: имя, город или местность, растение, предмет, животное. Подходят библейские названия, подтверждённые словарём Синодального перевода.</p><p>Можно указать до <b>трёх разных слов</b> в каждой категории. Система автоматически выбирает лучший правильный вариант: если слово не встречается в предложениях других игроков, даёт <b>10 Punkte</b>; если встречается — <b>5 Punkte</b>. Fehler, leere Felder und übersprungene Kategorien ergeben 0 Punkte. Eindeutige Tippfehler werden automatisch korrigiert. Gibt ein Mitspieler das gleiche Wort als Alternative ein, zählt es als Übereinstimmung.</p><p>Im Solospiel bringt jede richtige Antwort 10 Punkte. Der Computer nutzt dasselbe Wörterbuch und kann auch STOPP drücken.</p><p><b>«Первый СТОП»:</b> Der Spieler prüft seine Antworten, kann offene Kategorien überspringen und drückt STOPP, wenn mindestens eine Antwort richtig ist. Die Runde endet für alle gleichzeitig. <b>«На время»:</b> ответы сохраняются автоматически, окончание через 30, 60 или 90 секунд.</p><p>Ведущий запускает следующий раунд. В партии 5, 10 или 15 раундов. Все ответы и очки проверяет сервер, черновики соперников до конца раунда скрыты.</p><button class="primary large" id="close-rules">Verstanden</button></div></dialog>

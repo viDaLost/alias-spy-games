@@ -2562,3 +2562,24 @@
 Новую раздачу начинает хозяин комнаты	The host starts the next deal	Der Gastgeber startet die nächste Runde	El anfitrión inicia la siguiente ronda
 Вы заняли первое место	You came first	Du hast den ersten Platz belegt	Quedaste en primer lugar
 Первое место	First place	Erster Platz	Primer lugar
+
+# Библейская азбука
+С кем играть?	Who do you want to play with?	Mit wem möchtest du spielen?	¿Con quién quieres jugar?
+Одному	Solo	Allein	En solitario
+С компьютером	Vs. computer	Gegen Computer	Contra la máquina
+С друзьями	With friends	Mit Freunden	Con amigos
+Одиночная игра	Solo game	Solospiel	Partida en solitario
+Без таймера	No timer	Ohne Zeitlimit	Sin temporizador
+Заверши раунд, когда будешь готов.	End the round when you are ready.	Beende die Runde, wenn du bereit bist.	Termina la ronda cuando estés listo.
+Ответы принимаются до сигнала таймера	Submit answers before time runs out	Antworte, bevor die Zeit abläuft	Envía tus respuestas antes de que se agote el tiempo
+Ответы сохраняются автоматически.	Answers are saved automatically.	Antworten werden automatisch gespeichert.	Las respuestas se guardan automáticamente.
+Завершить раунд	Finish round	Runde beenden	Terminar la ronda
+Можно завершить раунд.	You can finish the round.	Du kannst die Runde beenden.	Ya puedes terminar la ronda.
+Компьютер	Computer	Computer	Máquina
+Компьютер нажал СТОП.	The computer pressed STOP.	Der Computer hat STOPP gedrückt.	La máquina pulsó ALTO.
+Твой результат	Your score	Dein Ergebnis	Tu resultado
+Партия закрыта. Начните новую игру.	This match has closed. Start a new game.	Diese Partie ist beendet. Starte ein neues Spiel.	Esta partida se ha cerrado. Empieza una nueva.
+В одиночной игре каждый правильный ответ приносит 10 очков. Компьютер выбирает слова из того же словаря и тоже может нажать СТОП.	In solo play, every correct answer is worth 10 points. The computer uses the same dictionary and can also press STOP.	Im Solospiel bringt jede richtige Antwort 10 Punkte. Der Computer nutzt dasselbe Wörterbuch und kann auch STOPP drücken.	En solitario, cada respuesta correcta vale 10 puntos. La máquina usa el mismo diccionario y también puede pulsar ALTO.
+Слова на одну букву. Одному или с соперниками	Find words that start with the same letter. Play solo or against opponents.	Finde Wörter mit demselben Anfangsbuchstaben. Spiele allein oder gegen andere.	Busca palabras que empiecen por la misma letra. Juega en solitario o contra rivales.
+1–16 игроков	1–16 players	1–16 Spieler	1–16 jugadores
+Войдите в профиль, чтобы пригласить друзей	Sign in to invite friends	Melde dich an, um Freunde einzuladen	Inicia sesión para invitar a amigos

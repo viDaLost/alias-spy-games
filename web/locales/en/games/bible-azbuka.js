@@ -2,6 +2,7 @@
   'use strict';
 
   const GAME = 'bible-azbuka';
+  const COMPUTER_ID = 'computer';
   const SESSION = 'bible-azbuka-room-v2';
   const RULES_SEEN = 'bible-azbuka-rules-seen-v1';
   const cats = ['Name', 'Город или местность', 'Plant', 'Object', 'Animal'];
@@ -13,6 +14,8 @@
     const code = String(value || '').trim().toUpperCase();
     return /^[A-HJ-NP-Z2-9]{6}$/.test(code) ? code : '';
   };
+  const privateGame = play => play === 'solo' || play === 'computer';
+  const playerName = player => player?.id === COMPUTER_ID ? 'Computer' : player?.name;
   let active, assets, qrDecoder;
 
   function loadText(url) {
@@ -24,8 +27,8 @@
 
   function loadAssets() {
     assets ||= Promise.all([
-      loadText('web/locales/en/games/bible-azbuka.html?v=5'),
-      loadText('web/locales/en/games/bible-azbuka.css?v=2'),
+      loadText('web/locales/en/games/bible-azbuka.html?v=6'),
+      loadText('web/locales/en/games/bible-azbuka.css?v=3'),
     ]).catch(error => {
       assets = null;
       throw error;
@@ -109,8 +112,8 @@
       catch { return {}; }
     }
 
-    function remember(code) {
-      try { localStorage.setItem(SESSION, JSON.stringify({ code, nick: $('nickname').value.trim() })); }
+    function remember(code, play) {
+      try { localStorage.setItem(SESSION, JSON.stringify({ code, play, nick: $('nickname').value.trim() })); }
       catch { /* The room code can still be used to reconnect. */ }
     }
 
@@ -126,17 +129,19 @@
     }
 
     function closedRoom(code) {
-      if (saved().code === code) remember('');
+      const session = saved();
+      const play = room?.play || session.play;
+      if (session.code === code) remember('');
       if (disposed) return;
       room = null;
       pollPaused = true;
       window.AppPresenceContext?.clearRoom?.(GAME);
       window.goToMainMenu();
-      window.showToast?.('Комната закрыта. Создайте новую, чтобы продолжить.');
+      window.showToast?.(privateGame(play) ? 'This match has closed. Start a new game.' : 'Комната закрыта. Создайте новую, чтобы продолжить.');
     }
 
     function notifyOffline(code=room?.code) {
-      if (!code || offlineCode===code) return;
+      if (!code || privateGame(room?.play) || offlineCode===code) return;
       offlineCode=code;
       void window.AppAccess.azbukaRequest(`${code}/offline`,presencePayload(),{keepalive:true}).then(async response=>{
         const result=await response.json().catch(()=>({}));
@@ -160,6 +165,14 @@
       return result;
     }
 
+    function updatePlayChoice() {
+      const play = root.querySelector('input[name="play"]:checked').value;
+      $('create').textContent = play === 'online' ? '＋ Create room' : 'Start match';
+      $('join-pane').hidden = play !== 'online';
+      $('stop-mode-label').textContent = play === 'solo' ? 'No timer' : 'Первый СТОП';
+      $('stop-mode-help').textContent = play === 'solo' ? 'End the round when you are ready.' : 'The first to check or skip the categories stops the round';
+    }
+
     function welcome() {
       window.AppPresenceContext?.clearRoom?.(GAME);
       room = null;
@@ -168,18 +181,21 @@
       roundId = null;
       lastMsg = '';
       lastPlayers = '';
-      $('hero-info').textContent = 'Online game';
+      $('hero-info').textContent = '';
+      updatePlayChoice();
       show(['welcome']);
     }
 
     function enter(result) {
       if (disposed) {leaveMembership(result.code);return;}
+      if (room && room.code !== result.code) leaveMembership(room.code);
       offlineCode='';
       pollPaused = false;
       pollAfter = 0;
       errors = 0;
-      remember(result.code);
-      window.AppPresenceContext?.setRoom?.(GAME,result.code);
+      remember(result.code, result.play);
+      if (privateGame(result.play)) window.AppPresenceContext?.clearRoom?.(GAME);
+      else window.AppPresenceContext?.setRoom?.(GAME,result.code);
       paint(result);
       if (document.hidden) notifyOffline(result.code);
     }
@@ -197,6 +213,7 @@
       setBusy('join', true);
       try {
         const settings = action === 'create' ? {
+          play: root.querySelector('input[name="play"]:checked').value,
           mode: root.querySelector('input[name="mode"]:checked').value,
           duration: Number($('duration').value),
           rounds: Number($('rounds').value),
@@ -261,16 +278,17 @@
     for (const radio of root.querySelectorAll('input[name="mode"]')) {
       radio.onchange = () => { $('duration-wrap').hidden = radio.value !== 'timed'; };
     }
+    for (const radio of root.querySelectorAll('input[name="play"]')) radio.onchange = updatePlayChoice;
     $('lobby-mode').onchange = () => { $('lobby-duration-wrap').hidden = $('lobby-mode').value !== 'timed'; };
     $('create').onclick = () => enterRoom('create');
     $('join-form').onsubmit = event => { event.preventDefault(); void joinRoom($('join-code').value); };
     $('copy-code').onclick = copyCode;
     const shareRoom = () => {
-      if (room) void window.RoomInvite.openQr(GAME, room.code, 'Biblical Alphabet');
+      if (room && !privateGame(room.play)) void window.RoomInvite.openQr(GAME, room.code, 'Biblical Alphabet');
     };
     $('share-room').onclick = shareRoom;
     $('invite-friends')?.addEventListener('click', () => {
-      if (!room) return;
+      if (!room || privateGame(room.play)) return;
       if (window.GameFriendInvites?.open) window.GameFriendInvites.open(GAME, room.code);
       else shareRoom();
     });
@@ -301,8 +319,8 @@
     };
 
     function playerCards(r){
-     $('player-count').textContent='('+r.players.length+'/16)';
-     const markup=r.players.map(p=>'<div class="player"><div class="avatar">'+esc(p.name.slice(0,1).toUpperCase())+'</div><div style="min-width:0"><strong>'+esc(p.name)+(p.id===r.hostId?' 👑':'')+'</strong><small>'+p.score+' points</small></div><span class="dot '+(p.online?'on':'')+'" title="'+(p.online?'Online':'No connection')+'"></span></div>').join('');
+     $('player-count').textContent=privateGame(r.play)?'':'('+r.players.length+'/16)';
+     const markup=r.players.map(p=>'<div class="player"><div class="avatar">'+esc(playerName(p).slice(0,1).toUpperCase())+'</div><div style="min-width:0"><strong>'+esc(playerName(p))+(p.id===r.hostId&&!privateGame(r.play)?' 👑':'')+'</strong><small>'+p.score+' points</small></div><span class="dot '+(p.online?'on':'')+'" title="'+(p.online?'Online':'No connection')+'"></span></div>').join('');
      if(markup!==lastPlayers){$('players').innerHTML=markup;lastPlayers=markup;}
     }
     function renderChat(r){
@@ -370,7 +388,8 @@
       $('skip-'+i).onclick=()=>{setSkipped(i,!readSkipped()[i]);changed(i)};
       $('add-'+i).onclick=()=>{ensureInputs(i,$('entry-'+i).children.length+1);$('entry-'+i).lastElementChild.querySelector('input').focus()};
      });
-     verified=false;$('stop').disabled=true;$('check').disabled=false;$('save-label').textContent='Черновик сохранён';$('game-notice').textContent='Ответы сохраняются автоматически. Соперники увидят их только по окончании раунда.';
+     verified=false;$('stop').disabled=true;$('check').disabled=false;$('save-label').textContent='Черновик сохранён';
+     $('game-notice').textContent=r.play==='solo'?'Answers are saved automatically.':'Ответы сохраняются автоматически. Соперники увидят их только по окончании раунда.';
     }
     function sameRound(previous){
      return room?.code===previous.code&&room.phase==='playing'&&room.round===previous.round&&room.roundId===previous.roundId;
@@ -437,7 +456,8 @@
       $('stop').disabled=!r.complete;
       $('save-label').textContent='Черновик сохранён';
       const missing=cats.filter((_,i)=>!submitted.skipped[i]&&!r.rows[i].some(answer=>answer.valid));
-      $('game-notice').textContent=r.complete?'Все категории проверены. '+(room.mode==='stop'?'Можешь нажать СТОП!':'Ответы сохраняются до сигнала таймера.'):
+      $('game-notice').textContent=r.complete?'Все категории проверены. '+(room.mode==='timed'?'Ответы сохраняются до сигнала таймера.':
+       room.play==='solo'?'You can finish the round.':'Можешь нажать СТОП!'):
        missing.length?'Fill in or skip the categories: '+missing.join(', ')+'.':'At least one correct answer is required.';
      }catch(e){toast(e.message)}finally{if(!disposed&&room?.phase==='playing'&&(room.mode==='stop'||Date.now()<timeoutAt))$('check').disabled=false}
     }
@@ -447,11 +467,15 @@
      if(!disposed)$('stop').disabled=!verified};
     function resultTable(r){
      const res=r.results;if(!res)return;
+     const solo=r.play==='solo';
+     const draw=r.play==='computer'&&res.players[0]?.total===res.players[1]?.total;
      $('result-kicker').textContent=r.finished?'Game over':'Итоги раунда '+(r.round+1);
-     $('result-title').textContent=r.finished?'🏆 Winner — '+res.players[0]?.name:'Результаты раунда';
-     $('result-reason').textContent=res.reason==='stop'?'СТОП нажал '+(res.stopper||'player')+'. Все ответы закрыты.':'Время вышло. Все ответы закрыты.';
-     $('result-rows').innerHTML=res.players.map((p,i)=>'<tr><td>'+(i===0?'🥇 ':'')+esc(p.name)+'</td><td class="points">+'+p.added+'</td><td><b>'+p.total+'</b></td></tr>').join('');
-     $('result-details').innerHTML=res.players.map(p=>'<details class="details"><summary>'+esc(p.name)+' — показать ответы</summary><table><tbody>'+p.answers.map(x=>'<tr><td>'+esc(x.category)+'</td><td><b>'+esc(x.word)+'</b>'+(x.reference?'<br><small>'+esc(x.reference)+'</small>':'')+(x.all?.length?'<br><small>'+x.all.map(a=>esc(a.word)+(a.valid?' ✓':' — '+esc(a.reason))).join('<br>')+'</small>':'')+'</td><td class="best">+'+x.points+'</td></tr>').join('')+'</tbody></table></details>').join('');
+     $('result-title').textContent=solo?'Your score':!r.finished?'Результаты раунда':draw?'Draw':'🏆 Winner — '+playerName(res.players[0]);
+     $('result-reason').hidden=solo&&res.reason==='stop';
+     $('result-reason').textContent=res.reason==='computer'?'The computer pressed STOP.':
+      res.reason==='stop'?'СТОП нажал '+(res.stopper||'player')+'. Все ответы закрыты.':'Время вышло. Все ответы закрыты.';
+     $('result-rows').innerHTML=res.players.map((p,i)=>'<tr><td>'+(i===0&&!solo&&!draw?'🥇 ':'')+esc(playerName(p))+'</td><td class="points">+'+p.added+'</td><td><b>'+p.total+'</b></td></tr>').join('');
+     $('result-details').innerHTML=res.players.map(p=>'<details class="details"><summary>'+esc(playerName(p))+' — показать ответы</summary><table><tbody>'+p.answers.map(x=>'<tr><td>'+esc(x.category)+'</td><td><b>'+esc(x.word)+'</b>'+(x.reference?'<br><small>'+esc(x.reference)+'</small>':'')+(x.all?.length?'<br><small>'+x.all.map(a=>esc(a.word)+(a.valid?' ✓':' — '+esc(a.reason))).join('<br>')+'</small>':'')+'</td><td class="best">+'+x.points+'</td></tr>').join('')+'</tbody></table></details>').join('');
      $('next-round').hidden=r.selfId!==r.hostId;
      $('next-round').textContent=r.finished?'↻ New game':'▶ Следующий раунд';
      $('wait-next').hidden=r.selfId===r.hostId;
@@ -461,9 +485,14 @@
       if (disposed) return;
       room = result;
       const host = result.selfId === result.hostId;
-      const ids = ['players-pane', 'chat-pane', 'leave-row'];
+      const solo = result.play === 'solo';
+      const personal = privateGame(result.play);
+      const ids = ['leave-row'];
+      if (!solo) ids.push('players-pane');
+      if (!personal) ids.push('chat-pane');
       playerCards(result);
       renderChat(result);
+      $('leave-room').textContent = personal ? 'Leave game' : 'Leave room';
       $('start-wrap').hidden = result.phase !== 'lobby' || !host;
       $('players-help').hidden = result.phase !== 'lobby';
 
@@ -495,9 +524,14 @@
         $('letter-caption').textContent = result.letter;
         $('round-label').textContent = `Round ${result.round + 1} of ${result.rounds}`;
         $('stop').hidden = result.mode !== 'stop';
-        $('hero-info').textContent = result.mode === 'stop' ? 'Первый СТОП' : 'Timed';
+        $('stop').textContent = solo ? 'Finish round' : '■ СТОП';
+        $('hero-info').textContent = solo ? 'Solo game' : result.play === 'computer' ? 'Vs. computer' :
+          result.mode === 'stop' ? 'Первый СТОП' : 'Timed';
         if (result.mode === 'timed') timeoutAt = result.deadline;
-        else $('time-label').textContent = 'Первый СТОП';
+        else {
+          $('time-label').textContent = solo ? 'No timer' : 'Первый СТОП';
+          $('time-label').classList.remove('urgent');
+        }
         clock();
       } else {
         ids.push('results');
@@ -672,7 +706,7 @@
         url.searchParams.delete('room');
         history.replaceState(history.state, '', url.href);
       }
-      $('join-code').value = incoming;
+      if (invite?.room || directCode || !privateGame(session.play)) $('join-code').value = incoming;
       void joinRoom(incoming);
     }
 
@@ -692,6 +726,7 @@
       leaveMembership(code);
       window.AppPresenceContext?.clearRoom?.(GAME);
       closeScan();
+      window.GameFriendInvites?.close?.(GAME);
       window.RoomQrScanner?.close();
       window.RoomInvite?.closeQr();
       clearInterval(pollTimer);

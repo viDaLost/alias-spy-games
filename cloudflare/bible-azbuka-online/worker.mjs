@@ -4,6 +4,7 @@ const CATEGORIES = ['Имя', 'Город или местность', 'Раст�
 const LETTERS = [...'АБВГДЕЖЗИКЛМНОПРСТУФХЦЧШЩЭЮЯ'];
 const MAX_PLAYERS = 16;
 const ROUND_COUNT = 5;
+const COMPUTER_ID = 'computer';
 const validRoundCount = value => [5,10,15].includes(value) ? value : ROUND_COUNT;
 const ONLINE_TIMEOUT = 20_000;
 const ROOM_LIFETIME = 5 * 60 * 60_000;
@@ -13,6 +14,9 @@ const directoryStub = env => env.ROOMS.get(env.ROOMS.idFromName(DIRECTORY_NAME))
 const onlineUntil = player => player.lastSeen > 0 ? player.lastSeen + ONLINE_TIMEOUT : 0;
 const normalize = value => String(value ?? '').normalize('NFC').toLocaleLowerCase('ru')
   .replace(/ё/g, 'е').replace(/\u0301/g, '').replace(/[‐‑–—]/g, '-').trim().replace(/\s+/g, ' ');
+const answerKey = value => normalize(value).replace(/^[«„“‘"'(]+|[»“”’"').!?]+$/g, '')
+  .trim().replace(/\s*-\s*/g, '-');
+const isPrivate = room => room.play === 'solo' || room.play === 'computer';
 const clean = (value, limit = 80) => String(value ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, limit);
 const json = (value, status = 200) => new Response(JSON.stringify(value), {
   status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store',
@@ -20,33 +24,57 @@ const json = (value, status = 200) => new Response(JSON.stringify(value), {
 });
 const error = (message, status = 400, extra = {}) => json({error:message,...extra},status);
 const randomToken = () => [...crypto.getRandomValues(new Uint8Array(24))].map(x=>x.toString(16).padStart(2,'0')).join('');
+const randomBelow = size => crypto.getRandomValues(new Uint32Array(1))[0] % size;
 const code = () => [...crypto.getRandomValues(new Uint8Array(6))].map(n=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n % 32]).join('');
 // Preserve a confirmed multiword name or place before interpreting spaces as separators.
-function splitAnswers(value, category,letter) {
+function splitAnswers(value, category, letter) {
   return String(value ?? '').slice(0,240).split(/[,;\n\r/]+/).flatMap(part=>{
-    const word=clean(part);
+    const word=clean(part.replace(/\t/g,' '));
     if(!word)return [];
     const parts=word.split(/\s+/);
-    if(parts.length===1||Object.hasOwn(category.answers,normalize(word)))return [word];
+    const key=answerKey(word);
+    if(parts.length===1||exactAnswer(category,key))return [word];
     const initial=normalize(letter);
-    if(parts.length<=3&&parts.every(p=>Object.hasOwn(category.answers,normalize(p))))return parts;
-    if(initial&&correction(category,normalize(word),initial))return [word];
-    if(parts.length<=3&&parts.every(p=>Object.hasOwn(category.answers,normalize(p))||
-      (initial&&correction(category,normalize(p),initial))))return parts;
+    // Keep an attested phrase together when it is pasted alongside other answers.
+    const answers=[];
+    for(let start=0;start<parts.length&&answers.length<3;){
+      let end=parts.length;
+      while(end>start+1&&!exactAnswer(category,answerKey(parts.slice(start,end).join(' '))))end--;
+      answers.push(parts.slice(start,end).join(' '));
+      start=end;
+    }
+    const exactCount=answers.filter(value=>exactAnswer(category,answerKey(value))).length;
+    if(exactCount===answers.length)return answers;
+    if(initial&&correction(category,key,initial))return [word];
+    if(exactCount)return answers;
+    if(parts.length<=3&&initial&&parts.every(p=>correction(category,answerKey(p),initial)))return parts;
     return [word];
   });
 }
 const candidates = (data,letter) => Array.from({length:5},(_,i)=>{
   const words = Array.isArray(data?.[i]) ? data[i] : [];
-  return [...new Set(words.slice(0,3).flatMap(value=>splitAnswers(value,synodalCategories[i],letter)))].slice(0,3);
+  const seen=new Set();
+  return words.slice(0,3).flatMap(value=>splitAnswers(value,synodalCategories[i],letter)).filter(word=>{
+    const key=answerKey(word);
+    if(!key||seen.has(key))return false;
+    seen.add(key);
+    return true;
+  }).slice(0,3);
+});
+const optionsByLetter = synodalCategories.map(category=>{
+  const groups=new Map();
+  for(const word of category.options){
+    const key=normalize(word);
+    const group=groups.get(key[0])||new Map();
+    const canonical=normalize(category.answers[key]?.[0]||word);
+    if(!group.has(canonical))group.set(canonical,word);
+    groups.set(key[0],group);
+  }
+  return groups;
 });
 // Require at least two distinct biblical answers per category so a letter does
 // not force every player to select the same animal or plant.
-const playableLetters=LETTERS.filter(letter=>synodalCategories.every(category=>{
-  const keys=category.options.filter(word=>normalize(word)[0]===normalize(letter))
-    .map(word=>normalize(category.answers[normalize(word)]?.[0]||word));
-  return new Set(keys).size>=2;
-}));
+const playableLetters=LETTERS.filter(letter=>optionsByLetter.every(groups=>(groups.get(normalize(letter))?.size||0)>=2));
 function formatReference(reference) {
   const [book,verse]=String(reference||'').split(' ');
   return dictionary.books[book]&&verse?`${dictionary.books[book][1]} ${verse}`:reference;
@@ -99,7 +127,7 @@ function correction(category,key,letter) {
 function validate(category, words, letter) {
   const initial=normalize(letter);
   return words.map(word=>{
-    const key=normalize(word);
+    const key=answerKey(word);
     if(!key)return {word,valid:false,reason:'Пустой ответ'};
     if(!/^[а-яё]/i.test(key)||key[0]!==initial)return {word,valid:false,reason:'Другая начальная буква'};
     const exact=exactAnswer(category,key);
@@ -117,7 +145,7 @@ function validate(category, words, letter) {
   });
 }
 function suggest(category,word,letter) {
-  const key=normalize(word);
+  const key=answerKey(word);
   if(!key||key[0]!==normalize(letter)||key.length>80)return [];
   return category.options.filter(v=>normalize(v)[0]===normalize(letter))
     .map(v=>({v,d:spellingDistance(key,normalize(v),2)}))
@@ -130,13 +158,43 @@ const checkAnswers = (answers,skipped,letter) => synodalCategories.map((category
 const hasValid = rows => rows.some(list=>list.some(answer=>answer.valid));
 const isComplete = (rows,skipped,requireAnswer=true) => (!requireAnswer||hasValid(rows))&&rows.every((list,i)=>skipped[i]||list.some(answer=>answer.valid));
 function publicRoom(r, player) {
-  return {code:r.code,hostId:r.hostId,selfId:player.id,mode:r.mode,duration:r.duration,
+  const players=r.players.map(userView);
+  if(r.computer){
+    const {id,name,score}=r.computer;
+    players.push({id,name,score,ready:false,online:true});
+  }
+  return {code:r.code,hostId:r.hostId,selfId:player.id,play:r.play||'online',mode:r.mode,duration:r.duration,
     phase:r.phase,round:r.round,rounds:validRoundCount(r.rounds),roundId:r.roundId||null,letter:r.letter,
     deadline:r.deadline,
     remaining:r.deadline?Math.max(0,Math.ceil((r.deadline-Date.now())/1000)):null,
-    players:r.players.map(userView),messages:r.messages.slice(-50),
+    players,messages:r.messages.slice(-50),
     ownDraft:player.answers,ownSkipped:skippedCategories(player.skipped),results:r.phase==='results'||r.phase==='finished'?r.results:null,
     finished:r.phase==='finished'};
+}
+
+function startRound(room) {
+  const pool=playableLetters.filter(letter=>!room.used.includes(letter));
+  if(!pool.length)return false;
+  room.letter=pool[randomBelow(pool.length)];
+  room.used.push(room.letter);
+  room.results=null;
+  room.phase='playing';
+  room.roundId=randomToken();
+  room.deadline=room.mode==='timed'?Date.now()+room.duration*1000:null;
+  room.players.forEach(p=>{p.answers=candidates([]);p.skipped=skippedCategories([]);p.ready=false;p.draftVersions={};});
+  if(room.computer){
+    // Choose the computer's words before any player answers arrive. Leaving
+    // one category blank gives a player who fills all five a chance to win.
+    const blank=randomBelow(CATEGORIES.length);
+    room.computer.skipped=CATEGORIES.map((_,i)=>i===blank);
+    room.computer.answers=optionsByLetter.map((groups,i)=>{
+      if(i===blank)return [];
+      const options=[...groups.get(normalize(room.letter)).values()];
+      return [options[randomBelow(options.length)]];
+    });
+    if(room.mode==='stop')room.deadline=Date.now()+(45+randomBelow(31))*1000;
+  }
+  return true;
 }
 export class AzbukaRoom {
   constructor(state,env) {
@@ -181,7 +239,7 @@ export class AzbukaRoom {
     const work=async()=>{
       await this.ready;
       await this.expireRoom();
-      if(this.room?.phase==='playing' && this.room.deadline && Date.now()>=this.room.deadline)await this.finish('time');
+      await this.finishDueRound();
       await this.scheduleAlarm();
       await this.registerRoom();
     };
@@ -217,6 +275,7 @@ export class AzbukaRoom {
   }
   async removeRoom() {
     const {code,created}=this.room;
+    const removeFromDirectory=!isPrivate(this.room);
     await this.state.storage.delete(['room','presence']);
     this.room=null;
     this.connections={};
@@ -224,14 +283,15 @@ export class AzbukaRoom {
     this.registered=false;
     this.registerRetryAt=0;
     await this.state.storage.deleteAlarm();
-    if(this.env?.ROOMS&&ROOM_CODE.test(code)){
+    if(removeFromDirectory&&this.env?.ROOMS&&ROOM_CODE.test(code)){
       await directoryStub(this.env).fetch('https://room/directory/remove',{
         method:'POST',body:JSON.stringify({code,created}),
       }).catch(()=>{});
     }
   }
   expiresAt() {
-    return Math.min((this.room.created||0)+ROOM_LIFETIME,this.lastOnlineUntil);
+    const hardDeadline=(this.room.created||0)+ROOM_LIFETIME;
+    return isPrivate(this.room)?hardDeadline:Math.min(hardDeadline,this.lastOnlineUntil);
   }
   async expireRoom() {
     if(this.room&&Date.now()>=this.expiresAt())await this.removeRoom();
@@ -243,7 +303,7 @@ export class AzbukaRoom {
     if(scheduled===null||next<scheduled)await this.state.storage.setAlarm(next);
   }
   async registerRoom() {
-    if(!this.room||!this.env?.ROOMS||this.registered||Date.now()<this.registerRetryAt)return;
+    if(!this.room||isPrivate(this.room)||!this.env?.ROOMS||this.registered||Date.now()<this.registerRetryAt)return;
     this.registerRetryAt=Date.now()+60_000;
     const {code,created}=this.room;
     try{
@@ -276,22 +336,29 @@ export class AzbukaRoom {
   }
   observe() {
     const r=this.room;
-    if(!r||!r.players.some(player=>player.accountId))return error('Комната не найдена или уже закрыта',404);
+    if(!r||isPrivate(r)||!r.players.some(player=>player.accountId))return error('Комната не найдена или уже закрыта',404);
     return json({ok:true,code:r.code,status:r.phase,mode:r.mode,letter:r.letter,round:r.phase==='lobby'?0:r.round+1,
       rounds:validRoundCount(r.rounds),duration:r.duration,deadline:r.deadline,created:r.created,expiresAt:this.expiresAt(),
       hardExpiresAt:r.created+ROOM_LIFETIME,players:r.players.map(p=>({...userView(p),host:p.id===r.hostId})),
       log:r.messages.slice(-12).map(m=>m.system?m.text:`${m.name}: ${m.text}`)});
   }
+  async finishDueRound() {
+    const r=this.room;
+    if(r?.phase!=='playing'||!r.deadline||Date.now()<r.deadline)return;
+    if(r.computer&&r.mode==='stop')await this.finish('computer',COMPUTER_ID);
+    else await this.finish('time');
+  }
   async finish(reason, stopper=null) {
     const r=this.room;
     if(!r||r.phase!=='playing')return;
-    const checks=r.players.map(p=>checkAnswers(p.answers,skippedCategories(p.skipped),r.letter));
+    const players=r.computer?[...r.players,r.computer]:r.players;
+    const checks=players.map(p=>checkAnswers(p.answers,skippedCategories(p.skipped),r.letter));
     const frequencies=Array.from({length:5},()=>new Map());
     checks.forEach(rows=>rows.forEach((list,cat)=>{
       const unique=new Set(list.filter(x=>x.valid).map(x=>x.key));
       unique.forEach(key=>frequencies[cat].set(key,(frequencies[cat].get(key)||0)+1));
     }));
-    const results=r.players.map((player,index)=>{
+    const results=players.map((player,index)=>{
       let added=0;
       const chosen=checks[index].map((list,cat)=>{
         const valid=list.filter(x=>x.valid).filter((v,i,a)=>a.findIndex(t=>t.key===v.key)===i);
@@ -305,7 +372,7 @@ export class AzbukaRoom {
       player.score+=added;
       return {id:player.id,name:player.name,added,total:player.score,answers:chosen};
     }).sort((a,b)=>b.total-a.total);
-    r.results={reason,stopper:stopper? r.players.find(p=>p.id===stopper)?.name:null,players:results};
+    r.results={reason,stopper:stopper?players.find(p=>p.id===stopper)?.name:null,players:results};
     r.deadline=null;
     r.phase=r.round+1>=validRoundCount(r.rounds)?'finished':'results';
     await this.store();
@@ -331,18 +398,26 @@ export class AzbukaRoom {
       if(nick.length<2)return error('Укажи имя от 2 символов');
       const duration=[30,60,90].includes(input.duration)?input.duration:60;
       const mode=input.mode==='stop'?'stop':'timed';
+      const play=['solo','computer'].includes(input.play)?input.play:'online';
       const id=randomToken().slice(0,16);
-      this.room={code:input.code,created:Date.now(),hostId:id,mode,duration,rounds:validRoundCount(input.rounds),phase:'lobby',round:0,
+      const room={code:input.code,created:Date.now(),hostId:id,play,mode,duration,rounds:validRoundCount(input.rounds),phase:'lobby',round:0,
         letter:null,deadline:null,used:[],results:null,
         players:[{id,accountId,name:nick,score:0,answers:candidates([]),lastSeen:Date.now(),ready:false}],
         messages:[{id:randomToken().slice(0,12),system:true,text:'Комната создана. Приглашайте друзей!',at:Date.now()}]};
+      if(isPrivate(room)){
+        room.messages=[];
+        if(play==='computer')room.computer={id:COMPUTER_ID,name:'Компьютер',score:0};
+        if(!startRound(room))return error('Нет подходящих букв в словаре');
+      }
+      this.room=room;
       this.markPresence(this.room.players[0],input);
       await this.storeMembership();return json(publicRoom(this.room,this.room.players[0]));
     }
     const r=this.room;
     if(!r||!r.players.some(player=>player.accountId))return error('Комната не найдена',404);
     const member=r.players.find(p=>p.accountId===accountId);
-    if(member&&r.phase==='playing'&&r.deadline&&Date.now()>=r.deadline)await this.finish('time');
+    if(!member&&isPrivate(r))return error('Комната не найдена',404);
+    if(member)await this.finishDueRound();
     if(action==='join'){
       if(member){await this.touch(member,input);return json(publicRoom(r,member));}
       if(r.phase!=='lobby')return error('Игра уже началась — присоединиться нельзя',409);
@@ -390,6 +465,7 @@ export class AzbukaRoom {
       await this.store();return json(publicRoom(r,player));
     }
     if(action==='chat'){
+      if(isPrivate(r))return error('Чат доступен в сетевой игре',409);
       const text=clean(input.text,240);
       if(!text)return error('Пустое сообщение');
       if(player.lastMessage&&Date.now()-player.lastMessage<1100)return error('Сообщения отправляются не чаще раза в секунду',429);
@@ -400,15 +476,13 @@ export class AzbukaRoom {
     if(action==='start'){
       if(player.id!==r.hostId)return error('Начать раунд может только ведущий',403);
       if(!['lobby','results','finished'].includes(r.phase))return error('Раунд уже начат',409);
-      if(r.players.length<2)return error('Для онлайн-игры нужны минимум два игрока');
-      if(r.phase==='finished'){r.round=0;r.used=[];r.players.forEach(p=>p.score=0);}
+      if(!isPrivate(r)&&r.players.length<2)return error('Для онлайн-игры нужны минимум два игрока');
+      if(r.phase==='finished'){
+        r.round=0;r.used=[];r.players.forEach(p=>p.score=0);
+        if(r.computer)r.computer.score=0;
+      }
       else if(r.phase==='results')r.round+=1;
-      const pool=playableLetters.filter(letter=>!r.used.includes(letter));
-      if(!pool.length)return error('Нет подходящих букв в словаре');
-      r.letter=pool[crypto.getRandomValues(new Uint32Array(1))[0]%pool.length];
-      r.used.push(r.letter);r.results=null;r.phase='playing';r.roundId=randomToken();
-      r.deadline=r.mode==='timed'?Date.now()+r.duration*1000:null;
-      r.players.forEach(p=>{p.answers=candidates([]);p.skipped=skippedCategories([]);p.ready=false;p.draftVersions={};});
+      if(!startRound(r))return error('Нет подходящих букв в словаре');
       await this.store();
       return json(publicRoom(r,player));
     }
