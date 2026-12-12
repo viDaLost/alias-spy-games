@@ -37,6 +37,7 @@
   const HINT_KEY = 'moses-nile-hint-seen-v2';
   const TUTORIAL_KEY = 'moses-nile-tutorial-seen-v1';
   const CONTROL_MODE_KEY = 'moses-nile-control-mode-v1';
+  const story = window.NileStory;
   const FIRST_STUDY_DISTANCE = 200;
   const STUDY_INTERVAL = 340;
   const STUDY_SECONDS = 4.8;
@@ -88,8 +89,8 @@
       fog: 0xc8bc9b, fogNear: 138, fogFar: 365,
       hemiSky: 0xb9d5e8, hemiGround: 0x584637, hemiPower: .38,
       sunColor: 0xffdeb0, sunPower: 1.51, sunPos: [-24, 38, 16],
-      water: { deep: 0x244248, shallow: 0x547d70, sky: 0x829ba6, sun: 0xffdfa8, foam: 0xe3ece1, chop: .76, glitter: 1.01, opacity: .95 },
-      sky: { zenith: 0x456f95, haze: 0xdbad7e, horizon: 0xeccb9a, sun: 0xffe1a6, storm: .10, stars: 0 },
+      water: { deep: 0x054c5b, shallow: 0x22a198, sky: 0x5297ad, sun: 0xffdfa8, foam: 0xe3ece1, chop: .76, glitter: 1.01, opacity: .95 },
+      sky: { zenith: 0x17698b, haze: 0xf1ba7e, horizon: 0xffd69d, sun: 0xffe1a6, storm: .10, stars: 0 },
       grade: 'saturate(1) contrast(1) brightness(1)',
       overlay: 'linear-gradient(180deg, rgba(90,64,28,.10), transparent 30%, transparent 70%, rgba(24,26,18,.20))',
       exposure: .93, wind: 1, weights: { rock: 3, log: 4, croc: 2, gate: 3, vortex: 0, hippo: 0, boat: 1 },
@@ -405,7 +406,7 @@
     обрывает её на полуслове.
   */
   function toast(title, subtitle = '', tone = 'gold') {
-    if (!dom.toast) return;
+    if (!dom.toast || story.active) return;
     const node = document.createElement('div');
     node.className = `toast toast-${tone}`;
     node.innerHTML = `<b></b>${subtitle ? '<span></span>' : ''}`;
@@ -2144,6 +2145,56 @@ ${shader.vertexShader}`.replace(
 
   /* -- фабрики предметов -------------------------------------------- */
 
+  // Одна текстура на весь заплыв. Силуэт цветка читается даже против солнца.
+  let blossomCanvas, blossomMaterial;
+  function blossomArt() {
+    if (blossomCanvas) return blossomCanvas;
+    const canvas = blossomCanvas = document.createElement('canvas');
+    canvas.width = canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+    ctx.translate(64, 97);
+    const glow = ctx.createRadialGradient(0,-29,5,0,-29,62);
+    glow.addColorStop(0,'#ffec9af5');
+    glow.addColorStop(1,'#ffe99300');
+    ctx.fillStyle = glow;
+    ctx.fillRect(-64,-94,128,124);
+    ctx.fillStyle='#267552';
+    ctx.beginPath(); ctx.ellipse(0,0,55,14,0,0,Math.PI*2); ctx.fill();
+    for (const [angle,length] of [[-.67,66],[.67,66],[0,78],[-1.28,59],[1.28,59],[-.42,49],[.42,49]]) {
+      ctx.save();
+      ctx.rotate(angle);
+      const gradient=ctx.createLinearGradient(0,-length,0,0);
+      gradient.addColorStop(0,'#fff2d6');
+      gradient.addColorStop(.52,'#ff92af');
+      gradient.addColorStop(1,'#db256d');
+      ctx.fillStyle=gradient;
+      ctx.strokeStyle='#ffedcd';
+      ctx.lineWidth=2;
+      ctx.beginPath();
+      ctx.moveTo(0,0);
+      ctx.bezierCurveTo(-22,-9,-18,-length*.63,0,-length);
+      ctx.bezierCurveTo(18,-length*.63,22,-9,0,0);
+      ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+    ctx.fillStyle='#ffda52';
+    ctx.beginPath(); ctx.ellipse(0,-9,14,8,0,0,Math.PI*2); ctx.fill();
+    return canvas;
+  }
+
+  function addStoryBloom(mesh) {
+    if (!blossomMaterial) {
+      const map = new THREE.CanvasTexture(blossomArt());
+      map.encoding = THREE.sRGBEncoding;
+      blossomMaterial = new THREE.SpriteMaterial({map, transparent:true, depthWrite:false, toneMapped:false});
+    }
+    const flower = new THREE.Sprite(blossomMaterial);
+    flower.position.y = .57;
+    flower.scale.set(1.65, 1.65, 1);
+    mesh.userData.bloom = flower;
+    mesh.add(flower);
+  }
+
   function createLotus() {
     const group = new THREE.Group();
     const pad = new THREE.Mesh(
@@ -3140,6 +3191,7 @@ ${shader.vertexShader}`.replace(
   }
 
   function rowGap() {
+    if (story.active) return 24;
     const d = difficulty();
     const beat = mix(1.45, 1.04, d);
     const cruise = cruiseSpeed();
@@ -3155,6 +3207,13 @@ ${shader.vertexShader}`.replace(
         только со средней сложности и не подряд.
   */
   function generateRow(z, rowIndex) {
+    if (story.active) {
+      if (story.biome !== 0) return;
+      // One gentle turn every two seconds. No obstacles or timed questions.
+      const lane = story.lane(rowIndex);
+      for (let i = 0; i < 3; i++) addItem('lotus', lane, z - i * 4);
+      return;
+    }
     const d = difficulty();
     if (rowIndex <= 3) {
       // Сначала игрок узнаёт лотосы, затем сам выбирает сторону обхода.
@@ -3366,6 +3425,10 @@ ${shader.vertexShader}`.replace(
     if (!mesh) return;
     mesh.position.set(item.x, IDLE_Y[item.type] ?? .02, item.z);
     mesh.userData.type = item.type;
+    if (item.type === 'lotus') {
+      if (story.active && !mesh.userData.bloom) addStoryBloom(mesh);
+      if (mesh.userData.bloom) mesh.userData.bloom.visible = story.active;
+    }
     const cast = shadowsOn && !!item.clearance;
     mesh.traverse((node) => {
       if (node.isMesh) {
@@ -3443,7 +3506,7 @@ ${shader.vertexShader}`.replace(
     state.distance = 0;
     state.lotuses = 0;
     state.score = 0;
-    state.speed = TUNE.baseSpeed;
+    state.speed = story.active ? 13 : TUNE.baseSpeed;
     state.hearts = TUNE.maxHearts;
     state.invulnerable = 0;
     state.shield = 0;
@@ -3456,7 +3519,7 @@ ${shader.vertexShader}`.replace(
     state.milestone = 0;
     state.studyDistance = FIRST_STUDY_DISTANCE;
     state.studyIndex = 0;
-    state.studyDeck = window.NileBibleStudy?.buildDeck() ?? [];
+    state.studyDeck = story.active ? [] : window.NileBibleStudy?.buildDeck() ?? [];
     state.studyResults.length = 0;
     hideStudy();
     state.runTime = 0;
@@ -3465,7 +3528,7 @@ ${shader.vertexShader}`.replace(
     state.rowIndex = 0;
     state.lastWallRow = -10;
     state.reachable = [true, true, true];
-    state.biome = 0;
+    state.biome = story.active ? story.biome : 0;
     state.spawnZ = -5;
     setBuff(dom.shield, false);
     setBuff(dom.magnet, false);
@@ -3473,9 +3536,9 @@ ${shader.vertexShader}`.replace(
     if (shieldBubble) shieldBubble.visible = false;
     if (player?.userData.aura) player.userData.aura.visible = false;
     fx?.reset?.();
-    applyLookCss(BIOMES[0]);
-    applyLook(BIOMES[0], 1);
-    if (dom.biomeName) dom.biomeName.textContent = BIOMES[0].title;
+    applyLookCss(BIOMES[state.biome]);
+    applyLook(BIOMES[state.biome], 1);
+    if (dom.biomeName) dom.biomeName.textContent = BIOMES[state.biome].title;
     for (let i = 0; i < 11; i += 1) {
       const gap = rowGap();
       state.spawnZ -= gap;
@@ -3498,6 +3561,7 @@ ${shader.vertexShader}`.replace(
     dom.body.classList.remove('is-over');
     resetGame();
     state.playing = true;
+    if (story.active) return state.lotuses;
     showHintOnce();
     toast(BIOMES[0].title, BIOMES[0].subtitle, 'gold');
     haptic('medium');
@@ -3586,6 +3650,7 @@ ${shader.vertexShader}`.replace(
     dom.startScreen?.classList.add('hidden');
   }
 
+  let launchAfterTutorial = false;
   function closeTutorial() {
     if (!dom.tutorial) return;
     tutorialOpen = false;
@@ -3595,6 +3660,7 @@ ${shader.vertexShader}`.replace(
     for (const scene of dom.tutScenes) scene.classList.remove('is-live');
     if (!state.playing) dom.startScreen?.classList.remove('hidden');
     try { localStorage.setItem(TUTORIAL_KEY, '1'); } catch { /* приватный режим */ }
+    if (launchAfterTutorial) { launchAfterTutorial = false; startGame(); }
   }
 
   function stepTutorial(delta) {
@@ -3606,11 +3672,12 @@ ${shader.vertexShader}`.replace(
     haptic('light');
   }
 
-  // Первый запуск: обучение открывается само, дальше — только по кнопке «?».
+  // Обучение показываем при первом выборе классического заплыва.
   function openTutorialOnFirstRun() {
     let seen = false;
     try { seen = localStorage.getItem(TUTORIAL_KEY) === '1'; } catch { seen = false; }
     if (seen) return;
+    launchAfterTutorial = true;
     openTutorial(0);
   }
 
@@ -3663,7 +3730,7 @@ ${shader.vertexShader}`.replace(
     if (!state.playing) return;
     const next = force === undefined ? !state.paused : force;
     state.paused = next;
-    if (next) clearBufferedInput();
+    if (next) { clearBufferedInput(); story.stop(); }
     dom.review.hidden = state.studyResults.length === 0;
     dom.pauseScreen?.classList.toggle('hidden', !next);
     dom.body.classList.toggle('is-paused', next);
@@ -3672,6 +3739,7 @@ ${shader.vertexShader}`.replace(
   }
 
   function quitToMenu() {
+    story.close();
     state.playing = false;
     state.paused = false;
     state.over = false;
@@ -3708,6 +3776,7 @@ ${shader.vertexShader}`.replace(
 
   /* Прыжок на гребне волны — способ обойти «низкие» помехи. */
   function jump() {
+    if (story.active) return;
     if (!state.playing || state.paused) return;
     if (state.airborne || state.dive > 0) {
       state.queuedAction = 'jump';
@@ -3726,6 +3795,7 @@ ${shader.vertexShader}`.replace(
 
   /* Нырок под нависшие заросли. */
   function dive() {
+    if (story.active) return;
     if (!state.playing || state.paused || state.dive > 0) return;
     if (state.airborne) {
       // Резкое приводнение вместо ожидания дуги.
@@ -3986,7 +4056,7 @@ ${shader.vertexShader}`.replace(
     }
     state.runTime += dt;
     const rushFactor = state.rush > 0 ? TUNE.rushBoost : 1;
-    state.speed = damp(state.speed, cruiseSpeed() * rushFactor, 2.3, dt);
+    state.speed = story.active ? 13 : damp(state.speed, cruiseSpeed() * rushFactor, 2.3, dt);
     state.distance += state.speed * dt;
 
     state.shield = Math.max(0, state.shield - dt);
@@ -4008,8 +4078,8 @@ ${shader.vertexShader}`.replace(
     if (state.rush === 0) setBuff(dom.rush, false);
 
     addScore(state.speed * dt * .35);
-    checkMilestones();
-    checkBiome();
+    if (!story.active) checkMilestones();
+    if (!story.active) checkBiome();
     streamWorld(dt);
 
     for (let i = state.items.length - 1; i >= 0; i -= 1) {
@@ -4170,6 +4240,12 @@ ${shader.vertexShader}`.replace(
   const hazardIcons = {
     low: '#ico-wave-up', high: '#ico-wave-down', ground: '#ico-veer',
   };
+
+  function projectFlower(item) {
+    if (state.fallback) return projectFallback(item);
+    projectedHazard.set(item.x, .45, item.z).project(camera);
+    return { x: (1 + projectedHazard.x) * innerWidth / 2, y: (1 - projectedHazard.y) * innerHeight / 2 };
+  }
 
   function updateHazardMarkers() {
     if (!dom.hazardMarkers.length) return;
@@ -4995,7 +5071,7 @@ ${shader.vertexShader}`.replace(
 
     // Река: трапеция от горизонта к нижнему краю, полупрозрачная — эталонный
     // фон под ней остаётся виден.
-    const nearHalf = w * .46;
+    const nearHalf = w * .50;
     const farHalf = w * .045;
     ctx.save();
     ctx.beginPath();
@@ -5009,8 +5085,8 @@ ${shader.vertexShader}`.replace(
     const river = ctx.createLinearGradient(0, hy, 0, h);
     const night = state.biome === 3;
     river.addColorStop(0, skyTone('--sky-horizon', .95));
-    river.addColorStop(.34, night ? 'rgba(30,48,70,.94)' : '#598e91');
-    river.addColorStop(1, night ? 'rgba(12,20,32,.98)' : '#134a4d');
+    river.addColorStop(.34, night ? 'rgba(30,48,70,.94)' : '#2b9a9d');
+    river.addColorStop(1, night ? 'rgba(12,20,32,.98)' : '#06575a');
     ctx.fillStyle = river;
     ctx.fillRect(0, hy, w, h - hy);
 
@@ -5053,7 +5129,11 @@ ${shader.vertexShader}`.replace(
       ctx.lineTo(w * .5 + side * w, h);
       ctx.lineTo(w * .5 + side * w, hy);
       ctx.closePath();
-      ctx.fillStyle = night ? 'rgba(16,22,32,.72)' : 'rgba(150,124,80,.62)';
+      const sand = ctx.createLinearGradient(0,hy,0,h);
+      sand.addColorStop(0,'#dfb570');
+      sand.addColorStop(.65,'#efca85');
+      sand.addColorStop(1,'#906638');
+      ctx.fillStyle = night ? 'rgba(16,22,32,.72)' : sand;
       ctx.fill();
       ctx.strokeStyle = night ? 'rgba(30,48,40,.5)' : 'rgba(78,86,52,.42)';
       ctx.lineWidth = 2;
@@ -5063,11 +5143,21 @@ ${shader.vertexShader}`.replace(
         const y = mix(hy, h, eased);
         const half = mix(farHalf, nearHalf, eased);
         const x = w * .5 + side * (half + eased * w * .04);
-        const height = eased * h * .1;
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.quadraticCurveTo(x + side * height * .25, y - height * .6, x + side * height * .1, y - height);
-        ctx.stroke();
+        const height = Math.min(eased * h * .24, w*.29) + 4;
+        ctx.save();
+        ctx.translate(x,y);
+        ctx.scale(side,1);
+        for (let j=-2;j<=3;j++) {
+          const tip = height*(.78+.22*Math.sin(j*3.1+i*33));
+          ctx.fillStyle = night ? '#143932' : ['#38674d','#6d963c','#244e3b','#92aa46'][(i+j+4)%4];
+          ctx.beginPath();
+          ctx.moveTo(0,0);
+          const lean = tip*(.23*j+.12+Math.sin(t*2+i)*.04);
+          ctx.quadraticCurveTo(lean*.24-tip*.13,-tip*.72,lean,-tip);
+          ctx.quadraticCurveTo(lean*.31+tip*.09,-tip*.58,0,0);
+          ctx.fill();
+        }
+        ctx.restore();
       }
     }
     ctx.restore();
@@ -5088,7 +5178,10 @@ ${shader.vertexShader}`.replace(
       ctx.fill();
     }
 
-    if (item.type === 'lotus') {
+    if (item.type === 'lotus' && story.active) {
+      const size = p.size * 1.28;
+      ctx.drawImage(blossomArt(), -size/2, -size*.76, size, size);
+    } else if (item.type === 'lotus') {
       ctx.fillStyle = '#47683d';
       ctx.beginPath(); ctx.ellipse(0, 0, p.size * .40, p.size * .18, 0, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#e4a0ad';
@@ -5356,7 +5449,7 @@ ${shader.vertexShader}`.replace(
     finishLoading();
     state.ready = true;
     if (dom.start) dom.start.disabled = false;
-    openTutorialOnFirstRun();
+    document.getElementById('story-start').disabled = false;
     window.__mosesV75Ready = true;
     window.__mosesV75Mode = 'fallback';
     window.__mosesV75ReferenceRebuild = true;
@@ -5432,7 +5525,10 @@ ${shader.vertexShader}`.replace(
     state.lastTime = seconds;
     state.elapsed += dt;
 
+    // The full-screen book is opaque. Leave the GPU idle until we sail again.
+    if (story.reading || (window.__mosesV75Diagnostics && !dom.startScreen.classList.contains('hidden'))) return;
     if (!state.paused) updateGameplay(dt);
+    if (state.playing && story.active) story.update(state, dt, projectFlower);
     window.__mosesV75State = state;
 
     if (state.fallback) {
@@ -5544,10 +5640,15 @@ ${shader.vertexShader}`.replace(
     bindPress(dom.pause, () => togglePause());
     bindPress(dom.sound, () => {
       const on = window.gameAudio?.toggle?.() ?? true;
+      if (!on) story.stop();
       dom.sound?.classList.toggle('is-off', !on);
       dom.sound?.setAttribute('aria-label', on ? 'Silenciar' : 'Activar sonido');
     });
-    dom.start?.addEventListener('click', startGame);
+    story.bind({start:startGame, home:quitToMenu, steer: lane => steer(lane - state.lane)});
+    dom.start?.addEventListener('click', () => {
+      openTutorialOnFirstRun();
+      if (!tutorialOpen) startGame();
+    });
     dom.restart?.addEventListener('click', startGame);
     dom.resume?.addEventListener('click', () => togglePause(false));
     dom.quit?.addEventListener('click', quitToMenu);
@@ -5562,6 +5663,10 @@ ${shader.vertexShader}`.replace(
     dom.tutSkip?.addEventListener('click', closeTutorial);
 
     window.addEventListener('keydown', (event) => {
+      if (story.reading) {
+        if (event.code === 'Escape') quitToMenu();
+        return;
+      }
       if (tutorialOpen) {
         // Поверх обучения стрелки листают шаги, а не двигают корзинку.
         if (event.code === 'ArrowRight' || event.code === 'Enter' || event.code === 'Space') { stepTutorial(1); event.preventDefault(); }
@@ -5577,7 +5682,7 @@ ${shader.vertexShader}`.replace(
         case 'ArrowDown': case 'KeyS': dive(); event.preventDefault(); break;
         case 'Escape': case 'KeyP': togglePause(); break;
         case 'Enter':
-          if (!state.playing) startGame();
+          if (!state.playing) dom.start.click();
           break;
         default: break;
       }
@@ -5628,6 +5733,7 @@ ${shader.vertexShader}`.replace(
     if (!dom.startBest) return;
     dom.startBest.hidden = !state.best?.score;
     if (dom.startBest.hidden) return;
+    document.getElementById('classic-status').textContent = 'Récord · ' + state.best.score + ' puntos';
     dom.startBest.textContent = `Mejor viaje: ${state.best.score} puntos · ${state.best.distance} м · ${state.best.lotuses} 🪷`;
   }
 
@@ -5730,7 +5836,7 @@ ${shader.vertexShader}`.replace(
       // Кнопка запуска включается именно здесь. До этой правки WebGL-ветка
       // оставляла её заблокированной, и превью нельзя было начать.
       if (dom.start) dom.start.disabled = false;
-      openTutorialOnFirstRun();
+      document.getElementById('story-start').disabled = false;
       setBadge(EDITION);
       window.__mosesV75Ready = true;
       window.__mosesV75Mode = 'webgl';
