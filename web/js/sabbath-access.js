@@ -321,7 +321,15 @@
   function loadCatalog() {
     if(!catalogPromise) catalogPromise=fetch(catalogURL.href,{credentials:'omit',referrerPolicy:'no-referrer'})
       .then(response=>{if(!response.ok)throw new Error('catalog');return response.json();})
-      .then(data=>{if(data.version!==1||!Array.isArray(data.cities)||!Array.isArray(data.zones))throw new Error('catalog');return data;})
+      .then(data=>{if(data.version!==1||!Array.isArray(data.cities)||!Array.isArray(data.zones))throw new Error('catalog');
+        // Older offline GeoNames catalogs use Belarusian labels and omit Odessa aliases.
+        for(const row of data.cities) {
+          if(row[2]!=='UA')continue;
+          if(row[0]==='Адэса'){row[0]='Одесса';row[1]+='|одесса|odessa';}
+          if(row[0]==='Нова Адэса'){row[0]='Новая Одесса';row[1]+='|nova odessa|нова одесса';}
+        }
+        return data;
+      })
       .catch(error=>{catalogPromise=null;throw error;});
     return catalogPromise;
   }
@@ -342,7 +350,8 @@
         for(const row of data.cities) {
           if(!countries.has(row[2]))countries.set(row[2],normalize(countryName(row[2]))+' '+row[2].toLowerCase());
           if(!terms.every(term=>row[1].includes(term)||countries.get(row[2]).includes(term)))continue;
-          const rank=normalize(row[0])===query?0:row[1].split('|').some(name=>name.startsWith(query))?1:2;
+          const aliases=row[1].split('|');
+          const rank=normalize(row[0])===query||aliases.includes(query)?0:aliases.some(name=>name.startsWith(query))?1:2;
           if(buckets[rank].length>=12)continue;
           const candidate={name:row[0],country:row[2],latitude:row[3],longitude:row[4],timeZone:data.zones[row[5]]};
           if(Clock.validCity(candidate))buckets[rank].push(candidate);

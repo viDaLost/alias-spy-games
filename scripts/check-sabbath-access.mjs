@@ -217,6 +217,19 @@ async function search(p,query) {
 }
 {
   const p=await page({now:'2026-10-14T08:00Z'});
+  for(const query of ['Одесса','Одеса','Odesa','Odessa','Одесса, Украина','Адэса']) {
+    const matches=await search(p,query);
+    ok(matches[0]?.textContent==='Одесса, Украина','Odesa comes first: '+query);
+  }
+  const nova=await search(p,'Нова Одеса');
+  ok(nova[0]?.textContent==='Новая Одесса, Украина','Nova Odesa remains distinct');
+  (await search(p,'Одесса'))[0].click();
+  const chosen=p.w.SabbathAccess.status().city;
+  ok(chosen.name==='Одесса'&&chosen.country==='UA'&&chosen.latitude===46.48572&&chosen.longitude===30.74383,'selects Odesa coordinates');
+  p.close();
+}
+{
+  const p=await page({now:'2026-10-14T08:00Z'});
   const results=await search(p,'Париж');ok(results.some(x=>x.textContent.includes('Paris')),'global search accepts Cyrillic city names');
   ok(p.requests.length===1&&p.requests[0].url==='https://vidalost.github.io/alias-spy-games/web/data/sabbath-cities.json','search fetches only the same static catalog, with no query parameters');
   ok(p.requests[0].options.credentials==='omit'&&p.requests[0].options.referrerPolicy==='no-referrer','catalog request omits credentials and referrer');
