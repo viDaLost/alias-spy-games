@@ -18,7 +18,7 @@ const modelManifest = JSON.parse(fs.readFileSync(path.join(root, 'scripts/data/m
 
 for (const token of [
   'V7.5.4 · LOADING',
-  'game-v75.js?v=779',
+  'game-v75.js?v=781',
   'study-bank.js?v=779',
   'fallback-canvas',
   'aria-label="Двигаться влево"',
@@ -261,8 +261,9 @@ try {
   if (!initial.controlsInsideViewport) throw new Error('Mobile controls are clipped');
   if (!initial.badge.startsWith('V7.5.4 · LITE READY')) throw new Error(`Unexpected fallback badge: ${initial.badge}`);
 
-  // Первый запуск открывает обучение поверх меню — проверка проходит его
-  // насквозь и заодно убеждается, что шаги листаются и экран закрывается.
+  // Обучение классике не должно мешать открыть рассказ.
+  await page.locator('#story-start:enabled').waitFor();
+  await page.locator('#start-btn').click();
   const tutorialVisible = await page.evaluate(() => !document.getElementById('tutorial-screen')?.classList.contains('hidden'));
   if (!tutorialVisible) throw new Error('The first-run tutorial did not open');
   const tutorialSteps = await page.evaluate(() => document.querySelectorAll('#tut-dots i').length);
@@ -282,7 +283,6 @@ try {
   if (!tutorialClosed.hidden || tutorialClosed.seen !== '1') throw new Error(`The tutorial did not close cleanly: ${JSON.stringify(tutorialClosed)}`);
   if (tutorialClosed.loading || !tutorialClosed.loadDone) throw new Error(`The loading screen is still up after boot: ${JSON.stringify(tutorialClosed)}`);
 
-  await page.locator('#start-btn').click();
   await page.waitForFunction(() => Number(document.getElementById('dist-txt')?.textContent || 0) >= 8, null, { timeout: 3_000 });
   await page.keyboard.press('ArrowRight');
   await page.waitForTimeout(220);

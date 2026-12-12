@@ -81,6 +81,17 @@ try {
   await page.locator('#start-btn').click();
   await page.waitForFunction(() => document.body.classList.contains('is-playing'), null, { timeout: 5_000 });
 
+  // Вопросы занимают несколько рядов, случайный забег может не дать ни
+  // одной встречи. Вставляем три объекта за вводными рядами в 2D-сцене.
+  // Движение, прыжок, столкновения и начисление очков считает сама игра.
+  await page.evaluate(() => {
+    const state = window.__mosesV75State;
+    for (const z of [-131, -164, -197]) {
+      state.items.push({ type:'croc', lane:1, x:0, z, radius:1.34, clearance:'low',
+        hover:0, phase:0, scored:false, surface:0, bite:0, snap:0, gape:0 });
+    }
+  });
+
   /*
     Слежка за каждым крокодилом по личности объекта: запоминаем X при первой
     встрече и сравниваем на каждом кадре. Сравнение идёт по самому предмету, а
