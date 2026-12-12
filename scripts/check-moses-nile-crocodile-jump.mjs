@@ -80,6 +80,17 @@ try {
   await page.locator('#start-btn').click();
   await page.waitForFunction(() => document.body.classList.contains('is-playing'), null, { timeout: 5_000 });
 
+  // Вопросы занимают несколько рядов, случайный забег может не дать ни
+  // одной встречи. Вставляем три объекта за вводными рядами в 2D-сцене.
+  // Движение, прыжок, столкновения и начисление очков считает сама игра.
+  await page.evaluate(() => {
+    const state = window.__mosesV75State;
+    for (const z of [-131, -164, -197]) {
+      state.items.push({ type:'croc', lane:1, x:0, z, radius:1.34, clearance:'low',
+        hover:0, phase:0, scored:false, surface:0, bite:0, snap:0, gape:0 });
+    }
+  });
+
   /*
     Прыжок целится в крокодила, а не сыплется наугад. Ряды препятствий стоят
     на равных интервалах, и слепой спам по таймеру рано или поздно входит с
@@ -168,6 +179,7 @@ try {
   const deadline = Date.now() + 120_000;
   while (Date.now() < deadline) {
     await page.waitForTimeout(400);
+    if (await page.evaluate(() => window.__crocJumpWatch.contacts.length >= 3 && window.__crocJumpWatch.frames > 200)) break;
     const playing = await page.evaluate(() => document.body.classList.contains('is-playing'));
     if (playing) continue;
     const restart = page.locator('#restart-btn');

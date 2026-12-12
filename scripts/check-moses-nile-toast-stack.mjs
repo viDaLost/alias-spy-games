@@ -88,7 +88,7 @@ try {
 
   // Веха 500м: подводим счётчик пути в упор к порогу, дальше его толкает сама
   // игра (state.distance += state.speed*dt каждый кадр).
-  await page.evaluate(() => { window.__mosesV75State.distance = 495; });
+  await page.evaluate(() => { window.__mosesV75State.invulnerable = 10; window.__mosesV75State.distance = 495; });
   await page.waitForFunction(
     () => /500\s*метров/.test(document.querySelector('#toast-layer .toast b')?.textContent || ''),
     null, { timeout: 3_000 },

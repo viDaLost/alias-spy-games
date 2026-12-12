@@ -8,9 +8,9 @@
   <script src="../../js/standalone-app-access.js?v=3" defer></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no,maximum-scale=1">
-  <meta name="theme-color" content="#b79869">
+  <meta name="theme-color" content="#073936">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-  <title>Moisés: Viaje por el Nilo — V7.5.4</title>
+  <title>La cesta de Moisés · Путь по Нилу</title>
   <link rel="stylesheet" href="../../styles/typography.css">
   <style>
     :root {
@@ -462,6 +462,7 @@
   <script src="vendor/three-r128.min.js"></script>
   <script src="vendor/GLTFLoader-r128.js"></script>
   <script src="vendor/OBJLoader-r128.js"></script>
+  <link rel="stylesheet" href="story/story.css?v=2">
 </head>
 <body class="is-loading">
   <div id="scene-bg" role="img" aria-label="Cielo sobre el Nilo en una tormenta de arena"></div>
@@ -609,19 +610,71 @@
   </div>
 
   <div id="start-screen" class="screen">
-    <div class="panel">
-      <h1>Moisés en el Nilo</h1>
-      <p>Recuerda la historia de Moisés. Elige el carril izquierdo o derecho para responder. Usa el centro para saltar la pregunta.</p>
-      <button id="help-btn" type="button" aria-label="Abrir el tutorial">?</button>
-      <div class="control-mode-switch" role="group" aria-label="Способ управления">
-        <button class="control-mode-btn" id="control-mode-arrows" type="button" aria-pressed="false">Botones</button>
-        <button class="control-mode-btn" id="control-mode-swipe" type="button" aria-pressed="false">Gestos</button>
+    <div class="cover-art" aria-hidden="true"><div class="tile" style="--col:1;--row:0"></div></div>
+    <div class="welcome">
+      <div class="flourish"><svg class="ico" viewBox="0 0 32 32"><use href="#ico-lotus"/></svg></div>
+      <h1>Корзинка <br>Моисея</h1>
+      <div class="choices">
+        <button id="story-start" type="button" class="voyage" disabled>
+          <svg viewBox="0 0 40 40"><path fill="currentColor" d="M10 7Q10 3 14 5L35 18Q38 20 35 22L14 35Q10 37 10 33Z"/></svg>
+          <span><b id="story-label">Играть с рассказом</b><small id="story-status">В картинках · с озвучкой</small></span>
+        </button>
+        <button id="start-btn" type="button" class="voyage" disabled>
+          <svg viewBox="0 0 32 32" fill="currentColor"><use href="#ico-path"/></svg>
+          <span><b>Заплыв с вопросами</b><small id="classic-status">Contrarreloj · 3 vida</small></span>
+        </button>
       </div>
-      <button class="btn" id="start-btn" type="button">ZARPAR</button>
+      <div class="settings">
+        <div class="control-mode-switch" role="group" aria-label="Способ управления">
+          <button class="control-mode-btn" id="control-mode-arrows" type="button" aria-pressed="false">Botones</button>
+          <button class="control-mode-btn" id="control-mode-swipe" type="button" aria-pressed="false">Gestos</button>
+        </div>
+        <button id="help-btn" type="button" aria-label="Как играть в заплыв с вопросами">?</button>
+      </div>
       <div class="controls-hint" id="start-best" hidden></div>
     </div>
   </div>
 
+  <button id="guide" hidden aria-label="Плыть за птичкой">
+    <svg viewBox="0 0 100 90" aria-hidden="true">
+      <path d="M38 52Q13 61 8 77L33 69L27 81L54 61" fill="#146594" stroke="#143951" stroke-width="2"/>
+      <path d="M58 31Q66 9 44 2Q38 19 43 39" fill="#1194a2"/>
+      <path d="M20 53Q42 47 43 28Q40 7 62 8Q79 7 81 27Q81 40 74 42Q63 76 25 61Z" fill="#0c577a" stroke="#153c50" stroke-width="2"/>
+      <path d="M25 57Q41 58 51 35Q64 41 74 39Q68 70 30 63Z" fill="#ffae35"/>
+      <path d="M52 34Q70 28 79 35L73 44Q57 48 52 34" fill="#fff9da"/>
+      <path d="M43 22Q54 0 74 14Q63 11 43 22" fill="#4dded8"/>
+      <path d="M76 25L99 34L75 33Z" fill="#ee7721" stroke="#703a24" stroke-width="1.5"/>
+      <circle cx="66" cy="24" r="7" fill="#fff"/><circle cx="68" cy="24" r="5" fill="#172337"/><circle cx="69" cy="22" r="2" fill="white"/>
+      <g class="wing"><path d="M55 44Q46 20 4 16Q8 28 19 34L10 34Q19 46 27 47L20 50Q47 64 55 44Z" fill="#1399b6" stroke="#0a5371" stroke-width="2"/><path d="M12 19Q41 20 51 42Q42 36 33 37Z" fill="#64efe0"/></g>
+    </svg>
+  </button>
+  <div id="voyage-meter" hidden><div class="track"></div><div class="blooms"></div></div>
+  <div id="river-play" hidden></div>
+  <section id="story" hidden aria-label="История Моисея">
+    <header>
+      <button id="story-home" class="round" type="button" aria-label="Al menú"><svg viewBox="0 0 24 24"><path d="M3 11 12 3 21 11M5 10V21H10V15H14V21H19V10"/></svg></button>
+      <button id="pages" class="track" aria-label="Открыть альбом"></button>
+      <button id="story-mute" type="button" class="round" aria-label="Silenciar"><svg viewBox="0 0 24 24"><path d="M4 9H8L14 4V20L8 15H4Z M17 9Q20 12 17 15 M20 6Q25 12 20 18"/><path class="slash" d="M3 3L22 22"/></svg></button>
+    </header>
+    <div class="page">
+      <div class="picture">
+        <div class="tile" id="scene" role="img"></div>
+        <div id="activity" hidden></div>
+        <div id="album" hidden></div>
+        <div id="recall" hidden></div>
+      </div>
+      <div class="caption">
+        <small id="verse"></small>
+        <h2 id="chapter"></h2>
+        <p id="narration" aria-live="polite"></p>
+        <div class="story-tools">
+          <button class="round" id="repeat" type="button" aria-label="Послушать ещё раз"><svg viewBox="0 0 24 24"><path d="M3 4V10H9M3 10A9 9 0 1 1 5 18"/></svg></button>
+          <button id="sample" type="button" aria-label="Показать подсказку"><span class="tile"></span></button>
+          <button id="next" type="button" hidden aria-label="Siguiente"><svg viewBox="0 0 24 24"><path d="M4 12H20M12 4L20 12L12 20"/></svg></button>
+        </div>
+      </div>
+    </div>
+  </section>
   <!--
     Обучение. Шесть шагов: управление, лотосы и четыре усилителя. Сцены
     нарисованы CSS-анимацией поверх того же набора иконок, что и в HUD, —
@@ -692,7 +745,7 @@
       <span class="eyebrow">La corriente está detenida</span>
       <h1>Pausa</h1>
       <p>El río esperará. Continúa cuando estés listo.</p>
-      <button class="btn" id="resume-btn" type="button">CONTINUAR</button>
+      <button class="btn" id="resume-btn" type="button">▶ &nbsp; CONTINUAR</button>
       <button class="btn btn-ghost" id="study-quit-btn" type="button" hidden>Terminar y revisar las respuestas</button>
       <button class="btn btn-ghost" id="quit-btn" type="button">TERMINAR LA TRAVESÍA</button>
     </div>
@@ -735,7 +788,9 @@
   <script src="../../js/sabbath-clock.js?v=4"></script>
   <script src="../../js/sabbath-access.js?v=6"></script>
   <script type="application/x-app-access" data-app-access-src="../../locales/es/games/moses-nile-v7/js/study-bank.js?v=779"></script>
-  <script type="application/x-app-access" data-app-access-src="../../locales/es/games/moses-nile-v7/js/game-v75.js?v=779&r=779"></script>
+  <script type="application/x-app-access" data-app-access-src="story/games.js?v=2"></script>
+  <script type="application/x-app-access" data-app-access-src="story/story.js?v=2"></script>
+  <script type="application/x-app-access" data-app-access-src="../../locales/es/games/moses-nile-v7/js/game-v75.js?v=781&r=781"></script>
   <script>if(new URLSearchParams(location.search).get('visualAudit')==='1'){try{localStorage.setItem('moses-nile-tutorial-seen-v1','1')}catch(e){}setTimeout(()=>{document.getElementById('tut-skip')?.click();document.getElementById('start-btn')?.click()},1600)}</script>
 </body>
 </html>
