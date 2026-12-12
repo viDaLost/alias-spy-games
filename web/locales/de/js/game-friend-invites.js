@@ -19,7 +19,7 @@
       storageKey: 'bible_sketch_room_id_v1',
       buttonClass: 'bsk-secondary',
     },
-    'twelve-tribes': { title: 'Zwölf Stämme', addFriends: true },
+    'twelve-tribes': { title: 'Zwölf Stämme' },
     'bible-azbuka': { title: 'Bibelalphabet' },
     'promised-land': { title: 'Gelobtes Land' },
     spy: { title: 'Spion' },
@@ -42,7 +42,7 @@
     if (window.PlayerSocial?.api) return window.PlayerSocial.api(action, payload);
     if (!CORE) throw new Error('Freundesdienst nicht eingerichtet');
     const telegramInitData = initData();
-    if (!telegramInitData) throw new Error('Einladungen sind nur verfügbar in Telegram');
+    if (!telegramInitData && !window.WebSession?.active?.()) throw new Error('Melde dich an, um Freunde einzuladen');
     const response = await fetch(`${CORE}/compat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -164,18 +164,7 @@
     const content = contentNode();
     if (!content) return;
     const list = Array.isArray(friends) ? friends : [];
-    const canAdd = GAMES[activeGame]?.addFriends;
-    if (!list.length && !canAdd) {
-      content.innerHTML = `\n        <div class="friend-invite-empty">\n          <div class="friend-invite-empty-icon">♡</div>\n          <b>Füge zuerst Freunde hinzu</b>\n          <span>Öffne dein Profil und suche einen Spieler anhand von @username oder Telegram ID — danach erscheint er hier.</span>\n          <button type="button" data-open-friends>Freundesliste öffnen</button>\n        </div>`;
-      content.querySelector('[data-open-friends]')?.addEventListener('click', () => {
-        closePicker();
-        window.PlayerSocial?.open?.('friends');
-      });
-      return;
-    }
-
-    content.innerHTML = `
-      ${canAdd ? `<form class="friend-invite-search" data-invite-search>\n        <label for="friend-invite-query">Freund hinzufügen</label>\n        <div><input id="friend-invite-query" name="query" type="search" maxlength="80"\n          autocomplete="off" autocapitalize="off" placeholder="@username oder Telegram ID" required />\n        <button type="submit">Finden</button></div>\n        <div class="friend-invite-search-result" data-invite-result aria-live="polite"></div>\n      </form>` : ''}\n      <div class="friend-invite-intro"><b>Wen möchtest du einladen?</b><span>Бот пришлёт другу ссылку на комнату в Telegram.</span></div>\n      <div class="friend-invite-list" data-invite-list></div>`;
+    content.innerHTML = `\n      <form class="friend-invite-search" data-invite-search>\n        <label for="friend-invite-query">Freund hinzufügen</label>\n        <div><input id="friend-invite-query" name="query" type="search" maxlength="80"\n          autocomplete="off" autocapitalize="off" placeholder="@username oder Telegram ID" required />\n        <button type="submit">Finden</button></div>\n        <div class="friend-invite-search-result" data-invite-result aria-live="polite"></div>\n      </form>\n      <div class="friend-invite-intro"><b>Wen möchtest du einladen?</b><span>Бот пришлёт другу ссылку на комнату в Telegram.</span></div>\n      <div class="friend-invite-list" data-invite-list></div>`;
     const people = new Map(list.map((friend) => [String(friend.id), friend]));
     const rows = content.querySelector('[data-invite-list]');
     const paintList = () => {

@@ -18,6 +18,8 @@ async function scenario(kind){
   let exits=0,hidden=false,scrolls=0;
   w.scrollTo=()=>{scrolls++};
   const requests=[];
+  const personal=['solo','computer'].includes(kind);
+  const publishedRooms=[];
   Object.defineProperty(w.document,'hidden',{get:()=>hidden});
   w.HTMLMediaElement.prototype.pause=()=>{};
   w.fetch=async url=>new Response(url.includes('.css')?css:markup);
@@ -39,18 +41,40 @@ async function scenario(kind){
       [{word:'Дамаск',valid:true}],[{word:'дуб',valid:true}],[{word:'дом',valid:true,reference:'Быт 19:2'}],
       [{word:'дромадер',valid:true,reference:'Ис 60:6'}],
     ]});
+    if(personal)return Response.json({
+      ...current,play:kind,phase:'playing',letter:'Д',roundId:'personal-round',
+      players:kind==='computer'?[...current.players,{id:'computer',name:'Компьютер',score:0,online:true}]:current.players,
+    });
     return Response.json(['leave-playing','multiple-answers','correction-and-skip'].includes(kind)?{...current,phase:'playing',letter:'Д',roundId:'test-round'}:current);
   }};
+  w.AppPresenceContext={setRoom:(...args)=>publishedRooms.push(args),clearRoom(){}};
   try{
     w.eval(source);
     await w.startBibleAzbukaGame();
     await wait();
     if(kind!=='resume'){
       const root=w.document.querySelector('#game-container > div').shadowRoot;
+      if(personal){
+        root.querySelector(`input[name="play"][value="${kind}"]`).click();
+        assert.equal(root.getElementById('join-pane').hidden,true);
+      }
       root.getElementById('create').click();
       await wait();
       assert.equal(JSON.parse(w.localStorage.getItem(storageKey)).code,current.code);
-      if(kind==='multiple-answers'){
+      if(personal){
+        assert.equal(requests[0].payload.play,kind);
+        assert.equal(root.getElementById('playing').hidden,false);
+        assert.equal(root.getElementById('lobby').hidden,true);
+        assert.equal(root.getElementById('chat-pane').hidden,true);
+        assert.equal(root.getElementById('players-pane').hidden,kind==='solo');
+        assert.equal(publishedRooms.length,0);
+        hidden=true;
+        w.document.dispatchEvent(new w.Event('visibilitychange'));
+        assert(!requests.some(r=>r.path.endsWith('/offline')));
+        hidden=false;
+        w.document.dispatchEvent(new w.Event('visibilitychange'));
+        root.getElementById('leave-room').click();
+      } else if(kind==='multiple-answers'){
         for(const [i,answer] of ['Давид Даниил','Дамаск','дуб','дом','дромадер'].entries()){
           const input=root.querySelector(`#entry-${i} input`);input.value=answer;input.dispatchEvent(new w.Event('input'));
         }
@@ -101,5 +125,5 @@ async function scenario(kind){
   }finally{w.BibleAzbuka?.cleanup();w.close();}
 }
 
-for(const kind of ['leave','leave-playing','home','hide','resume','multiple-answers','correction-and-skip'])await scenario(kind);
-console.log('Azbuka returns to the main menu after the last player leaves, the app goes offline, or a saved room has expired.');
+for(const kind of ['leave','leave-playing','home','hide','resume','multiple-answers','correction-and-skip','solo','computer'])await scenario(kind);
+console.log('Azbuka starts all play modes and handles scoring input, room closure and return to the menu.');

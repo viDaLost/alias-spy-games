@@ -204,7 +204,7 @@
     const mount = () => {
       const localized = (path) => window.AppLanguage?.asset?.(path) || path;
       loadPlayerSocial().catch(() => {});
-      ensureScript('game-friend-invites-js', `${localized('web/js/game-friend-invites.js')}?v=4`);
+      ensureScript('game-friend-invites-js', `${localized('web/js/game-friend-invites.js')}?v=5`);
     };
     const ready = () => Boolean(document.documentElement.dataset.languageReady);
     if (ready()) { mount(); return; }
@@ -225,6 +225,7 @@
       getUser: () => window.Telegram?.WebApp?.initDataUnsafe?.user || user || null,
       getStartParam: () => String(window.Telegram?.WebApp?.initDataUnsafe?.start_param || readLaunchParam('tgWebAppStartParam') || readLaunchParam('startapp') || ''),
       loadPlayerSocial,
+      loadSocialFeatures: maybeLoadSocialFeatures,
       source: launch.source,
       hasInitData: Boolean(launch.value),
     };

@@ -285,6 +285,7 @@
     } catch { /* объект защищён — личность возьмут из __ANDROID_TELEGRAM_ID__ */ }
     if (typeof webApp.ready !== 'function') webApp.ready = () => {};
     if (typeof webApp.expand !== 'function') webApp.expand = () => {};
+    window.TelegramLaunchContext?.loadSocialFeatures?.(user);
   }
 
   install();

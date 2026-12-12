@@ -64,3 +64,10 @@ dialog{border:1px solid #d8dcf7;border-radius:20px;max-width:min(92%,510px);padd
 .cat.skipped .answers-input{opacity:.45}
 .review.stale{visibility:hidden}
 #save-label{min-width:148px;text-align:center}
+
+.play-modes{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.play-modes .option{position:relative;align-items:center;justify-content:center;text-align:center;min-height:44px;padding:8px 4px}
+.play-modes .option b{font-size:clamp(11px,3.2vw,14px)}
+.play-modes input{position:absolute;width:1px;height:1px;opacity:0}
+.play-modes .option:has(:focus-visible){outline:3px solid #53a6ff;outline-offset:2px}
+#join-pane{border-top:1px solid var(--line);margin-top:22px;padding-top:14px}

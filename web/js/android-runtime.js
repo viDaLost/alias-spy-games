@@ -103,7 +103,7 @@
     ensureStyle('game-friend-invites-css', 'web/styles/game-friend-invites.css?v=2');
     const localized = (path) => window.AppLanguage?.asset?.(path) || path;
     window.TelegramLaunchContext.loadPlayerSocial?.().catch(() => {});
-    ensureScript('game-friend-invites-js', `${localized('web/js/game-friend-invites.js')}?v=4`);
+    ensureScript('game-friend-invites-js', `${localized('web/js/game-friend-invites.js')}?v=5`);
   }
 
   installIdentity();

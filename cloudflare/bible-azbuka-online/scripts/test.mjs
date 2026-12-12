@@ -239,6 +239,10 @@ assert.equal(feedbackReview.rows[4][0].reference,'Ис 60:6');
 const comma=await invoke(feedback,'check',ADMIN,{answers:[['Давид, Даниил; Дан, Далида'],['Дамаск'],['дуб'],['дом'],['дромадерах']]});
 assert.deepEqual(comma.rows[0].map(x=>x.word),['Давид','Даниил','Дан']);
 assert.equal(comma.rows[4][0].canonical,'дромадер');
+const mixed=await invoke(feedback,'check',ADMIN,{answers:[['«Давид» Даниил фжк'],[],[],[],[]]});
+assert.deepEqual(mixed.rows[0].map(({valid})=>valid),[true,true,false]);
+const duplicate=await invoke(feedback,'check',ADMIN,{answers:[['Давид, давид, ДАВИД., Даниил'],[],[],[],[]]});
+assert.deepEqual(duplicate.rows[0].map(({word})=>word),['Давид','Даниил']);
 const typo=await invoke(feedback,'check',ADMIN,{answers:[[],[],[],[],['дромодер']]});
 assert.equal(typo.rows[4][0].valid,true);
 assert.equal(typo.rows[4][0].word,'дромадер');
@@ -290,6 +294,26 @@ for (const [letter, category, examples] of [
   ['Н', 1, [
     ['Нево', 'нево', 'Втор 32:49'],
   ]],
+  ['Е', 0, [
+    ['Ерм', 'ерм', 'Рим 16:14'],
+    ['Ермий', 'ермий', 'Рим 16:14'],
+  ]],
+  ['Д', 1, [
+    ['Долина Сорек', 'долина сорек', 'Суд 16:4'],
+    ['Долине Кедрона', 'долина кедрон', '2 Пар 15:16'],
+  ]],
+  ['З', 1, [
+    ['Земле Неффалима', 'земля неффалимова', '3 Цар 15:20'],
+  ]],
+  ['П', 2, [
+    ['Пшеничное зерно', 'зерно', 'Ин 12:24'],
+  ]],
+  ['С', 3, [
+    ['Скрижали завета', 'скрижали каменные', 'Втор 9:9'],
+  ]],
+  ['Д', 4, [
+    ['Детёныши', 'детеныш', 'Ис 11:7'],
+  ]],
 ]) {
   feedback.room.letter = letter;
   const answers = [[], [], [], [], []];
@@ -324,6 +348,8 @@ feedback.room.letter='И';
 const phrase=await invoke(feedback,'check',ADMIN,{answers:[['Иисус Христос'],[],[],[],[]]});
 assert.equal(phrase.rows[0].length,1);
 assert(phrase.rows[0][0].valid);
+const phraseWithAnotherAnswer=await invoke(feedback,'check',ADMIN,{answers:[['Иисус Христос Иоанн'],[],[],[],[]]});
+assert.deepEqual(phraseWithAnotherAnswer.rows[0].map(({word})=>word),['Иисус Христос','Иоанн']);
 feedback.room.letter='С';
 const sameSkips=[true,true,true,true,false];
 await invoke(feedback,'draft',GUEST,{answers:[[],[],[],[],['сипа']],skipped:sameSkips});
@@ -373,6 +399,49 @@ legacy.room = { code: 'OLD234', phase: 'lobby', players: [{ token: 'preview-toke
 assert.equal((await invoke(legacy, 'join', ADMIN, { name: 'Мария' })).status, 404);
 console.log('PASS: verified player access, room rejoin, lobby and chat, private drafts, Synodal scoring, rounds and timers');
 
+const solo = await (await appRequest('create', guest, {name:'Анна',play:'solo',mode:'stop'})).json();
+assert.equal(solo.play,'solo');
+assert.equal(solo.phase,'playing');
+assert.equal(solo.players.length,1);
+assert.equal(solo.deadline,null);
+assert.equal((await appRequest(solo.code+'/join',admin,{name:'Мария'})).status,404);
+assert.equal((await appRequest(solo.code+'/state',admin)).status,404);
+assert.equal((await appRequest(solo.code+'/chat',guest,{text:'Привет'})).status,409);
+const soloAnswers=dictionary.categories.map(category=>[category.options.find(word=>normalize(word)[0]===normalize(solo.letter))]);
+const soloResult=await (await appRequest(solo.code+'/stop',guest,{roundId:solo.roundId,answers:soloAnswers})).json();
+assert.equal(soloResult.phase,'results');
+assert.equal(soloResult.results.players[0].added,50);
+const soloNext=await (await appRequest(solo.code+'/start',guest)).json();
+assert.equal(soloNext.round,1);
+assert.notEqual(soloNext.letter,solo.letter);
+assert.equal((await (await appRequest(solo.code+'/offline',guest)).json()).closed,false);
+assert.equal((await (await appRequest(solo.code+'/join',guest,{name:'Анна'})).json()).roundId,soloNext.roundId);
+
+const computer=makeRoom();
+const computerStart=await invoke(computer,'init',ADMIN,{code:'COMP24',name:'Мария',play:'computer',mode:'stop'});
+assert.equal(computerStart.phase,'playing');
+assert.equal(computerStart.players.length,2);
+assert(computerStart.remaining>=44&&computerStart.remaining<=75);
+assert.equal(computerStart.results,null);
+assert.equal(Object.hasOwn(computerStart.players[1],'answers'),false);
+const botAnswers=structuredClone(computer.room.computer.answers);
+const matchCategory=botAnswers.findIndex(words=>words.length);
+const matchingAnswers=botAnswers.map((words,i)=>i===matchCategory?words:[]);
+const skippedAgainstBot=botAnswers.map((_,i)=>i!==matchCategory);
+await invoke(computer,'draft',ADMIN,{roundId:computerStart.roundId,answers:matchingAnswers,skipped:skippedAgainstBot});
+assert.deepEqual(computer.room.computer.answers,botAnswers);
+const computerResult=await invoke(computer,'stop',ADMIN,{answers:matchingAnswers,skipped:skippedAgainstBot});
+assert.equal(computerResult.results.players.find(player=>player.id===computerStart.selfId).added,5);
+assert.equal(computerResult.results.players.find(player=>player.id==='computer').added,35);
+await invoke(computer,'start',ADMIN);
+computer.room.deadline=Date.now()-1;
+const computerStop=await invoke(computer,'state',ADMIN);
+assert.equal(computerStop.phase,'results');
+assert.equal(computerStop.results.reason,'computer');
+assert.equal(computerStop.results.stopper,'Компьютер');
+assert.equal((await invoke(computer,'leave',ADMIN)).closed,true);
+console.log('PASS: solo play, private room access, computer scoring and automatic stop');
+
 const observerRequest=new Request('https://core.example/azbuka/admin/rooms',{headers:{Authorization:'Bearer test'}});
 const verifier=scope=>async()=>Response.json({ok:true,userId:ADMIN,scope});
 const observer=(path,scope='admin')=>forwardAzbukaObserver('/azbuka/admin/rooms'+path,observerRequest,env,cors,verifier(scope));
@@ -380,6 +449,8 @@ assert.equal((await observer('', 'presence')).status,403);
 assert.equal((await worker.fetch(new Request('https://azbuka.internal/admin/rooms',{method:'POST',headers:appHeaders,body:'{}'}),service)).status,404);
 const directory=await (await observer('')).json();
 assert(directory.rooms.some(entry=>entry.code===initial.code));
+assert(!directory.rooms.some(entry=>entry.code===solo.code));
+assert.equal((await observer('/'+solo.code+'/state')).status,404);
 const oldPresence=await room.state.storage.get('presence');
 const view=await (await observer('/'+initial.code+'/state')).json();
 assert.equal(view.code,initial.code);

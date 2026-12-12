@@ -49,7 +49,7 @@ const GAME_GROUPS = [
     id: "word-games",
     items: [
       { key: "bible-wow", title: "Библейские слова", desc: "Собери слова из букв", icon: "words" },
-      { key: "bible-azbuka", title: "Библейская азбука", desc: "Играй онлайн на общую букву", icon: "azbuka" },
+      { key: "bible-azbuka", title: "Библейская азбука", desc: "Слова на одну букву. Одному или с соперниками", icon: "azbuka" },
       { key: "bible-wordsearch", title: "Поиск библейских слов", desc: "Найди скрытые слова", icon: "search" },
       { key: "sacred-word", title: "Священное слово", desc: "Открой слово по подсказкам", icon: "sacred" },
       {
@@ -895,7 +895,7 @@ function loadGameScript(fileName, callback, expectedGame = activeGameName, expec
   loadedGameScripts.set(fileName, record);
 
   const script = document.createElement("script");
-  const version = { quartet: 23, spy: 22, 'bible-azbuka': 22, 'bible-world': 23, 'twelve-tribes': 25 }[expectedGame] || 21;
+  const version = { quartet: 23, spy: 22, 'bible-azbuka': 23, 'bible-world': 23, 'twelve-tribes': 25 }[expectedGame] || 21;
   script.src = `${fileName}?v=${version}`;
   script.dataset.gameScript = fileName;
 
