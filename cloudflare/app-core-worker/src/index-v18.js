@@ -87,15 +87,6 @@ export class UserStore extends V17UserStore {
     });
   }
 
-  async purgeInactiveAccounts(raw) {
-    const result = await super.purgeInactiveAccounts(raw);
-    for (const id of result.deletedIds || []) {
-      this.sql.exec('DELETE FROM sabbath_preferences WHERE user_id = ?', id);
-      this.sql.exec('DELETE FROM bot_dialogs WHERE user_id = ?', id);
-    }
-    return result;
-  }
-
   async adminUsersBriefV2(raw) {
     const result = await super.adminUsersBriefV2(raw);
     for (const user of result.users || []) {
@@ -322,11 +313,6 @@ export default {
     } catch (error) {
       return json({ ok: false, success: false, allowed: false, error: error.message || 'Access check unavailable', code: error.code || 'APP_ACCESS_ERROR' }, error.status || 503, cors);
     }
-  },
-  async scheduled(controller, env, ctx) {
-    // Users cannot return while restricted: freeze automatic inactivity deletion.
-    if ((await accessStore(env, '/app-access/check', { userId: '' })).restricted) return;
-    return coreV17.scheduled?.(controller, env, ctx);
   },
 };
 

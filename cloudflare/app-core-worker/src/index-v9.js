@@ -286,10 +286,6 @@ export default {
 
     return coreV8.fetch(request, env, ctx);
   },
-
-  async scheduled(controller, env, ctx) {
-    if (typeof coreV8.scheduled === 'function') return coreV8.scheduled(controller, env, ctx);
-  },
 };
 
 async function authenticateAndroidRequest(request, env, ctx) {

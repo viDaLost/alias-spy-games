@@ -467,8 +467,38 @@ try {
   db.prepare('UPDATE users SET is_banned = 1 WHERE telegram_id = ?').run('555555555');
   assert.equal((await request('/app/access', { telegramInitData: signed(message.from.id) })).data.allowed, false);
 } finally { globalThis.fetch = realFetch; }
+
+{
+  const returningPlayer = '777777777';
+  await store.syncUser({
+    verifiedUser: { id: returningPlayer },
+    clientUser: { wowStars: 42, wsStars: 19, swLevel: 7 },
+  });
+  const lastVisit = Date.now() - 180 * 24 * 60 * 60 * 1000;
+  db.prepare('UPDATE users SET last_seen_at = ?, updated_at = ? WHERE telegram_id = ?')
+    .run(lastVisit, lastVisit, returningPlayer);
+
+  assert.equal(worker.scheduled, undefined, 'the Core Worker no longer runs scheduled account cleanup');
+  for (const path of ['inactive-warnings', 'inactive-warned', 'purge-inactive']) {
+    const response = await store.fetch(new Request(`https://users.internal/maintenance/${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+    }));
+    assert.equal(response.status, 404, `the old maintenance route ${path} is gone`);
+  }
+  const resumed = await compat(returningPlayer, 'syncUser', {
+    user: { id: returningPlayer, wowStars: 0, wsStars: 0, swLevel: 0 },
+  });
+  assert.equal(resumed.status, 200);
+  assert.equal(resumed.data.wowStars, 42);
+  assert.equal(resumed.data.wsStars, 19);
+  assert.equal(resumed.data.swLevel, 7);
+}
+
 console.log('PASS: verified root, blocked guests/delegated admins/forged identities, persistent exceptions, revocation, Android legacy compatibility, permanent bans, unchanged progress and room socket enforcement.');
 console.log('PASS: bot commands, arbitrary text, photos, stickers, edited messages, callbacks, both Synodal references, webhook authentication, duplicate prevention and retry after delivery failure.');
 console.log('PASS: favorites widget access, private state, refresh, compression limit, retry cooldown and in-chat favorites editing.');
 console.log('PASS: owner-only reopening persists across restarts, restores the app and standard Telegram commands, and preserves account bans and progress.');
+console.log('PASS: returning players keep stars and levels after 180 days without a visit.');
 db.close();

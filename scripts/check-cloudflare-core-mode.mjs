@@ -15,13 +15,16 @@ const richEntryWorker = read('cloudflare/app-core-worker/src/index-v10.js');
 const secureEntryWorker = read('cloudflare/app-core-worker/src/index-v9.js');
 const balanceEntryWorker = read('cloudflare/app-core-worker/src/index-v8.js');
 const entryWorker = read('cloudflare/app-core-worker/src/index-v7.js');
-const retentionEntryWorker = read('cloudflare/app-core-worker/src/index-v6.js');
+const referralEntryWorker = read('cloudflare/app-core-worker/src/index-v6.js');
 const supportEntryWorker = read('cloudflare/app-core-worker/src/index-v5.js');
 const worker = read('cloudflare/app-core-worker/src/index-v4.js');
 const baseWorker = read('cloudflare/app-core-worker/src/index-v3.js');
 const sqlStore = read('cloudflare/app-core-worker/src/sql-user-store.js');
 const broadcastStore = read('cloudflare/app-core-worker/src/broadcast-user-store.js');
 const wrangler = read('cloudflare/app-core-worker/wrangler.jsonc');
+if (!/"crons"\s*:\s*\[\s*\]/.test(wrangler)) {
+  fail('Core Worker must explicitly clear its previously deployed cron trigger.');
+}
 
 if (html.includes('admin-sheet-import')) fail('Google Sheets import UI must not be connected in production.');
 if (/script\.google\.com|script\.googleusercontent\.com|googleusercontent\.com/.test(html)) {
@@ -137,8 +140,8 @@ if (!richEntryWorker.includes('url: miniAppUrl')) fail('v10 Rich Message must la
 if (richEntryWorker.includes('web_app: { url: miniAppUrl }')) fail('Telegram t.me deep links must not be passed as WebAppInfo URLs.');
 if (!secureEntryWorker.includes("from './index-v8.js'")) fail('v9 entrypoint must preserve the v8 balance/admin runtime.');
 if (!balanceEntryWorker.includes("from './index-v7.js'")) fail('v8 entrypoint must preserve the v7 invite runtime.');
-if (!entryWorker.includes("from './index-v6.js'")) fail('v7 entrypoint must preserve the v6 retention runtime.');
-if (!retentionEntryWorker.includes("from './index-v5.js'")) fail('Retention entrypoint must preserve the validated v5 support runtime.');
+if (!entryWorker.includes("from './index-v6.js'")) fail('v7 entrypoint must preserve the v6 referral runtime.');
+if (!referralEntryWorker.includes("from './index-v5.js'")) fail('Referral entrypoint must preserve the validated v5 support runtime.');
 if (!supportEntryWorker.includes("from './index-v4.js'")) fail('Support entrypoint must preserve the validated v4 core runtime.');
 if (!supportEntryWorker.includes("'/telegram/webhook'")) fail('Production runtime must expose the Telegram support webhook.');
 if (!entryWorker.includes("'/telegram/miniapp-config'")) fail('Production runtime must expose Telegram Mini App invite config.');
@@ -153,7 +156,7 @@ if (baseWorker.includes('BROADCAST_GAS_URL') || baseWorker.includes("action === 
 }
 
 for (const forbidden of ['importGoogleSheet', 'docs.google.com', 'mirrorLegacy(', 'callLegacy(']) {
-  if ([adminSessionEntryWorker, adminRbacEntryWorker, socialEntryWorker, profileEntryWorker, richEntryWorker, secureEntryWorker, balanceEntryWorker, entryWorker, retentionEntryWorker, supportEntryWorker, worker, baseWorker].some((source) => source.includes(forbidden))) {
+  if ([adminSessionEntryWorker, adminRbacEntryWorker, socialEntryWorker, profileEntryWorker, richEntryWorker, secureEntryWorker, balanceEntryWorker, entryWorker, referralEntryWorker, supportEntryWorker, worker, baseWorker].some((source) => source.includes(forbidden))) {
     fail(`Cloudflare-only Worker still contains forbidden runtime dependency: ${forbidden}`);
   }
 }

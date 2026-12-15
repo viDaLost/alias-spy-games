@@ -272,10 +272,6 @@ export default {
 
     return coreV12.fetch(request, env, ctx);
   },
-
-  async scheduled(controller, env, ctx) {
-    if (typeof coreV12.scheduled === 'function') return coreV12.scheduled(controller, env, ctx);
-  },
 };
 
 async function handlePrivilegedCompat(request, env, ctx, body, payload, action, cors) {

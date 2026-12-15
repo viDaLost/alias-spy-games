@@ -293,10 +293,6 @@ export default {
 
     return coreV10.fetch(request, env, ctx);
   },
-
-  async scheduled(controller, env, ctx) {
-    if (typeof coreV10.scheduled === 'function') return coreV10.scheduled(controller, env, ctx);
-  },
 };
 
 async function handleProfileCompat(request, env, body, payload, action) {

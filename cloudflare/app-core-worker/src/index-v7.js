@@ -14,12 +14,6 @@ export default {
     }
     return coreV6.fetch(request, env, ctx);
   },
-
-  async scheduled(controller, env, ctx) {
-    if (typeof coreV6.scheduled === 'function') {
-      return coreV6.scheduled(controller, env, ctx);
-    }
-  },
 };
 
 async function handleMiniAppConfig(request, env, ctx) {

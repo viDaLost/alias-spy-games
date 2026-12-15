@@ -71,8 +71,8 @@ jobs:
         run: node scripts/check-azbuka-client.mjs
       - name: Check support center integration
         run: node scripts/check-support-center.mjs
-      - name: Check referral survey and inactive cleanup
-        run: node scripts/check-referral-retention.mjs
+      - name: Check referral survey
+        run: node scripts/check-referral-survey.mjs
       - name: Check room QR invites
         run: node scripts/check-room-invites.mjs
       - name: Check Bible word search levels
