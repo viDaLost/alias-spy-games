@@ -36,10 +36,6 @@ export default {
 
     return coreV14.fetch(request, env, ctx);
   },
-
-  async scheduled(controller, env, ctx) {
-    if (typeof coreV14.scheduled === 'function') return coreV14.scheduled(controller, env, ctx);
-  },
 };
 
 async function handleSupportCompat(request, env, ctx, body, payload, action) {

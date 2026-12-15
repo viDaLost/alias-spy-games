@@ -10,7 +10,7 @@
     { "binding": "BIBLE_WORLD", "service": "alias-spy-games-bible-world-preview" }
   ],
   "triggers": {
-    "crons": ["17 3 * * *"]
+    "crons": []
   },
   "durable_objects": {
     "bindings": [

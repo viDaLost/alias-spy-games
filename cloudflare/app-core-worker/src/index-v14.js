@@ -47,10 +47,6 @@ export default {
 
     return coreV13.fetch(request, env, ctx);
   },
-
-  async scheduled(controller, env, ctx) {
-    if (typeof coreV13.scheduled === 'function') return coreV13.scheduled(controller, env, ctx);
-  },
 };
 
 async function handleAdminVerify(request, env, cors) {

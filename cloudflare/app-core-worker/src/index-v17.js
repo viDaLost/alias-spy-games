@@ -177,10 +177,6 @@ export default {
     }
     return coreV15.fetch(request, env, ctx);
   },
-
-  async scheduled(controller, env, ctx) {
-    if (typeof coreV15.scheduled === 'function') return coreV15.scheduled(controller, env, ctx);
-  },
 };
 
 /**

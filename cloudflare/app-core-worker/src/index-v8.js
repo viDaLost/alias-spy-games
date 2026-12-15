@@ -204,10 +204,6 @@ export default {
 
     return coreV7.fetch(request, env, ctx);
   },
-
-  async scheduled(controller, env, ctx) {
-    if (typeof coreV7.scheduled === 'function') return coreV7.scheduled(controller, env, ctx);
-  },
 };
 
 async function callStore(env, pathname, body) {

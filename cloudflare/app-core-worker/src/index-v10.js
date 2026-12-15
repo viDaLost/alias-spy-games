@@ -20,12 +20,6 @@ export default {
 
     return coreV9.fetch(request, env, ctx);
   },
-
-  async scheduled(controller, env, ctx) {
-    if (typeof coreV9.scheduled === 'function') {
-      return coreV9.scheduled(controller, env, ctx);
-    }
-  },
 };
 
 async function tryHandleRichWelcome(request, env, ctx) {
