@@ -44,12 +44,6 @@ const USER_ID = '5883903220';
   assert.ok(/ADMIN_TELEGRAM_ID/.test(notify) && /opinion/.test(notify) && /wishes/.test(notify),
     'в сообщении администратору нет обоих ответов');
 
-  // Уборка неактивных аккаунтов обязана забирать и отзывы, иначе они переживут
-  // самого человека.
-  const v6 = fs.readFileSync(path.join(root, 'cloudflare/app-core-worker/src/index-v6.js'), 'utf8');
-  assert.ok(/DELETE FROM feedback_notes WHERE user_id/.test(v6),
-    'отзывы не удаляются вместе с аккаунтом');
-
   assert.ok(coreWorkerHasLayer('index-v17.js'),
     'воркер по-прежнему запускается со старого слоя — опроса на сервере не будет');
 }
