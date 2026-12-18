@@ -1,0 +1,22 @@
+@font-face{font-family:Onest;src:url('/web/assets/fonts/onest-cyrillic.woff2');font-weight:400 900;unicode-range:U+0400-045F;font-display:swap}
+@font-face{font-family:Onest;src:url('/web/assets/fonts/onest-latin.woff2');font-weight:400 900;font-display:swap;unicode-range:U+0000-00FF}
+body,body button,body input{font-family:Onest,system-ui,sans-serif}
+body .menu-intro,body #mode .intro{background:linear-gradient(94deg,#17164ef5,#2823787a),url('/atlas/art/dawn.webp') center/cover!important;border-radius:24px!important;box-shadow:var(--a-shadow)!important;color:white;position:relative;isolation:isolate}
+body #mode .intro{padding:20px 30% 20px 18px;text-align:left}
+#mode .intro :is(h1,.lede,.eyebrow){color:white;text-align:left}
+#mode .intro .lede{font-size:14px}
+#mode .intro .brand{position:absolute;inset:0 2% 0 auto;width:27%;background:url('/atlas/art/promised-land.webp') center/contain no-repeat}
+#mode .brand>*{display:none}
+body :is(.mode-card,.level-card,.choice,.lobby,.answer-modal,.location-modal,.result-modal){border-radius:20px;box-shadow:0 6px 16px #17235812;border:0}
+body :is(.level-card,.mode-card,.btn,.choice,.menu-button,.primary-button,.glass-button,.action-btn){min-height:44px;transition:transform .12s var(--a-ease)}
+body :is(.level-card,.mode-card,.btn,.choice,.menu-button,.primary-button,.glass-button,.action-btn):active{transform:scale(.97)}
+body :is(.primary-button,.btn--primary){background:var(--a-action);border-radius:16px;color:#fff}
+#levelMenu .hero-art img{object-fit:contain;filter:drop-shadow(0 6px 6px #10185444)}
+body :is(.hud-chip,.hud-mini,.hud-face,.glass-button,.hud-center){backdrop-filter:none;font-variant-numeric:tabular-nums}
+body #loading-screen{background:linear-gradient(180deg,#12194171,#111840ee),url('/atlas/art/dawn.webp') center/cover}
+body #start-screen .voyage{border-radius:19px;box-shadow:0 6px 18px #24194638}
+body #hud .hud-chip{border-radius:16px;background:#101b4399}
+body #hud .hud-mini{border-radius:12px;background:#101b43a8}
+body #start-screen h1{letter-spacing:-.04em}
+#resultDialog[open],.result,.lobby:not([hidden]){animation:a-in .29s var(--a-ease)}
+@media(max-height:530px){body #mode .intro{padding:12px 20% 12px 15px}#mode .intro .brand{width:16%}}

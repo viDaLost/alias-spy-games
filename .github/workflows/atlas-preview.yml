@@ -1,0 +1,46 @@
+name: Atlas isolated Preview
+on:
+  push:
+    branches: ['preview/atlas-20261218']
+    paths: ['atlas/publish.txt']
+permissions:
+  contents: read
+concurrency:
+  group: atlas-sandbox-only
+  cancel-in-progress: true
+jobs:
+  preview:
+    if: github.ref == 'refs/heads/preview/atlas-20261218'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund
+      - uses: actions/checkout@v4
+        with:
+          ref: c32f88fed7dee08c6108ace1e522fff405fba3c8
+          path: .atlas-world
+          sparse-checkout: cloudflare/bible-world-preview
+          persist-credentials: false
+      - name: Rebuild private panoramas from the same source revision as the game
+        run: |
+          cd .atlas-world/cloudflare/bible-world-preview
+          npm install --no-save --package-lock=false --no-audit --no-fund sharp@0.35.4
+          node art/build-4k.mjs prepare
+          node art/build-4k.mjs build
+          cd "$GITHUB_WORKSPACE"
+          node cloudflare/bible-world-assets/prepare.mjs .atlas-world/cloudflare/bible-world-preview/public
+      - name: Build sandbox
+        run: |
+          node atlas/build.mjs
+          node atlas/check.mjs
+          npm install --prefix .atlas-tools --no-audit --no-fund wrangler@4
+      - name: Deploy only the independent Atlas Worker
+        run: .atlas-tools/node_modules/.bin/wrangler deploy --name bible-games-atlas-preview-1218 --config atlas/wrangler.jsonc
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
