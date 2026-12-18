@@ -1,0 +1,93 @@
+html[data-game-catalog] body:not([data-mode]){background:radial-gradient(ellipse at 75% 4%,#e0eaff,transparent 58%),linear-gradient(150deg,#f6fbff,#edf4ff 70%)!important;background-attachment:fixed!important;padding:0!important;margin:0!important;min-height:100dvh;display:block!important}
+html.theme-dark[data-game-catalog] body:not([data-mode]){background:var(--a-bg)!important}
+body:not([data-mode]) #game-container:empty,#main-catalog,body[data-mode] #a-dock,.home-parallax,.home-bg,#gamehub-bg,.home-gamehub-v1,.gamehub-bg,#menu-container::before,#menu-container::after,body:not([data-mode])::before,body:not([data-mode])::after{display:none!important}
+html[data-game-catalog] body #menu-container:not(.hidden){width:100%!important;max-width:none!important;margin:0 auto!important;padding:0!important;display:block!important;box-shadow:none!important;background:none!important;border:none!important;overflow:visible!important;transform:none!important;animation:none!important;opacity:1!important;filter:none!important;backdrop-filter:none!important}
+#a-boot{display:grid;place-items:center;gap:14px;text-align:center}
+#a-boot img{border-radius:24px;animation:a-float 1.8s ease-in-out infinite}
+#a-boot strong{font-size:26px}
+#atlas{max-width:1180px;margin:auto;padding:var(--a-top) max(var(--a-gap),env(safe-area-inset-right)) calc(90px + var(--a-bottom)) max(var(--a-gap),env(safe-area-inset-left))}
+#atlas header{margin:2px 0 16px}
+#atlas .a-account{text-align:left;gap:10px;justify-content:start;max-width:58%}
+.a-account span:last-child{min-width:0}
+#atlas .a-account b{display:block;font-size:18px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:-.04em}
+#atlas .a-account small{font-size:12px;margin-top:3px}
+.a-avatar{border-radius:50%;box-shadow:0 0 0 2.5px var(--a-paper),var(--a-shadow);width:46px;height:46px;background:linear-gradient(145deg,#c2e6ff,#9dacf9);position:relative;overflow:hidden;flex:none}
+.a-avatar img{width:95%;height:95%;object-fit:contain;position:absolute;bottom:-1px;left:2%}
+#atlas header .a-row{gap:9px}
+#atlas .round,#a-dialog .round{border-radius:50%;background:var(--a-paper);min-width:44px;color:var(--a-muted);box-shadow:var(--a-shadow)}
+.a-balance{display:flex;align-items:center;gap:6px;padding:8px 13px;border-radius:22px;background:#ffefbd;color:#69421b;box-shadow:inset 0 0 0 1px #ffda7e;font-size:17px}
+.a-star{fill:#ffbf26;stroke:#e99111;stroke-width:1.6;filter:drop-shadow(0 1px 0 #fff)}
+#a-feature{position:relative;touch-action:pan-y;user-select:none;min-width:0}
+#atlas .a-hero{position:relative;width:100%;isolation:isolate;overflow:hidden;min-height:clamp(195px,56vw,310px);border-radius:26px;box-shadow:var(--a-depth);text-align:left;color:#fff;justify-content:flex-start;background:#1e2673 url('/atlas/art/dawn.webp') center/cover}
+#atlas .a-hero::before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,rgba(13,17,75,.94),rgba(22,31,102,.6) 41%,transparent 80%),linear-gradient(0deg,#080b4c66,transparent 55%);z-index:-1}
+#atlas .a-hero[data-k=bible-world]::before{background:linear-gradient(100deg,#181d52 9%,#24358299 46%,#0ea5e911)}
+#atlas .a-hero[data-k=quartet]::before{background:linear-gradient(110deg,#301a5e,#482585a6 48%,#6746df1f)}
+#atlas .a-hero[data-k=moses-nile]::before{background:linear-gradient(98deg,#0b325e,#06447999 43%,#22a4d733)}
+#atlas .a-hero[data-k=bible-geography]::before{background:linear-gradient(100deg,#151b5b,#173458aa 40%,#eb92230f)}
+.a-hero-copy{display:grid;gap:12px;padding:22px 0 22px 6%;width:61%;position:relative;z-index:1;justify-items:start;animation:a-in var(--a-enter) var(--a-ease)}
+#atlas .a-hero-copy small{color:#f1f5ff;display:flex;align-items:center;gap:6px;font-size:13px;font-weight:650}
+.a-hero-copy .a-ico{width:16px;height:16px}
+.a-hero-copy strong{font-size:clamp(23px,6.6vw,43px);line-height:1.04;font-weight:850;letter-spacing:-.047em;text-wrap:balance;text-shadow:0 2px 8px #11164655}
+.a-level{font-size:13px}
+.a-start{display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;margin:6px 0 3px;padding:0 20px;font-size:16px;letter-spacing:-.02em;color:#3b2b1d;background:linear-gradient(170deg,#ffed96,#ffbd36);box-shadow:inset 0 2px 1px #fff4bb,0 3px #d38b23,0 6px 14px #131c562e;border-radius:15px;font-weight:800}
+.a-play{fill:currentColor}
+.a-hero-art{position:absolute;right:2%;bottom:5%;width:43%;height:81%;display:flex;align-items:center;justify-content:center;animation:a-flip 410ms var(--a-ease)}
+.a-hero-art img{height:100%;width:100%;object-fit:contain;filter:drop-shadow(0 10px 10px #0f103963);animation:a-float 4s ease-in-out infinite}
+.a-pages{display:flex;align-items:center;justify-content:center;position:relative;height:39px}
+#atlas .a-pages button{width:25px;min-height:38px}
+.a-pages i{display:block;background:#b7c5e0;border-radius:12px;width:7px;height:7px;transition:width .18s}
+.a-pages [aria-pressed=true] i{width:22px;background:var(--a-blue)}
+#atlas .a-pages [data-act]{position:absolute;right:0;color:var(--a-muted);width:40px}
+.a-pages .a-ico{width:16px;height:16px;stroke-width:3}
+#atlas .a-join{width:100%;padding:10px 14px;min-height:56px;background:var(--a-paper);box-shadow:var(--a-shadow);justify-content:start;gap:12px}
+#atlas .a-join>span{display:grid;place-items:center;background:var(--a-wash);color:var(--a-blue);width:36px;height:36px;border-radius:11px}
+#atlas .a-join .a-right{margin-left:auto;color:var(--a-blue);width:18px}
+.a-section{margin:16px 1px 9px;min-height:40px}
+#atlas .a-section button,#atlas .a-news a{color:var(--a-blue);font-size:14px;gap:3px}
+.a-section .a-ico,.a-news .a-ico{width:16px}
+.a-grid{display:grid;gap:14px 12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.a-game{position:relative;isolation:isolate;min-width:0;background:var(--a-paper);border-radius:var(--a-card);box-shadow:var(--a-shadow);--tint:#c3d6ff}
+.a-game:is([data-k=alias],[data-k=promised-land],[data-k=bible-geography],[data-k=guess]){--tint:#ffe3a7}
+.a-game:is([data-k=kids-ark-pairs],[data-k=moses-nile],[data-k=bible-azbuka],[data-k=bible-world]){--tint:#aee6fc}
+.a-game:is([data-k=spy],[data-k=coimaginarium],[data-k=bible-sketch],[data-k=sacred-word]){--tint:#d4c6ff}
+#atlas .a-launch{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;width:100%;height:100%;gap:0;overflow:hidden;border-radius:inherit;text-align:left}
+.a-scene{position:relative;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 77%,#ffffffb3,transparent 70%),linear-gradient(140deg,#ffffff65,transparent 70%),var(--tint);height:clamp(97px,29vw,140px);isolation:isolate}
+.a-scene::before,.a-scene::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:-1;background:repeating-conic-gradient(from 25deg at 48% 93%,#fff2 0deg 12deg,transparent 12deg 24deg);mask-image:linear-gradient(#0006,#000)}
+.a-scene::after{background:radial-gradient(ellipse 75% 30% at 20% 115%,#fff8 98%,transparent),radial-gradient(ellipse 70% 28% at 89% 109%,#ffffff80 98%,transparent)}
+.a-scene img{position:absolute;top:8%;width:77%;height:90%;object-fit:contain;filter:drop-shadow(0 5px 4px #36387036);transition:transform .24s var(--a-ease)}
+#atlas .a-heart{position:absolute;right:2px;top:2px;width:44px;height:44px;text-align:center;color:#53678a}
+.a-heart .a-ico{box-sizing:content-box!important;padding:7px;border-radius:50%;width:19px;height:19px;background:#ffffffed;box-shadow:0 2px 8px #20388519}
+#atlas .a-heart[aria-pressed=true] .a-ico{color:#e34650;fill:currentColor}
+.a-heart.popped .a-ico{animation:a-pop 330ms var(--a-ease)}
+.a-caption{padding:12px 13px 13px;flex:1;display:flex;flex-direction:column;gap:6px}
+.a-caption strong{font-weight:780;line-height:1.16;font-size:clamp(15px,4.2vw,18px);letter-spacing:-.033em;text-wrap:balance}
+#atlas .a-caption small{margin-top:auto;display:flex;gap:5px;align-items:center;font-size:12px}
+.a-caption .a-ico{width:15px;height:15px}
+#atlas .a-heading{margin:20px 0 16px}
+#atlas h1 em{font-size:16px;color:var(--a-muted);font-style:normal}
+.a-tabs{display:flex;padding:4px;background:var(--a-wash);border-radius:17px;margin-bottom:16px;position:sticky;top:var(--a-top);z-index:5}
+#atlas .a-tabs button{font-size:clamp(12px,3.55vw,15px);border-radius:14px;color:var(--a-muted);flex:auto}
+#atlas .a-tabs [aria-pressed=true]{color:white;background:var(--a-action);box-shadow:0 3px 7px #2c378033}
+.a-strip{display:grid;gap:9px}
+#atlas .a-strip button{display:flex;justify-content:start;background:var(--a-paper);padding:9px 14px;box-shadow:var(--a-shadow);text-align:left;gap:12px}
+.a-strip img{object-fit:contain;flex:none;width:52px;height:52px}
+.a-strip .a-ico{margin-left:auto;color:var(--a-blue);width:17px}
+.a-news{margin:22px 0 8px}
+#atlas .a-news p{margin:7px 0}
+#atlas .a-empty{display:grid;justify-items:center;gap:12px;padding:35px 20px;text-align:center}
+#a-dock{display:flex;position:fixed;inset:auto 0 0;z-index:450;background:var(--a-paper);padding:7px max(3px,env(safe-area-inset-right)) var(--a-bottom) max(3px,env(safe-area-inset-left));box-shadow:0 -4px 22px #2038850d;border-top:1px solid var(--a-line);justify-content:center}
+#a-dock button{flex:1 1 0;max-width:130px;flex-direction:column;font-weight:650;gap:4px;min-height:50px;color:var(--a-muted);font-size:clamp(10px,2.95vw,13px);letter-spacing:-.025em}
+#a-dock [aria-current=page]{color:var(--a-blue)}
+#a-dock [aria-current=page] svg{fill:#818cf845;stroke-width:2.1;transform:translateY(-1px)}
+#a-note:not(:empty){position:fixed;bottom:calc(75px + var(--a-bottom));left:50%;transform:translateX(-50%);background:var(--a-ink);color:var(--a-paper);border-radius:24px;padding:10px 18px;font-size:14px;z-index:460;width:max-content;max-width:95vw}
+@media(min-width:620px){.a-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}.a-strip{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}.a-hero-art{max-width:270px;right:6%}#atlas .a-account b{font-size:21px}}
+@media(min-width:980px){.a-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.a-front:has(.a-strip){display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);gap:24px}.a-aside .a-strip{grid-template-columns:1fr}.a-scene{height:160px}#atlas .a-front:not(:has(.a-strip)) .a-hero{min-height:335px;background-position:50% 56%}.a-front:not(:has(.a-strip)) .a-hero-art{right:12%;height:90%}.a-hero-copy{gap:20px}.a-start{padding:0 30px;min-height:50px}.a-grid:has(>.a-game:nth-child(6):last-child){grid-template-columns:repeat(6,minmax(0,1fr));gap:14px}.a-grid:has(>.a-game:nth-child(6):last-child) .a-scene{height:130px}#atlas header{margin:10px 0 24px}#a-dock{border-radius:24px;max-width:650px;bottom:12px;margin:auto;box-shadow:var(--a-depth);border:1px solid var(--a-line)}}
+@media(max-width:355px){#atlas .a-account b{font-size:16px}#atlas .a-account small{font-size:10px}.a-avatar{width:39px;height:39px}#atlas .a-account{gap:7px}.a-caption{padding:10px}.a-start{padding:0 14px;font-size:15px}.a-hero-copy strong{font-size:22px}.a-hero-copy{padding-left:5%}.a-section{margin-top:8px}}
+@media(hover:hover){.a-launch:hover img{transform:translateY(-3px) rotate(2deg) scale(1.05)}#atlas .a-account:hover{color:var(--a-blue)}}
+html body #atlas>header.a-line{height:auto!important;min-height:0!important;position:static!important;padding:0!important;background:none!important;box-shadow:none!important;border:none!important;border-radius:0!important;backdrop-filter:none!important}
+#atlas .a-hero-copy strong{overflow-wrap:normal;hyphens:auto}
+#atlas .a-caption strong{overflow-wrap:break-word;hyphens:auto}
+#atlas .a-hero-copy{width:63%}
+#atlas .a-hero-art{right:1%;width:41%}
+@media(min-width:650px){#atlas .a-hero-art{right:5%}}
+@media(max-width:355px){#atlas .a-hero-copy strong{font-size:21px}}

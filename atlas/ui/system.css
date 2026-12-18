@@ -1,0 +1,51 @@
+:root {
+ --a-ink:#182043; --a-muted:#526285; --a-blue:#4f46e5; --a-sky:#0ea5e9;
+ --a-bg:#f3f7ff; --a-wash:#e5edfe; --a-paper:#fff; --a-gold:#fbbf24;
+ --a-line:#dbe5fa; --a-success:#137e48; --a-error:#b62929;
+ --a-action:linear-gradient(120deg,#5045df,#375de8);
+ --a-shadow:0 6px 19px rgba(37,54,112,.08),0 2px 3px rgba(40,66,125,.04);
+ --a-depth:0 10px 24px rgba(41,52,132,.18);
+ --a-ease:cubic-bezier(.2,.72,.24,1);--a-press:110ms;--a-quick:190ms;--a-enter:310ms;
+ --a-gap:clamp(12px,3.8vw,22px);--a-card:22px;--a-round:16px;
+ --a-font:Onest,system-ui,sans-serif;
+ --a-top:max(12px,env(safe-area-inset-top),calc(var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px)));
+ --a-bottom:max(8px,env(safe-area-inset-bottom),calc(var(--tg-safe-area-inset-bottom,0px) + var(--tg-content-safe-area-inset-bottom,0px)));
+}
+html.theme-dark {--a-ink:#f4f7ff;--a-muted:#b8c5e1;--a-paper:#1d294a;--a-bg:#111831;--a-wash:#29375e;--a-line:#35466e;--a-blue:#aeb8ff;--a-success:#80e7ab;--a-error:#ffa5a5}
+#atlas,#a-dialog,#a-dock,#a-boot {font:500 16px/1.4 var(--a-font);color:var(--a-ink);text-align:left;letter-spacing:-.02em;overflow-wrap:anywhere}
+:is(#atlas,#a-dialog,#a-dock,#a-boot) * {box-sizing:border-box}
+:is(#atlas,#a-dialog,#a-dock,#a-boot) :is(button,input,select,a){font:inherit;letter-spacing:inherit;-webkit-tap-highlight-color:transparent;touch-action:manipulation;min-width:0}
+:is(#atlas,#a-dialog,#a-dock,#a-boot) :is(button,a){display:inline-flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;background:transparent;color:inherit;box-shadow:none;padding:0;border:0;border-radius:var(--a-round);text-decoration:none;margin:0;width:auto;min-height:44px;font-weight:700;transition:transform var(--a-press) var(--a-ease),background var(--a-quick),color var(--a-quick)}
+:is(#atlas,#a-dialog,#a-dock,#a-boot) :is(h1,h2,h3,p){color:inherit;background:none;text-shadow:none;margin:0;line-height:1.16;padding:0;letter-spacing:-.035em;text-align:inherit;font-weight:800}
+:is(#atlas,#a-dialog) :is(h1,h2,h3)::after{content:none}
+:is(#atlas,#a-dialog) h1{font-size:clamp(24px,6.1vw,36px)}
+:is(#atlas,#a-dialog) h2{font-size:clamp(20px,5vw,25px)}
+:is(#atlas,#a-dialog) h3{font-size:17px}
+:is(#atlas,#a-dialog) p{font-size:14px;line-height:1.5;color:var(--a-muted);font-weight:500;letter-spacing:-.01em}
+:is(#atlas,#a-dialog) small{display:block;color:var(--a-muted);font-size:13px;font-weight:550;line-height:1.35;letter-spacing:-.01em}
+:is(#atlas,#a-dialog,#a-boot) .cta{color:white;background:var(--a-action);border-radius:15px;min-height:48px;box-shadow:0 4px 10px #423cd01f;padding:10px 19px;font-weight:750}
+:is(#atlas,#a-dialog) .soft{background:var(--a-wash);color:var(--a-blue);padding:10px 14px}
+:is(#atlas,#a-dialog) :is(input,select){background:var(--a-bg);color:var(--a-ink);padding:12px;border:1px solid var(--a-line);border-radius:14px;width:100%;min-height:48px}
+:is(#atlas,#a-dialog,#a-dock,#game-container,.catalog-dialog) :is(button,a):active:not(:disabled){transform:scale(.966)}
+:is(#atlas,#a-dialog,#a-dock,#game-container,.catalog-dialog) :focus-visible{outline:3px solid var(--a-sky);outline-offset:2px}
+:is(#atlas,#a-dialog,#a-dock) :disabled{opacity:.55;cursor:default}
+:is(#atlas,#a-dialog) [aria-busy=true]{cursor:progress;opacity:.65}
+:is(#atlas,#a-dialog) [role=alert]{color:var(--a-error)}
+:is(#atlas,#a-dialog) .success{color:var(--a-success)}
+:is(#atlas,#a-dialog,#a-dock) [hidden],#a-dock[hidden],#atlas[hidden]{display:none!important}
+.a-ico{flex:none;display:inline-block;width:22px;height:22px;vertical-align:middle;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.a-panel{border-radius:var(--a-card);background:var(--a-paper);box-shadow:var(--a-shadow);padding:var(--a-gap)}
+.a-line{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.a-row{display:flex;align-items:center;gap:12px}
+.a-stack{display:grid;gap:12px}
+.a-in {animation:a-in var(--a-enter) var(--a-ease) both}
+@keyframes a-in{from{opacity:0;transform:translateY(9px)}}
+@keyframes a-pop{0%{transform:scale(.86)}60%{transform:scale(1.09)}100%{transform:none}}
+@keyframes a-float{50%{transform:translateY(-4px) rotate(2deg)}}
+@keyframes a-flip{from{opacity:.3;transform:perspective(620px) rotateY(-49deg) translateY(10px)}}
+#a-dialog{background:var(--a-paper);border:0;border-radius:26px;padding:22px;box-shadow:var(--a-depth);width:min(92vw,460px);max-height:86dvh;overflow:auto;overscroll-behavior:contain;margin:auto}
+#a-dialog[open],.catalog-dialog[open]{animation:a-in var(--a-quick) var(--a-ease)}
+#a-dialog::backdrop,.catalog-dialog::backdrop{background:rgba(13,25,66,.54)}
+html[data-animations=low] *,html[data-animations=low] *::after,html[data-animations=low] *::before{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+@media(prefers-reduced-motion:reduce){*,*::after,*::before{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+html.a-paused *{animation-play-state:paused!important}
