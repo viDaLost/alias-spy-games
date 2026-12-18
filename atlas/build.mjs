@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import {parseExpressionAt} from 'acorn';
 import path from 'node:path';
 import {transformSync,buildSync} from 'esbuild';
 import {scriptSources,styleSources} from '../scripts/web-sources.mjs';
@@ -18,7 +19,7 @@ copy('atlas/art','atlas/art');
 buildSync({entryPoints:['cloudflare/full-preview/src/quartet-practice.js'],bundle:true,format:'iife',outfile:out+'/quartet-practice.js',minify:true});
 if(fs.existsSync('cloudflare/bible-world-assets/panoramas'))copy('cloudflare/bible-world-assets/panoramas','world');
 const ui=name=>fs.existsSync('atlas/ui/'+name)?read('atlas/ui/'+name):'';
-const csp="default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self'; frame-src 'self'; font-src 'self' data:; form-action 'self'; worker-src 'self' blob:";
+const csp="default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self' wss://bible-games-atlas-preview-1218.vitaledanilov.workers.dev; frame-src 'self'; font-src 'self' data:; form-action 'self'; worker-src 'self' blob:";
 write('_headers',`/*
   Content-Security-Policy: ${csp}
   Referrer-Policy: no-referrer
@@ -47,7 +48,7 @@ let html=read('index.html').replace(/<meta name="[^"]+" content="https:\/\/[^"]+
 write('index.html',html);
 write('atlas/start.js',ui('start.js'));
 const compile=(s,loader='js')=>transformSync(s,{loader,target:'es2020',minifyWhitespace:true,minifySyntax:true,legalComments:'none'}).code;
-const omit=/\/(?:home-[^/]+|network-warmup|catalog-carousel|install-app|offline|web-session|telemetry|presence-identity|presence-game-bridge|android-download-menu|startup-gamehub-loader|v22-home-art|admin-live-modal-safety|language-menu|bot-start-promo|feedback-survey|referral-survey|kids-ark-pairs.js|early-init|quartet-production-v43-loader|quartet-v4[3456]-[^/]+)\.(?:css|js)$/;
+const omit=/\/(?:home-[^/]+|channel-promo|network-warmup|catalog-carousel|install-app|offline|web-session|telemetry|presence-identity|presence-game-bridge|android-download-menu|startup-gamehub-loader|v22-home-art|admin-live-modal-safety|language-menu|bot-start-promo|feedback-survey|referral-survey|kids-ark-pairs.js|early-init|quartet-production-v43-loader|quartet-v4[3456]-[^/]+)\.(?:css|js)$/;
 const styles=styleSources.filter(f=>!omit.test(f)&&!f.includes('admin-'));
 write('web/dist/atlas.css',compile([...styles.map(read),ui('system.css'),ui('home.css'),ui('games.css'),ui('social.css')].join('\n'),'css'));
 const dict=readTranslations(root);
@@ -67,6 +68,7 @@ function adapt(f,s){
  async function getShareUrl(game,room){return buildUrl(game,room)} function loadQrLibrary`)
   .replaceAll('Telegram-ссылка','Ссылка Preview').replaceAll('Telegram-ссылку','ссылку Preview').replace('if (typeof window.Telegram?.WebApp?.openTelegramLink','if (false && typeof window.Telegram?.WebApp?.openTelegramLink');
  if(f.endsWith('/three-gate.js'))s=s.replace('if (!ok || !window.THREE)',"if(document.body.dataset.currentGame!=='sacred-word-loading')return; if (!ok || !window.THREE)");
+ if(f.endsWith('/room-invite.js'))s=s.replace('Откройте «Сканировать QR» в «Библейских играх» на другом телефоне.', 'Наведите камеру другого телефона на QR-код, чтобы войти в Preview.');
  if(f.endsWith('/game-rules.js'))s=s.replace('offerOnEntry();','/* Help stays available without interrupting an active round. */');
  if(f.endsWith('/bible-sketch-launcher.js'))s=s.replace("script.onerror = () => reject(new Error('Не удалось загрузить Библейского художника'));","script.onerror = () => {gameScriptPromise=null;script.remove();reject(new Error('Не удалось загрузить Библейского художника'))};");
  if(f.endsWith('/sabbath-access.js'))s=s.replace(/'https:\/\/alias-spy-games-core[^']+'/g,'location.origin');
@@ -80,7 +82,12 @@ for(const lang of ['ru','en','de','es']){
   if(local)s=translateJS(s,dict[lang]).replace(/web\/(?:js|games|data)\/[A-Za-z0-9_./-]+/g,p=>{const alt=p.replace('web/', 'web/locales/'+lang+'/');return fs.existsSync(alt)?alt:p});
   return s;
  }).join('\n');
- const prefix=local?'window.AppI18nDictionary='+JSON.stringify(dict[lang])+';':'';
+ let prefix='';
+ if(local){
+  const legacy=read('web/dist/'+fs.readdirSync('web/dist').find(x=>x.startsWith('app.'+lang+'.')));
+  const start=legacy.indexOf('AppI18nDictionary=');
+  if(start>=0)prefix=legacy.slice(0,parseExpressionAt(legacy,start+'AppI18nDictionary='.length,{ecmaVersion:'latest'}).end)+';';
+ }
  write('web/dist/atlas-'+lang+'.js',compile([prefix,ui('home.js'),ui('social.js'),ui('life.js'),source].join('\n;\n')));
 }
 for(const f of ['web/games/moses-nile-v7/index.html','land/index.html','web/assets/bible-world-v2/play.html',...['de','en','es'].map(l=>'web/locales/'+l+'/games/moses-nile-v7/index.html')]){
@@ -107,3 +114,15 @@ for(const f of fs.readdirSync(out,{recursive:true})){
  if(before!==after)write(f,after);
 }
 console.log('Preview ready at',out);
+// Modify the release copies only. Never change the working Android or Pages bundles.
+for(const f of fs.readdirSync(out,{recursive:true})){
+ if(!/\/(alias|game-v75|sacred-word|board3d|quartet)\.js$/.test(f))continue;
+ const old=read(out+'/'+f),src=old
+  .replace('setTimeout(aliasShowResults, 250);', 'const entry=window.AtlasLife.entry;setTimeout(()=>{if(entry===window.AtlasLife.entry&&document.body.dataset.currentGame==="alias")aliasShowResults()},250);')
+  .replace('lowPowerDevice ? 1000 / 30 : 1000 / 60','1000 / (lowPowerDevice ? 30 : (window.AtlasFrame?.fps() || window.AtlasLife?.fps() || 60))')
+  .replace('now - lastFrameAt < frameInterval','now - lastFrameAt + 0.6 < frameInterval')
+  .replace('state.playing && !state.paused ? 60 : 15','state.playing && !state.paused ? (window.GameDisplay.lowGraphics()?30:window.AtlasFrame.fps()) : 15')
+  .replace('0xffe8bd, 0x4f4838, .42','0xffedcb, 0x46465d, .49')
+  .replace('0xffffff, 0x9d8c6a, 0.66','0xfff7e6, 0x807d89, 0.71');
+ if(old!==src)write(f,src);
+}

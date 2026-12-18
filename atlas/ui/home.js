@@ -40,7 +40,7 @@
  function avatar(){return '<span class="a-avatar">'+art('spy',52)+'</span>'}
  function heading(s){
   const name=esc(get(userKey,t('Гость')));
-  return `<header class="a-line"><button class="a-account" data-tab="profile">${avatar()}<span><b>${name}</b><small>${t('Библейские игры')}</small></span></button><div class="a-row"><button data-tab="profile">${star()}</button><button class="round" data-act="settings" aria-label="Настройки">${icon('settings')}</button></div></header>`
+  return `<header class="a-line"><button class="a-account" data-tab="profile">${avatar()}<span><b>${name}</b><small>${total(s)&&!get('home_hidden_sections_v1',[]).includes('progress')?'Пройдено уровней · '+total(s):t('Библейские игры')}</small></span></button><div class="a-row"><button data-tab="profile">${star()}</button><button class="round" data-act="settings" aria-label="Настройки">${icon('settings')}</button></div></header>`
  }
  function card(g,s){
   const k=g.key,mark=saved.includes(k),p=progress(k,s),label=people(g);
@@ -88,7 +88,7 @@
   root.innerHTML=heading(s)+'<div class="a-content">'+(views[tab]||home)(s)+'</div><p id="a-note" role="status" aria-live="polite"></p>';
   nav.hidden=false;
   nav.innerHTML=Object.entries(tabs).map(([k,label])=>`<button data-tab="${k}" aria-current="${tab===k?'page':'false'}">${icon(k)}${t(label)}</button>`).join('');
-  schedule();backButton();
+  schedule();backButton();if(tab==='friends')window.AtlasSocial?.load();
  }
  function backButton(){
   const tg=window.Telegram?.WebApp?.BackButton;
@@ -101,7 +101,7 @@
    if(k===tab&&push){scrollTo(0,0);return}
    tab=k;if(push)history.pushState({atlasTab:tab},'',location.pathname+'?view='+tab);
    draw();$('.a-content')?.classList.add('a-in');scrollTo(0,0);
-   if(tab==='friends')window.AtlasSocial?.load();
+   
  }
  function play(k){
    if(!byId[k]||document.body.dataset.mode)return;

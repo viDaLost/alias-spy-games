@@ -1,0 +1,18 @@
+{
+  "name":"bible-games-atlas-preview-1218",
+  "main":"worker.mjs",
+  "compatibility_date":"2026-12-15",
+  "workers_dev":true,
+  "preview_urls":false,
+  "assets":{"binding":"PREVIEW_ASSETS","directory":"../preview-dist/atlas","run_worker_first":["/health","/app/*","/world/*","/bible-world/*","/azbuka/*","/sandbox/*","/rooms","/rooms/*","/online/*","/api/*","/compat","/android/*","/admin/*"]},
+  "durable_objects":{"bindings":[
+    {"name":"ROOMS","class_name":"QuartetRoom"},
+    {"name":"SKETCH_ROOMS","class_name":"BibleSketchRoom"},
+    {"name":"SPY_ROOMS","class_name":"SpyRoom"},
+    {"name":"TRIBES_ROOMS","class_name":"TwelveTribesRoom"},
+    {"name":"LAND_ROOMS","class_name":"PromisedLandRoom"},
+    {"name":"ALPHABET","class_name":"AtlasAzbuka"},
+    {"name":"DIRECTORY","class_name":"AtlasDirectory"}
+  ]},
+  "migrations":[{"tag":"atlas1","new_sqlite_classes":["QuartetRoom","BibleSketchRoom","SpyRoom","TwelveTribesRoom","PromisedLandRoom","AtlasAzbuka","AtlasDirectory"]}]
+}

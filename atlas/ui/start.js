@@ -13,3 +13,15 @@
     if(loader)loader.innerHTML='<button class="game-button" onclick="location.reload()">Не удалось подключиться. Повторить</button>';
   },true);
 })();
+(() => {
+ let token;try{token=localStorage.getItem('atlas.guest');if(!token){token=crypto.randomUUID();localStorage.setItem('atlas.guest',token)}}catch{token=crypto.randomUUID()}
+ const base=window.fetch.bind(window);
+ window.fetch=function(input,init){
+  const u=new URL(input instanceof Request?input.url:input,location.href);
+  if(u.origin!==location.origin&&!['data:','blob:'].includes(u.protocol))return Promise.reject(new TypeError('Preview only'));
+  if(/^\/(sandbox|azbuka)\//.test(u.pathname)){
+   const headers=new Headers(init?.headers);headers.set('X-Atlas-Guest',token);init={...init,headers}
+  }
+  return base(input,init)
+ }
+})();

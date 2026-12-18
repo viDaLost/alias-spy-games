@@ -1,0 +1,28 @@
+#atlas .a-profile{background:linear-gradient(112deg,#17245cf5,#2b308aaa),url('/atlas/art/dawn.webp') center/cover;color:#fff;padding:22px}
+#atlas .a-profile small{color:#eaf3ff}
+.a-profile .a-avatar{width:63px;height:63px}
+.a-counts{display:grid;grid-template-columns:repeat(3,1fr);align-items:end;gap:7px;margin-top:22px;text-align:center}
+.a-counts b{font-size:23px}
+.a-counts .a-balance{display:inline-flex;font-size:17px;padding:2px 9px}
+.a-counts small{margin-top:5px}
+#atlas .a-options{padding:5px 15px}
+#atlas .a-option{display:flex;width:100%;text-align:left;padding:13px 4px;gap:14px;border-radius:0;min-height:56px}
+#atlas .a-option+.a-option{border-top:1px solid var(--a-line)}
+#atlas .a-option span{flex:1}
+.a-option svg{color:var(--a-blue)}
+.a-footnote{margin:19px 3px!important}
+#a-dialog .a-line{margin-bottom:16px}
+#a-dialog textarea{display:block;width:100%;background:var(--a-wash);color:var(--a-ink);padding:14px;border:0;border-radius:15px;min-height:120px;font:inherit}
+#a-list .a-line{flex-wrap:wrap}
+#a-add input{flex:1}
+#a-power label{display:flex;align-items:center;font-size:14px;gap:9px;min-height:42px}
+#a-power select{color:var(--a-ink);background:var(--a-wash);font:inherit;border:0;padding:9px;border-radius:10px}
+#settings-dialog,#join-dialog{max-height:88dvh;overflow-y:auto;overscroll-behavior:contain}
+#settings-dialog .catalog-options{gap:4px}
+#settings-dialog .catalog-options label span{overflow-wrap:anywhere;line-height:1.16}
+#settings-dialog .catalog-dialog-done{min-height:48px}
+body .sabbath-sheet{font-family:var(--a-font);border-radius:26px;background:var(--a-paper);color:var(--a-ink)}
+#room-invite-overlay .room-invite-card{background:var(--a-paper);border-radius:25px;box-shadow:var(--a-depth);animation:a-in .23s var(--a-ease)}
+#room-invite-code{color:var(--a-blue);letter-spacing:.1em;user-select:all}
+#room-invite-overlay .room-invite-qr{padding:12px;background:white;border-radius:14px}
+@media(min-width:740px){.a-profile,.a-options,#a-add,#a-list{max-width:740px;margin-inline:auto}#atlas .a-options{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}.a-profile .a-avatar{width:76px;height:76px}}

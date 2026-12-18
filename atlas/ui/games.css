@@ -101,3 +101,15 @@ body #game-rules-sheet .rules-sheet__body{font-size:16px;line-height:1.52}
 #game-container :is(.bmt-result,.kids-modal-card,.bsk-result,.qt-result,.scoreboard,.app-error-card,.tt-sheet-card){animation:a-in .31s var(--a-ease);border-radius:22px}
 @media(max-height:550px){html body #game-container:is(:has(.alias-buttons),:has(.setup-block))>h2,html body #game-container :is(.tt-setup>h2,.spy-mode-wrap>h2,.wow-mode-intro){min-height:80px}}
 @media(max-width:370px){html body #game-container .bmt-v13-menu .bmt-v13-resume{flex-wrap:wrap!important}html body #game-container .tt-setup{padding:12px!important}html body #game-container .tt-setup>h2{font-size:19px!important}}
+html[data-game-catalog] body[data-mode=game]{--tg-top-gap:calc(var(--a-top) + 4px)!important}
+html[data-game-catalog] body[data-mode=game]:not([data-current-game=moses-nile]):not([data-current-game=promised-land]):not([data-current-game=bible-world]):not([data-current-game=biblical-match-three]) #game-container{padding-top:calc(var(--a-top) + 4px)!important}
+html body #game-container .geo-progress__text,html body #game-container .geo-progress__text b{color:#fff!important}
+html body #game-container .bsk-hero .bsk-kicker{display:none!important}
+html body #game-container .qt-hero-cards{transform:translateX(9%) scale(.8);transform-origin:center right}
+#game-container .qt-invite-actions{flex-wrap:wrap}
+#game-container .a-invite{min-height:44px;background:var(--a-wash);color:var(--a-blue);border-radius:14px;padding:8px 14px}
+#game-container .word-card{border:0!important;box-shadow:var(--a-shadow)!important;animation:a-flip .23s var(--a-ease)}
+#game-container .ws-wrap{padding-bottom:54px}
+#game-container .spy-mode-icon svg{color:#4f46e5}
+#game-container .bsk-room-head{flex-wrap:wrap}
+@media(min-width:840px){html body #game-container:is(:has(.alias-buttons),:has(.setup-block))>h2,html body #game-container :is(.tt-setup>h2,.spy-mode-wrap>h2,.wow-mode-intro){background-size:27% auto,cover,cover!important}}
