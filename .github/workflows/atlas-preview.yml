@@ -20,13 +20,23 @@ jobs:
         with:
           node-version: 24
       - run: npm ci --no-audit --no-fund
+      - name: Check existing artwork on the separate preview
+        id: art
+        run: |
+          if node atlas/restore-art.mjs; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/checkout@v4
+        if: steps.art.outputs.ready != 'true'
         with:
           ref: c32f88fed7dee08c6108ace1e522fff405fba3c8
           path: .atlas-world
           sparse-checkout: cloudflare/bible-world-preview
           persist-credentials: false
       - name: Rebuild private panoramas from the same source revision as the game
+        if: steps.art.outputs.ready != 'true'
         run: |
           cd .atlas-world/cloudflare/bible-world-preview
           npm install --no-save --package-lock=false --no-audit --no-fund sharp@0.35.4

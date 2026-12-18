@@ -113,3 +113,50 @@ html body #game-container .qt-hero-cards{transform:translateX(9%) scale(.8);tran
 #game-container .spy-mode-icon svg{color:#4f46e5}
 #game-container .bsk-room-head{flex-wrap:wrap}
 @media(min-width:840px){html body #game-container:is(:has(.alias-buttons),:has(.setup-block))>h2,html body #game-container :is(.tt-setup>h2,.spy-mode-wrap>h2,.wow-mode-intro){background-size:27% auto,cover,cover!important}}
+html body #game-container :is(.bmt-icon-button,.qv2-icon-btn,.bsk-icon-btn){color:var(--a-blue)!important;-webkit-text-fill-color:var(--a-blue)!important;background:#eef2ff!important;min-width:42px;min-height:42px}
+html body #game-container .qt-btn--gold{background:linear-gradient(#ffeb8f,#ffc543)!important;color:#452704!important}
+html body #game-container .qt-btn[disabled]{color:#46577a!important;-webkit-text-fill-color:#46577a!important;background:#e6ecf8!important;opacity:1!important}
+html body #game-container .qt-invite-actions{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+html body #game-container .qt-invite-actions .a-invite{grid-column:span 2}
+html body #game-container .qt-invite-actions button{white-space:normal!important;line-height:1.2}
+/* Back controls must not depend on symbol fonts installed by the webview. */
+html body #game-container :is(.bmt-icon-button[aria-label="Назад"],.qv2-icon-btn[data-action=back],.bsk-icon-btn){font-size:0!important;display:grid;place-items:center}
+html body #game-container :is(.bmt-icon-button[aria-label="Назад"],.qv2-icon-btn[data-action=back],.bsk-icon-btn[data-action=back])::before,
+html body #game-container :is(#wow-prev,#wow-next)::before{content:"";display:inline-block;width:10px;height:10px;border:solid var(--a-blue);border-width:0 0 2.5px 2.5px;transform:rotate(45deg);margin-left:4px}
+#game-container .bsk-icon-btn[data-action=landscape]::before{content:"";width:21px;height:14px;border:2px solid currentColor;border-radius:4px;box-shadow:inset -3px 0 currentColor}
+html body #game-container :is(#wow-prev,#wow-next){font-size:0!important;display:grid;place-items:center;min-height:42px}
+html body #game-container #wow-next::before{transform:rotate(225deg);margin-left:-4px}
+html body #game-container #wow-zoom-in{font-size:0!important}
+html body #game-container #wow-zoom-in::before{content:"+";font:700 19px var(--a-font);color:var(--a-blue)}
+html body #game-container #alias-timer{font-size:clamp(22px,6.8vw,33px)!important;letter-spacing:-.03em;line-height:1.26;white-space:normal!important;margin:0;padding:4px;overflow-wrap:normal}
+html body[data-current-game=alias] #game-container .round-head{align-items:center;display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px}
+html body[data-current-game=alias] #game-container .round-head .round-meta{font-size:14px!important}
+html body[data-current-game=alias] #game-container .actions{display:grid;max-width:440px;width:100%;margin-inline:auto;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
+html body[data-current-game=alias] #game-container .actions .btn{min-width:0;width:100%;margin:0;padding-inline:5px!important;white-space:normal}
+html body[data-current-game=alias] #game-container .actions .btn-skip{grid-column:span 2}
+html body[data-current-game=alias] #game-container .totals{color:var(--a-ink);font-weight:750}
+@media(max-width:600px){
+ html body[data-current-game=alias] #game-container .results-table,html body[data-current-game=alias] #game-container .results-table tbody{display:grid;gap:10px;width:100%;min-width:0!important;background:none;overflow:visible}
+ html body[data-current-game=alias] #game-container .results-table thead{display:none}
+ html body[data-current-game=alias] #game-container .results-table tr{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:13px;border-radius:17px;background:#fff;box-shadow:var(--a-shadow)}
+ html body[data-current-game=alias] #game-container .results-table td{display:block;min-width:0;padding:0;border:none;overflow-wrap:anywhere;white-space:normal}
+ html body[data-current-game=alias] #game-container .results-table td:last-child{grid-column:1/-1}
+ html body[data-current-game=alias] #game-container .results-table td .row-wrap{display:grid!important;grid-template-columns:repeat(3,1fr);gap:8px}
+ html body[data-current-game=alias] #game-container .results-table td button{margin:0;padding:0;font:700 15px var(--a-font);width:auto;min-width:0;height:44px;background:var(--a-wash);color:var(--a-blue)}
+}
+body:is([data-current-game=promised-land],[data-current-game=bible-world],[data-current-game=twelve-tribes],[data-current-game=bible-azbuka]) #game-rules-help{display:none!important}
+body[data-current-game=bible-wow] #game-rules-help{bottom:calc(68px + var(--a-bottom))!important}
+html body #game-container .kids-card-front{background:#fff!important;padding:3px}
+html body #game-container .ark-portrait{display:block;width:100%!important;height:100%!important;aspect-ratio:1/1;max-width:100%;background-image:url('/atlas/art/animals.webp');background-repeat:no-repeat;background-size:600% 1000%;border-radius:16%;filter:none!important}
+#game-container .kids-card-back img{width:78%;height:78%;object-fit:contain;filter:drop-shadow(0 3px 4px #0e164358)}
+body #game-container .kids-choice__icon{overflow:hidden;background:#fff}
+#kids-progress-ark img{display:block;width:26px;height:26px;object-fit:contain}
+.kids-victory-ark img{display:block;margin:auto;width:82px;height:68px;object-fit:contain}
+.kids-stars svg{animation:a-pop .42s var(--a-ease) backwards}
+.kids-stars svg:nth-child(2){animation-delay:.11s}
+.kids-stars svg:nth-child(3){animation-delay:.22s}
+body:has(.bmt-tutorial,.bmt-prelevel,.kids-modal-card,.bmt-result-overlay,.bmt-pause-overlay) #game-rules-help{display:none!important}
+body[data-current-game=moses-nile] #game-rules-help{display:none!important}
+body[data-current-game=bible-wow]:has(.wow-wrap) #game-rules-help{position:fixed;top:calc(var(--a-top) + 4px)!important;bottom:auto!important;right:var(--a-gap)!important}
+body[data-current-game=bible-wow] #game-container .wow-wrap .wow-head{padding-right:49px!important}
+body[data-current-game=bible-wow]:has(.wow-modal.open) #game-rules-help{display:none!important}

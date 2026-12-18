@@ -9,11 +9,12 @@
   return reply=result
  }
  function profile(s){
-  const recent=A.recent.map(k=>A.byId[k]),collected=A.saved.map(k=>A.byId[k]),known=Object.keys(s).filter(k=>progress(k,s)).map(k=>A.byId[k]),m=Object.values(get('kids_ark_pairs_stats_v2',{}).bestMoves||{}).filter(x=>Number(x)>0),v=get('bibleWowEndlessRecords_v1_anon_ru',{});
-  return `<div class="a-profile a-panel"><div class="a-line"><div class="a-row">${avatar()}<div><h2>${esc(get(userKey,t('Гость')))}</h2><small>Профиль Preview</small></div></div><button class="round" data-act="edit" aria-label="Изменить имя">${icon('edit')}</button></div>
-  <div class="a-counts"><div><b>${total(s)}</b><small>Пройдено уровней</small></div><div><b>${recent.length} / ${A.games.length}</b><small>Игр открыто</small></div><div>${star()}<small>Баланс</small></div></div></div>
+  const recent=A.recent.map(k=>A.byId[k]),collected=A.saved.map(k=>A.byId[k]),known=Object.keys(s).filter(k=>progress(k,s)).map(k=>A.byId[k]),m=Object.values(get('kids_ark_pairs_stats_v2',{}).bestMoves||{}).filter(x=>Number(x)>0),records=Object.entries(get('bibleWowEndlessRecords_v1_'+(window.GameWallet?.accountId?.()||'anon')+'_'+(window.AppLanguage?.lang||'ru'),{})).filter(([,v])=>Number.isFinite(v?.score));
+  return `<div class="a-profile-pane a-panel"><div class="a-line"><div class="a-row">${avatar()}<div><h2>${esc(get(userKey,t('Гость')))}</h2><small>Профиль Preview</small></div></div><button class="round" data-act="edit" aria-label="Изменить имя">${icon('edit')}</button></div>
+  <div class="a-counts"><div><b>${total(s)}</b><small>Пройдено уровней</small></div><div><b class="a-ring" style="--pct:${100*recent.length/A.games.length}%">${recent.length} / ${A.games.length}</b><small>Игр открыто</small></div><div>${star()}<small>Баланс</small></div></div></div>
   ${known.length?section('Прогресс')+strip(known,s):''}
   ${m.length?'<p class="a-panel">Найди пару · лучший результат по числу ходов — '+Math.min(...m)+'</p>':''}
+  ${records.length?section('Библейские слова')+records.map(([secs,rec])=>'<p class="a-panel">'+Number(secs)+' с · Рекорд — '+rec.score+'</p>').join(''):''}
   ${collected.length?section('Избранное')+strip(collected,s):''}${recent.length?section('Недавние')+strip(recent.slice(0,4),s):''}
   ${section('Приложение')}<div class="a-panel a-options">
   ${row('settings','settings','Настройки')}${row('city','sun','Город для субботы',window.SabbathAccess?.status()?.city?.name||'')}

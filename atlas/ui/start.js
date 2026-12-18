@@ -25,3 +25,23 @@
   return base(input,init)
  }
 })();
+// Some mobile Telegram clients provide the native bridge without the hosted SDK.
+// Use only the Back and safe-area events, without reading profile or session values.
+(() => {
+ if(window.Telegram?.WebApp || !window.TelegramWebviewProxy?.postEvent)return;
+ const send=(type,data={})=>{try{window.TelegramWebviewProxy.postEvent(type,JSON.stringify(data))}catch{}};
+ const listeners=new Set();
+ const tg=window.Telegram??={};
+ const view=tg.WebView??={};
+ const previous=view.receiveEvent;
+ view.receiveEvent=function(type,data){
+  if(type==='back_button_pressed')for(const fn of listeners)fn();
+  if(['safe_area_changed','content_safe_area_changed'].includes(type)){
+   const prefix=type.startsWith('content')?'--tg-content-safe-area-inset-':'--tg-safe-area-inset-';
+   for(const side of ['top','right','bottom','left'])if(Number.isFinite(data?.[side]))document.documentElement.style.setProperty(prefix+side,Math.max(0,data[side])+'px')
+  }
+  previous?.call(view,type,data)
+ };
+ window.AtlasNativeBack={show:()=>send('web_app_setup_back_button',{is_visible:true}),hide:()=>send('web_app_setup_back_button',{is_visible:false}),onClick:fn=>listeners.add(fn),offClick:fn=>listeners.delete(fn)};
+ send('web_app_request_safe_area');send('web_app_request_content_safe_area')
+})();

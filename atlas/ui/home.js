@@ -44,19 +44,19 @@
  }
  function card(g,s){
   const k=g.key,mark=saved.includes(k),p=progress(k,s),label=people(g);
-  return `<article class="a-game" data-k="${k}"><button type="button" class="a-launch" data-play="${k}" aria-label="${esc(g.title+' · '+g.desc)}"><span class="a-scene">${art(k,134)}</span><span class="a-caption"><strong>${esc(g.title)}</strong><small>${p?esc(p):icon(mode(g)==='solo'?'profile':'friends')+esc(label)}</small></span></button><button class="a-heart" data-save="${k}" aria-label="${t('Избранное')} · ${esc(g.title)}" aria-pressed="${mark}">${icon('saved')}</button></article>`
+  return `<article class="a-game" data-k="${k}"><button type="button" class="a-launch" data-card-game="${k}" data-play="${k}" aria-label="${esc(g.title+' · '+g.desc)}"><span class="a-scene">${art(k,134)}</span><span class="a-caption"><strong>${esc(g.title)}</strong><small>${p?esc(p):icon(mode(g)==='solo'?'profile':'friends')+esc(label)}</small></span></button><button class="a-heart" data-save="${k}" aria-label="${t('Избранное')} · ${esc(g.title)}" aria-pressed="${mark}">${icon('saved')}</button></article>`
  }
  function strip(list,s){return '<div class="a-strip">'+list.map(g=>`<button data-play="${g.key}">${art(g.key,58)}<span>${esc(g.title)}<small>${esc(progress(g.key,s)||people(g))}</small></span>${icon('right')}</button>`).join('')+'</div>'}
  function section(name,all=''){return `<div class="a-section a-line"><h2>${t(name)}</h2>${all?`<button data-tab="${all}">${t(all==='games'?'Все игры':'Избранное')}${icon('right')}</button>`:''}</div>`}
  function hero(){
   const g=byId[slides[slide]],p=progress(g.key,stats());
-  return `<button type="button" class="a-hero" data-k="${g.key}" data-play="${g.key}"><span class="a-hero-art">${art(g.key,224)}</span><span class="a-hero-copy"><small>${icon(mode(g)==='solo'?'profile':'friends')}${esc(people(g))}</small><strong>${esc(g.title)}</strong>${p?'<span class="a-level">'+esc(p)+'</span>':''}<span class="a-start">${icon('play')}${t(p?'Продолжить':'Играть')}</span></span></button>`
+  return `<button type="button" class="a-hero" data-k="${g.key}" data-card-game="${g.key}" data-play="${g.key}"><span class="a-hero-art">${art(g.key,224)}</span><span class="a-hero-copy"><small>${icon(mode(g)==='solo'?'profile':'friends')}${esc(people(g))}</small><strong>${esc(g.title)}</strong>${p?'<span class="a-level">'+esc(p)+'</span>':''}<span class="a-start">${icon('play')}${t(p?'Продолжить':'Играть')}</span></span></button>`
  }
  function pagination(){return `<div class="a-pages">${slides.map((k,i)=>`<button data-slide="${i}" aria-label="${esc(byId[k].title)}" aria-pressed="${i===slide}"><i></i></button>`).join('')}<button data-act="pause" aria-label="${stop?'Воспроизвести':'Остановить'}">${icon(stop?'play':'pause')}</button></div>`}
  function schedule(delay=3000){
    clearTimeout(timer);
    if(stop||tab!=='home'||document.hidden||document.body.dataset.mode||!$('#a-feature')||window.GameDisplay.reducedMotion()||get('atlas.eco',false))return;
-   timer=setTimeout(()=>{if(!document.querySelector('dialog[open]')&&!swipe&&$('#a-feature')?.getBoundingClientRect().bottom>0)advance(slide+1);else schedule()},delay)
+   timer=setTimeout(()=>{if(!document.querySelector('dialog[open],#sabbath-dialog')&&!swipe&&$('#a-feature')?.getBoundingClientRect().bottom>0)advance(slide+1);else schedule()},delay)
  }
  function advance(index,delay=3000){slide=(index+slides.length)%slides.length;const el=$('#a-feature');if(!el)return;el.innerHTML=hero()+pagination();schedule(delay)}
  function home(s){
@@ -91,13 +91,18 @@
   schedule();backButton();if(tab==='friends')window.AtlasSocial?.load();
  }
  function backButton(){
-  const tg=window.Telegram?.WebApp?.BackButton;
+  const tg=window.Telegram?.WebApp?.BackButton||window.AtlasNativeBack;
   if(!tg)return;
   tg.offClick?.(back);tg.onClick?.(back);if(tab!=='home'||document.body.dataset.mode)tg.show();else tg.hide()
  }
- function back(){if(dialog.open)return dialog.close();if(document.body.dataset.mode&&!history.state?.atlasPlay)return window.goToMainMenu();history.back()}
+ function back(){
+   const modal=document.querySelector('dialog[open]');if(modal)return modal.close();
+   if($('#room-invite-overlay'))return $('#room-invite-overlay .room-invite-close')?.click();
+   if($('#game-rules-sheet'))return $('#game-rules-sheet [data-sheet-close]')?.click();
+   if(document.body.dataset.mode==='rules')return $('[data-rules-back]')?.click();
+   if(document.body.dataset.mode&&!history.state?.atlasPlay)return window.goToMainMenu();history.back()}
  function go(k,push=true){
-   if(!Object.hasOwn(tabs,k))return;
+   if(!Object.prototype.hasOwnProperty.call(tabs,k))return;
    if(k===tab&&push){scrollTo(0,0);return}
    tab=k;if(push)history.pushState({atlasTab:tab},'',location.pathname+'?view='+tab);
    draw();$('.a-content')?.classList.add('a-in');scrollTo(0,0);
@@ -109,7 +114,7 @@
    history.replaceState({atlasTab:tab},'');
    history.pushState({atlasTab:tab,atlasPlay:k},'',location.pathname+'?game='+encodeURIComponent(k));
    window.showGame(k);
-   if(!document.body.dataset.mode){history.replaceState({atlasTab:tab},'',location.pathname+'?view='+tab);schedule()}
+   if(!document.body.dataset.mode){history.back();schedule()}
  }
  let toast;
  function message(text){const el=$('#a-note');if(!el)return;el.textContent=text;clearTimeout(toast);toast=setTimeout(()=>el.textContent='',2300)}
@@ -141,16 +146,16 @@
  root.addEventListener('focusin',e=>{if(e.target.closest('#a-feature'))schedule(9000)});
  addEventListener('game-display:change',()=>schedule());
  document.addEventListener('visibilitychange',()=>schedule());
- addEventListener('popstate',e=>{if(!e.state?.atlasPlay){tab=e.state?.atlasTab||'home';if(!document.body.dataset.mode)draw()}});
+ addEventListener('popstate',e=>{if(!e.state?.atlasPlay){if(document.body.dataset.mode==='rules')$('[data-rules-back]')?.click();tab=e.state?.atlasTab||'home';if(!document.body.dataset.mode)draw()}});
  addEventListener('app:stars-changed',()=>{if(!document.body.dataset.mode)draw()});
  addEventListener('app:progress-reset',draw);
  function resume(){
-   if(history.state?.atlasPlay)history.replaceState({atlasTab:tab},'',location.pathname+'?view='+tab);
+   if(history.state?.atlasPlay)history.back();else if(!history.state?.atlasTab)history.replaceState({atlasTab:tab},'',location.pathname+'?view='+tab);
    draw();requestAnimationFrame(()=>{if(!document.body.dataset.mode){scrollTo({top:offset,behavior:'instant'});root.querySelector('[data-play="'+focusKey+'"]')?.focus({preventScroll:true})}})
  }
  function mount(list){
   games=list;byId=Object.fromEntries(list.map(g=>[g.key,g]));
-  const param=new URLSearchParams(location.search).get('view');if(Object.hasOwn(tabs,param))tab=param;
+  const param=new URLSearchParams(location.search).get('view');if(Object.prototype.hasOwnProperty.call(tabs,param))tab=param;
   if(!location.search.includes('game='))history.replaceState({atlasTab:tab},'');
   draw()
  }
