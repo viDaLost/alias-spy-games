@@ -17,6 +17,7 @@ body[data-current-game=bible-wow] #game-container{--play-art:url('/atlas/art/bib
 body:is([data-current-game=guess],[data-current-game=alias],[data-current-game=describe],[data-current-game=coimaginarium],[data-current-game=spy]) #game-container{max-width:620px!important;padding-bottom:calc(68px + var(--a-bottom))!important}
 html body[data-current-game] #game-container :is(.game-shell__icon,.alias-title-icon){display:none!important}
 html body[data-current-game] #game-container:is(:has(.alias-buttons),:has(.setup-block))>h2,
+html body[data-current-game=describe] #game-container>h2,html body[data-current-game=spy] #game-container>h2,
 html body[data-current-game=guess] #game-container>h2,html body[data-current-game=coimaginarium] #game-container>h2,
 html body[data-current-game] #game-container :is(.tt-setup>h2,.spy-mode-wrap>h2,.wow-mode-intro){
  display:flex!important;position:relative;align-items:center;justify-content:start!important;box-sizing:border-box;width:100%!important;max-width:none!important;margin:0 auto 15px!important;min-height:clamp(107px,31vw,152px);padding:16px 35% 16px 6%!important;text-align:left!important;font:800 clamp(22px,6.1vw,30px)/1.08 var(--a-font)!important;letter-spacing:-.04em!important;background:var(--play-art) right 3% center / 31% 90% no-repeat,linear-gradient(94deg,#131655eb,#27217d80 68%,#3939aa12),url('/atlas/art/dawn.webp') center/cover!important;background-size:auto 86%,cover,cover!important;border-radius:22px;box-shadow:var(--play-shadow);color:white!important;-webkit-text-fill-color:white!important;text-shadow:0 1px 5px #10185544;animation:a-in .28s var(--a-ease);overflow-wrap:normal;hyphens:auto}
@@ -160,3 +161,10 @@ body[data-current-game=moses-nile] #game-rules-help{display:none!important}
 body[data-current-game=bible-wow]:has(.wow-wrap) #game-rules-help{position:fixed;top:calc(var(--a-top) + 4px)!important;bottom:auto!important;right:var(--a-gap)!important}
 body[data-current-game=bible-wow] #game-container .wow-wrap .wow-head{padding-right:49px!important}
 body[data-current-game=bible-wow]:has(.wow-modal.open) #game-rules-help{display:none!important}
+
+/* Keep the reward, title and theme legible when the host and game use different themes. */
+html body[data-current-game=bible-wordsearch] #game-container .ws-win .ws-win__card{background:var(--a-paper)!important;border-radius:var(--a-card)!important;box-shadow:var(--a-depth)!important}
+html body[data-current-game=bible-wordsearch] #game-container .ws-win .ws-win__card :is(.ws-win__title,.ws-win__text,.ws-win__text b){color:var(--a-ink)!important;-webkit-text-fill-color:var(--a-ink)!important;text-shadow:none!important}
+#game-container .ws-win__title::before{content:'';display:block;width:94px;height:78px;background:url('/atlas/art/bible-wordsearch-sm.webp') center/contain no-repeat;margin:0 auto 10px;animation:a-pop .42s var(--a-ease)}
+html body[data-current-game=biblical-match-three]:has(.bmt-v18-tutorial,.bmt-result-card,.bmt-tutorial,[data-skip]) #game-rules-help,
+html body[data-current-game=bible-wordsearch]:has(.ws-win) #game-rules-help{display:none!important}

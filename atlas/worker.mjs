@@ -1,7 +1,10 @@
 // No production service bindings, external subrequests, bot credentials or scheduled tasks.
 import rooms from '../cloudflare/full-preview/src/index.js';
 import azbuka,{AzbukaRoom} from '../cloudflare/bible-azbuka-online/worker.mjs';
-export {QuartetRoom,BibleSketchRoom,SpyRoom,TwelveTribesRoom,PromisedLandRoom} from '../cloudflare/full-preview/src/index.js';
+import {QuartetRoom as QuartetBase,BibleSketchRoom as SketchBase} from '../cloudflare/full-preview/src/index.js';
+import {buildView as sketchView} from '../cloudflare/bible-sketch-worker/src/engine.js';
+import {hideInactiveLobbyPlayers} from '../cloudflare/bible-sketch-worker/src/lobby-resume.js';
+export {SpyRoom,TwelveTribesRoom,PromisedLandRoom} from '../cloudflare/full-preview/src/index.js';
 const json=(value,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'no-store','X-Robots-Tag':'noindex'}});
 const deny=(status=403)=>json({ok:false,error:'Только для тестовых сессий Preview'},status);
 const games=new Set(['quartet','twelve-tribes','bible-azbuka','bible-sketch','spy','promised-land']);
@@ -105,3 +108,37 @@ export default {
   return env.PREVIEW_ASSETS.fetch(request)
  }
 };
+
+// A socket may still be returned by getWebSockets after the close handshake.
+// A second socket or a current HTTP poll can keep the same player online.
+function withActiveSockets(Base){
+ return class extends Base {
+  connectedPlayerIds(){
+   const ids=super.connectedPlayerIds(), live=new Set(), closing=new Set();
+   for(const socket of this.ctx.getWebSockets()){
+    const id=socket.deserializeAttachment()?.playerId;
+    if(id)(socket.readyState===1?live:closing).add(String(id))
+   }
+   for(const id of closing)if(!live.has(id)&&!this.pollingPresence.has(id))ids.delete(id);
+   return ids
+  }
+  async broadcastState(){
+   if(!this.room)return;
+   const connected=this.connectedPlayerIds();
+   for(const socket of this.ctx.getWebSockets()){
+    if(socket.readyState!==1)continue;
+    const playerId=socket.deserializeAttachment()?.playerId;
+    if(!playerId)continue;
+    const state=this.atlasView(String(playerId),connected);
+    try{socket.send(JSON.stringify({type:'state',state}))}
+    catch(error){if(socket.readyState===1)console.warn('Preview state delivery failed',error)}
+   }
+  }
+ }
+}
+export class QuartetRoom extends withActiveSockets(QuartetBase){
+ atlasView(id,connected){return this.buildClientView(id,connected)}
+}
+export class BibleSketchRoom extends withActiveSockets(SketchBase){
+ atlasView(id,connected){return hideInactiveLobbyPlayers(sketchView(this.room,id,connected))}
+}

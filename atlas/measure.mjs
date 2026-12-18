@@ -47,6 +47,23 @@ async function fps(p){return p.evaluate(()=>new Promise(ok=>{let frames=[];funct
 try{
  const p=await create(),games=await p.evaluate(base=>base?[...new Set(Array.from(document.querySelectorAll('#catalog-games [data-launch]'),x=>x.dataset.launch))]:window.Atlas.games.map(x=>x.key),base);
  console.log(games,await p.locator('body').innerText().then(x=>x.slice(0,240)));
+ if(process.env.TRANSITIONS){
+  const route=['alias','guess','coimaginarium','describe','spy','alias','guess','coimaginarium','describe','spy','alias'];
+  result.switches=[];
+  for(const [i,key] of route.entries()){
+   if(i){
+    await p.evaluate(()=>{window.t0=performance.now();window.goToMainMenu()});
+    await p.waitForFunction(base=>!document.body.dataset.mode&&document.querySelector(base?'#catalog-games [data-launch]':'#atlas [data-play]')?.getClientRects().length,base,{timeout:3500});
+    await p.evaluate(()=>new Promise(res=>requestAnimationFrame(()=>requestAnimationFrame(()=>res()))));
+   }
+   await p.evaluate(k=>{window.Atlas?window.Atlas.play(k):window.showGame(k)},key);
+   await p.waitForFunction(k=>document.body.dataset.currentGame===k&&Array.from(document.querySelectorAll('#game-container button:enabled')).some(b=>b.getClientRects().length),key,{timeout:4000});
+   if(i)result.switches.push({from:route[i-1],to:key,ms:await p.evaluate(()=>performance.now()-window.t0)});
+   await p.waitForTimeout(380)
+  }
+  console.log(result.switches,result.errors);
+  fs.writeFileSync(dir+'/transitions.json',JSON.stringify({switches:result.switches,errors:result.errors},null,2));
+ }else{
  result.menuFPS=await fps(p);await memory(p,0);
  for(let i=0;i<30;i++){
  const key=games[i%games.length],first=i<games.length;
@@ -71,4 +88,5 @@ try{
  let t=await create(w,h);await t.context().close()
  }
  console.log(result.memory,result.errors,result.external.slice(0,10));fs.writeFileSync(dir+'/report.json',JSON.stringify(result,null,2))
+ }
 }finally{await b.close();server.close()}
