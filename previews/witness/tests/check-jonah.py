@@ -1,4 +1,4 @@
-"""From the project directory run python tests/check-jonah.py with Playwright and Chromium."""
+"""Regression test of physical routes and interaction choices in Chromium/WebGL2."""
 import os, http.server, threading
 from playwright.sync_api import sync_playwright
 server=http.server.ThreadingHTTPServer(('127.0.0.1',0),http.server.SimpleHTTPRequestHandler)
@@ -11,10 +11,10 @@ p.on("pageerror",lambda e: errors.append(str(e)))
 p.add_init_script('window.requestAnimationFrame=f=>window.tick=f')
 p.goto('http://127.0.0.1:%s'%server.server_port)
 e=p.evaluate
-e('async()=>{await menu(0,0);await start(true)}')
+e('async()=>{await menu(0,0);await start(true);K.data().welcome=true}')
 for j in range(e('seq.length')):
  report=e("""j=>{
- gotoStage(j);delay=0;age=7;last=0;time=3;hud()
+ closeModal();gotoStage(j);delay=0;age=7;last=0;time=3;hud()
  const sim=scene.simulation,{actors,bodies,open}=sim.debug()
  const bad=new Set(),a=[...actors,...bodies]
  if(!scene.goal)return [scene.id,'movie']
@@ -32,19 +32,15 @@ for j in range(e('seq.length')):
  for(let k=0;k<scene.notes.length;k++){
  let [x,z,title,ref]=scene.notes[k]
  if(!verse(book,ref))bad.add(ref)
- let [ox,oz]=[px,pz]
- visit(k)
+ ;[px,pz]=scene.spawn;sim.placeObserver();visit(k)
  for(let n=0;n<900&&auto.length;n++){time+=1/30;move(1/30);sim.step(1/30);check()}
- targets()
- targets()
- if(active!==k)stuck.push([title,active,Math.round(hypot(x-px,z-pz)*10)/10])
+ targets();targets()
+ if(active!==k||auto.length)stuck.push([title,active,Math.round(hypot(x-px,z-pz)*10)/10])
  else reached++
- px=ox;pz=oz;auto=[]
  }
  let pass=0
  for(let run=0;run<6;run++){
- ;[px,pz]=scene.spawn
- guide()
+ ;[px,pz]=scene.spawn;sim.placeObserver();guide()
  for(let n=0;n<900&&auto.length;n++){time+=1/30;move(1/30);sim.step(1/30);check()}
  targets();if(active===-1)pass++
  }
@@ -52,5 +48,43 @@ for j in range(e('seq.length')):
  }""",j)
  print(report,flush=True)
  if len(report)>2 and (report[1] or report[4] or report[5]!=6):errors.append(report[0])
+p.reload()
+e('async()=>{await start(true)}')
+for j in range(e('seq.length')):
+ report=e("""j=>{
+ const key=scene.id
+ if(idx!==j)return ['wrong',idx,j]
+ if(key==='prayer'){
+ for(let n=0;n<3;n++){skip();document.querySelector('.ink .heroBtn').click()}
+ document.querySelector('.ink .heroBtn').click()
+ }else{
+ skip()
+ if(mode==='game'&&idx===j){
+ if(modal)closeModal()
+ for(let run=0;run<5;run++){
+ let need=K.missing().length
+ K.walk()
+ for(let n=0;n<900&&auto.length;n++){time+=1/30;move(1/30);scene.simulation.step(1/30)}
+ targets();K.draw()
+ if(need&&active===null||!need&&active!==-1||auto.length)return ['blocked',key,px,pz,active,K.goal(),auto.length]
+ $('action').click()
+ if(need){if(K.watching())$('action').click();closeModal();continue}
+ break
+ }
+ const a=K.entries[key]
+ if(a[5]){
+ let i=0
+ while(document.querySelector('[onclick="K.pick('+i+')"]'))document.querySelector('[onclick="K.pick('+(i++)+')"]').click()
+ }
+ const next=document.querySelector('[onclick="K.next()"]')
+ if(!next)return ['no-next',key,document.querySelector('.sheet')?.innerText.slice(0,130)]
+ next.click()
+ }}
+ return [key,mode,idx,K.data().pages.length]
+ }""",j)
+ print('PLAY',report,flush=True)
+ if report[1] not in ('game','end'):errors.append(report);break
+print('RESULT',e("[mode,K.data().pages,K.data().fragments,state().found.length]"))
+if e("mode!=='end'||K.data().pages.length!==15||K.data().fragments.length!==3"):errors.append('incomplete')
 browser.close();server.shutdown();pw.stop()
 assert not errors,errors

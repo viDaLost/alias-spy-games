@@ -33,7 +33,7 @@ const defs = `#version 300 es
 precision highp float;
 precision highp int;
 uniform vec3 eye,front,right,up,lamps[4],anchor;
-uniform float time,weather,night,fog,sun,water,inside,flash,tint,lens,aspect,seaGap,seaCenter;
+uniform float detailed,time,weather,night,fog,sun,water,inside,flash,tint,lens,aspect,seaGap,seaCenter;
 uniform int depthPass;
 vec3 lightDir(){return normalize(vec3(-.48,sun,-.87));}
 vec3 shadowCoord(vec3 p){
@@ -63,7 +63,12 @@ vec3 sky(vec3 d){
  col=mix(col,mix(vec3(1.,.91,.78),vec3(.09,.13,.23),max(weather,night)),smoothstep(.47-weather*.22,.68,c)*smoothstep(0.,.16,d.y)*.86);
  col+=vec3(1.,.64,.32)*(pow(b,8.)*.38+pow(b,95.)*.64+step(.9984,b)*1.6)*(1.-max(weather,night));
  col+=night*step(.998,hash(floor(d.xy*390.)))*y;
- return mix(col,base,inside)+flash;
+ col=mix(col,base,inside)+flash;
+ if(tint>.94&&inside>.9&&detailed>.5){
+   float shaft=pow(max(0.,sin(19.*d.x+6.*d.y+time*.4)+.34*sin(time*.8+d.z*21.))*.73,4.);
+   col+=vec3(.035,.19,.26)*(.25+shaft)*smoothstep(-.4,.69,d.y);
+ }
+ return col;
 }
 vec3 haze(vec3 col,vec3 p){
  float h=length(eye-p)/fog;
@@ -143,6 +148,26 @@ void main(){
  vec3 light=amb+vec3(.54,.42,.28)*shadow*(a+.28)*(1.-max(weather*.78,night*.78))*(1.-inside*.85)+flash;
  for(int i=0;i<4;i++){vec3 d=lamps[i]-pos;light+=vec3(1.,.53,.21)*(1.1+2.6*max(inside,weather))/(1.+dot(d,d))*(.67+.33*dot(N,normalize(d)));}
  vec3 c=col*(light+grain*.072-.032);
+ if(detailed>.5&&mat<.5){
+   vec3 grid=floor(pos*24.);
+   float grain2=hash(grid.xy+grid.z*5.7);
+   // Three discrete material channels, quantised to match the voxel grid.
+   if(mat< -2.5){
+     float f=mod(grid.x+grid.z+grid.y,4.);
+     c*=.93+step(1.,f)*.075+grain2*.034;
+   }else if(mat< -1.5){
+     float row=floor(grid.y/8.);
+     float x=floor(grid.x+grid.z+9.*mod(row,2.));
+     float seam=max(1.-step(1.,mod(x,18.)),1.-step(1.,mod(grid.y,8.)));
+     c*=.924+hash(vec2(floor(x/18.),row))*.135+grain2*.061-seam*.123;
+   }else if(mat<-.5){
+     float w=abs(N.y)>.6?grid.x:grid.y;
+     float f=hash(vec2(floor((grid.x+grid.z)/14.),w));
+     c*=.86+f*.23+grain2*.052;
+   }
+   c+=vec3(.024,.025,.048)*inside;
+ }
+ 
  if(mat>.5)c=col*(1.15+.12*sin(time*6.+pos.y));
  if(mat>1.5)c=mix(col,vec3(.65,.97,1.),.3+.23*sin(pos.y*3.+time*2.+pos.z)+grain*.23);
  outColor=vec4(haze(c,pos),1);
@@ -168,6 +193,7 @@ void main(){
  float wave=dot(q,lightDir())+.07*(h-.5);
  vec3 deep=mix(vec3(.024,.27,.39),vec3(.017,.085,.17),max(weather,night));
  vec3 color=mix(deep,mist(),.13+.16*crest+.19*max(0.,1.+d.y)+.08*h);
+ if(detailed>.5)color+=vec3(.17,.18,.2)*pow(max(0.,1.+d.y),3.)*(1.-weather);
  color+=vec3(1.,.68,.37)*smoothstep(.92,1.,wave)*(1.-max(weather,night));
  color+=vec3(.46,.61,.64)*smoothstep(.79,.98,crest*.85+h*.28);
  outColor=vec4(haze(color+flash,pos),1);
@@ -315,6 +341,11 @@ function B(x, y, z, w, h, d, c, a = 0, p = 0, b = 0, m = 0) {
   data[i++] = (c >> 16) / 255
   data[i++] = ((c >> 8) & 255) / 255
   data[i++] = (c & 255) / 255
+  if (!m) {
+    if (c === 0x8e502d || c === 0xb87845 || c === 0x73402b || c === 0xa4683e || c === 0x432637) m = -1
+    else if (h > 1.3 && max(w, d) > 1 && min(w, d) > 0.3) m = -2
+    else if (c === 0xd4a063 || c === 0xffefce || layer === 7) m = -3
+  }
   data[i++] = m
   data[i++] = b
   data[i++] = t
@@ -344,6 +375,7 @@ function render(eye, target, fov = 64) {
     right: R.map((v, i) => v * cos(roll) + U[i] * sin(roll)),
     up: U.map((v, i) => v * cos(roll) - R[i] * sin(roll)),
     aspect: canvas.width / canvas.height,
+    detailed: typeof index !== 'undefined' && index === 0 && quality > 0.6 ? 1 : 0,
     lens: 1 / Math.tan((fov * PI) / 360),
     time,
     weather,

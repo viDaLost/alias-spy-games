@@ -798,3 +798,224 @@ blockquote {
     font-size: 13px;
   }
 }
+
+/* Witness journal */
+#world {
+  image-rendering: pixelated;
+}
+.folio {
+  --leaf: var(--bg-warm);
+  border: 1px solid #deb87999;
+  border-left: 7px solid var(--primary);
+  background: linear-gradient(90deg, #c59e601a, transparent 6%), var(--leaf);
+  box-shadow:
+    0 3px var(--bg-warm),
+    0 5px #c79c63,
+    0 8px var(--bg-warm),
+    0 13px #38368b,
+    0 30px 60px #10162c88;
+  width: min(620px, 100%);
+  border-radius: 8px 26px 26px 8px;
+}
+.folio > div:first-child {
+  background: var(--leaf);
+}
+.folio .ink {
+  margin: 0;
+  transform-origin: left center;
+  animation: folioTurn 0.35s ease-out;
+}
+.folio h3 {
+  font:
+    600 23px/1.18 Georgia,
+    serif;
+  color: var(--ink);
+  margin: 14px 0;
+}
+.folio p,
+.folio blockquote {
+  margin: 10px 0 15px;
+}
+.folio blockquote {
+  font:
+    19px/1.52 Georgia,
+    serif;
+}
+.folio small {
+  color: var(--ink-soft);
+}
+.folio .heroBtn {
+  width: 100%;
+  margin: 7px 0;
+}
+.ink > button,
+.qref > button {
+  margin: 4px 4px 5px 0;
+}
+.folio .tabs {
+  display: flex;
+  flex-flow: row nowrap;
+  justify-content: flex-start;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  margin: 0 0 14px;
+  padding: 0 0 7px;
+  position: relative;
+}
+.folio .tabs button {
+  padding: 9px 14px;
+  min-height: 38px;
+  flex-shrink: 0;
+  font-size: 14px;
+}
+.folio .blank {
+  display: grid;
+  place-items: center;
+  min-height: 125px;
+  border: 1px dashed #bda06b;
+  border-radius: 12px;
+  color: var(--ink-soft);
+  margin-bottom: 14px;
+}
+.print,
+.map svg {
+  width: 100%;
+  height: auto;
+  border-radius: 14px;
+  display: block;
+  margin: 10px 0 14px;
+  animation: inkIn 0.7s both;
+}
+.map svg {
+  font: 600 13px Arial;
+  background: #a5ddf4;
+}
+#feedback {
+  font-size: 15px;
+  color: var(--accent);
+}
+.binding {
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse, #456fb8, #172441);
+  border-radius: 17px;
+}
+.binding .book {
+  animation: mergeBook 1.2s;
+}
+.ink:after {
+  content: '';
+  position: absolute;
+  top: 15%;
+  right: 15%;
+  width: 4px;
+  height: 4px;
+  background: gold;
+  box-shadow:
+    -42px -10px #ffd663,
+    21px 5px #fff,
+    -120px 22px #ffc443,
+    18px 19px #fff,
+    30px -20px #ffae21,
+    -32px 28px gold;
+  pointer-events: none;
+  animation: inkSpark 0.78s both;
+}
+@keyframes inkSpark {
+  from {
+    transform: translateY(25px);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-42px);
+  }
+}
+@keyframes inkIn {
+  from {
+    clip-path: inset(0 100% 0 0);
+    opacity: 0.2;
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes folioTurn {
+  from {
+    opacity: 0.33;
+    transform: perspective(650px) rotateY(-46deg);
+  }
+}
+@keyframes mergeBook {
+  from {
+    transform: translateY(-14px) scale(0.8);
+    opacity: 0;
+  }
+}
+@media (max-width: 600px) {
+  .hud {
+    gap: 4px;
+  }
+  .hud .row {
+    gap: 5px;
+  }
+  .hud .icon {
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
+  }
+  .objective {
+    max-width: calc(100vw - 161px);
+    font-size: 13px;
+    padding: 8px 11px;
+  }
+  .objective small {
+    font-size: 11px;
+  }
+  #action {
+    bottom: calc(126px + var(--bot));
+    max-width: 90vw;
+    font-size: 14px;
+    padding: 10px 16px;
+  }
+  #tools {
+    display: flex;
+    bottom: calc(30px + var(--bot));
+    gap: 5px;
+  }
+  #tools .icon {
+    width: 39px;
+    height: 39px;
+  }
+  .folio {
+    padding: 0 14px 18px;
+  }
+  .folio h2 {
+    font-size: 19px;
+  }
+}
+@media (max-height: 500px) {
+  #tools {
+    display: flex;
+    gap: 4px;
+  }
+  #action {
+    bottom: calc(12px + var(--bot));
+    max-width: 42vw;
+  }
+  #overlay .caption {
+    max-height: 46dvh;
+    font-size: 15px;
+  }
+  .print {
+    width: min(330px, 100%);
+    margin: 6px auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ink,
+  .ink:after,
+  .print {
+    animation: none !important;
+  }
+}

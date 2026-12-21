@@ -66,6 +66,8 @@ function sound(moving) {
     hush = (scene.id === 'still' && elapsed > 4.7) || (scene.id === 'peace' && elapsed > 4.5 && elapsed < 13)
   let woodFloor = [
     'hold',
+    'sail',
+    'lots',
     'deck',
     'cabins',
     'lower',

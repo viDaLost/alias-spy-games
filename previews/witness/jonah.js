@@ -290,6 +290,21 @@ scripts.jonah = [
       z,
       a,
       () => {
+        // Dark, low-profile contact patch under weighted feet, also in lantern light.
+        if (!orbit)
+          B(
+            0,
+            0.012,
+            0,
+            kneel ? 0.67 : 0.51,
+            0.009,
+            kneel ? 0.8 : 0.32,
+            inside > 0.4
+              ? 0x4b2d32
+              : zone && ['deck', 'sail', 'lots', 'still'].includes(zone.id)
+                ? 0x714027
+                : 0x997256,
+          )
         const front = lean * 0.59,
           body = robe
         for (let side of [-1, 1]) {
@@ -383,6 +398,11 @@ scripts.jonah = [
             handZ = 0.61
             handY = 0.88 + 0.085 * sin(time * 5 + i + side)
           }
+          if (act === 'pay' && side === 1) {
+            handX = 0.132
+            handZ = 0.48 + 0.34 * sin(PI * cl((elapsed - 1.6) / 2))
+            handY = 1.09
+          }
           if (carry) {
             handX = side * 0.31
             handY = h - 0.27 + phase * 0.49
@@ -396,6 +416,23 @@ scripts.jonah = [
           B(handX, handY, handZ, 0.131, 0.149, 0.143, skin)
         }
         if (carry && phase < 1) crate(0, h - 0.52 + phase * 0.49, 0.51 + 0.17 * phase, 0.5)
+        for (let l = 0; l < 4; l++) {
+          if (!kneel)
+            B(
+              (l - 1.5) * 0.117 * w,
+              hem + 0.046,
+              0.26 + 0.014 * sin(time + l) * motion,
+              0.071,
+              0.036,
+              0.023,
+              trim,
+            )
+          B(-0.18 * w + 0.11 * l, hip + 0.48 - 0.105 * l, 0.221 + front * 0.87, 0.128, 0.108, 0.032, trim)
+        }
+        if (act === 'guard') {
+          line(0.42, 0.01, 0.23, 0.42, 2.16, 0.23, 0.065, wood)
+          B(0.42, 2.11, 0.23, 0.092, 0.29, 0.098, 0x806344)
+        }
         if (act === 'water') jar(0, h + 0.573, front, 0.6)
         // Face and head turn independently, keeping the headdress attached.
         let glance = sin(time * 0.88 + i) * 0.31,
@@ -416,6 +453,12 @@ scripts.jonah = [
         face(0, 0.16, -0.03, 0.435, 0.169, 0.397, hair)
         face(0, 0.016, -0.174, 0.438, 0.335, 0.106, hair)
         for (let s of [-1, 1]) {
+          if (!child) {
+            for (let j = 0; j < 3; j++)
+              face(0.188 * s, 0.13 - j * 0.047, 0.111 + 0.019 * sin(i + j), 0.047, 0.063, 0.071, hair)
+            if (old) face(0.108 * s, -0.032, 0.19, 0.09, 0.013, 0.013, 0x904933)
+          }
+          if (veil) face(0.215 * s, -0.131, 0.047, 0.034, 0.064, 0.036, gold)
           face(0.209 * s, -0.022, 0.009, 0.057, 0.128, 0.088, skin)
           face(0.097 * s, 0.021, 0.19, 0.052, (time + i * 0.31) % 4.7 < 0.15 ? 0.009 : 0.054, 0.027, 0x261829)
           face(0.098 * s, 0.083, 0.194, 0.091, 0.022, 0.021, hair)
@@ -520,12 +563,26 @@ scripts.jonah = [
     return b
   }
   function loose(x, z, w, type) {
-    bodies.push({ x, z, r: w, vx: 0, vz: 0, type, angle: 0 })
+    bodies.push({
+      x,
+      z,
+      r: w,
+      vx: 0,
+      vz: 0,
+      type,
+      mass: type === 'roll' ? 2.4 : type === 'jar' ? 1.5 : 3.1,
+      angle: 0,
+    })
   }
   function open(x, z, rad, ignore = null, skipPlayer = false) {
+    if (!Number.isFinite(x + z)) return false
     const [x0, x1, z0, z1] = zone.bounds
     if (x < x0 || x > x1 || z < z0 || z > z1) return false
-    if (zone.id === 'deck' && abs(x) + rad > 2.87 - 2.69 * (Math.round(abs(z) / 0.77) / 10) ** 4) return false
+    if (
+      ['deck', 'sail', 'lots'].includes(zone.id) &&
+      abs(x) + rad > 2.87 - 2.69 * (Math.round(abs(z) / 0.77) / 10) ** 4
+    )
+      return false
     if (zone.id === 'belly' && abs(x) + rad > 3.32 - 0.021 * z * z) return false
     if (!skipPlayer && !playing && (x - px) ** 2 + (z - pz) ** 2 < (0.26 + rad) ** 2) return false
     for (let j = 0; j < walls.length; j++) {
@@ -545,8 +602,8 @@ scripts.jonah = [
         L = hypot(rx, rz)
       if (L < q.r + 0.32 && rx * dx + rz * dz > 0) {
         let imp = min(0.6, 7 * hypot(dx, dz)) / max(L, 0.001)
-        q.vx += imp * rx
-        q.vz += imp * rz
+        q.vx += (imp * rx) / q.mass
+        q.vz += (imp * rz) / q.mass
       }
     }
     if (open(px + dx, pz, 0.26, null, true)) px += dx
@@ -575,11 +632,16 @@ scripts.jonah = [
   function advance(dt) {
     clock += dt
     let id = zone.id
-    wave = sin(time * 1.7) * 0.077 + 0.035 * sin(time * 2.7 + 0.3)
+    wave = (sin(time * 1.7) * 0.077 + 0.035 * sin(time * 2.7 + 0.3)) * (id === 'sail' ? 0.08 : 1)
     omega += (-8.6 * swing - 1.6 * omega + wave * 5) * dt
     swing += omega * dt
     for (let b of actors) {
       if (!b.path.length) continue
+      if (id === 'decree' || (id === 'city' && elapsed > 3 + b.i * 0.12)) {
+        b.blend = 0
+        b.job = elapsed > 9 || id === 'decree' ? 'pray' : ''
+        continue
+      }
       b.wait = max(0, b.wait - dt)
       let [tx, tz, stop, angle] = b.path[b.index],
         d = hypot(tx - b.x, tz - b.z),
@@ -620,8 +682,9 @@ scripts.jonah = [
       b.blend = mix(b.blend, amount > 0.00001 ? 1 : 0, cl(12 * dt))
     }
     for (let b of bodies) {
-      const drag = Math.exp(-1.41 * dt)
-      b.vx = (b.vx + wave * dt * 14) * drag
+      const drag = Math.exp(-(b.type === 'roll' ? 0.93 : 1.75) * dt)
+      b.vx =
+        (b.vx + Math.sign(wave) * max(0, abs(wave) - (b.type === 'roll' ? 0.009 : 0.029)) * dt * 16) * drag
       b.vz = (b.vz + 0.6 * cos(time * 1.45) * dt) * drag
       for (let axis of ['x', 'z']) {
         let key = 'v' + axis,
@@ -636,7 +699,12 @@ scripts.jonah = [
             fx(b.x, b.z, b.type === 'jar' ? 'clink' : 'wood', 0.27)
             hitTime = clock + 0.14
           }
-          b[key] *= -0.36
+          for (const other of bodies) {
+            if (b === other || hypot(b.x + dx - other.x, b.z + dz - other.z) >= b.r + other.r) continue
+            const toward = (b[key] - other[key]) * (other[axis] - b[axis])
+            if (toward > 0) other[key] += (1.26 * b.mass * (b[key] - other[key])) / (b.mass + other.mass)
+          }
+          b[key] *= -0.33
         }
       }
     }
@@ -662,7 +730,15 @@ scripts.jonah = [
     clear()
     zone = s
     clock = debt = wave = omega = swing = hitTime = 0
-    setup[s.id]?.()
+    setup[K.areas[s.id] || s.id]?.()
+    if (!playing && resume && state().cargo?.stage === s.id) {
+      for (const [j, obj] of bodies.entries()) {
+        const c = state().cargo.items[j]
+        if (c && open(c[0], c[1], obj.r, obj, true)) {
+          ;[obj.x, obj.z, obj.vx, obj.vz, obj.angle] = c
+        }
+      }
+    }
     if (!playing && resume) placeObserver()
   }
   function placeObserver() {
@@ -692,6 +768,7 @@ scripts.jonah = [
   let sim = {
     enter,
     placeObserver,
+    cargo: () => ({ stage: zone?.id, items: bodies.map((b) => [b.x, b.z, b.vx, b.vz, b.angle]) }),
     clear,
     step,
     walk,
@@ -703,8 +780,12 @@ scripts.jonah = [
   function drawProps() {
     for (let fn of scenery) fn()
     for (let b of actors) {
+      if (b.job === 'flock') {
+        animal(b.x, b.z, b.a, 0, 0.56, b.blend > 0.35)
+        continue
+      }
       const action = b.job
-      let y = zone.id === 'deck' ? byId.deck.height(b.x, b.z) : 0
+      let y = ['deck', 'sail', 'lots'].includes(zone.id) ? byId.deck.height(b.x, b.z) : 0
       figure(
         b.x,
         y,
@@ -715,7 +796,8 @@ scripts.jonah = [
         b.walked,
         b.blend,
         b.phase || 0,
-        zone.id === 'city' && elapsed > 9 + b.i * 0.16 && b.i !== 0,
+        (zone.id === 'decree' && (elapsed > 5.7 || ![19, 26, 32, 33].includes(b.i))) ||
+          (zone.id === 'city' && elapsed > 7.23 + b.i * 0.194 && ![19, 26, 32, 33].includes(b.i)),
       )
     }
     for (let b of bodies) {
@@ -823,7 +905,20 @@ scripts.jonah = [
         for (let i = 0; i < 7; i++) fish(x + (i - 3) * 0.365, 1.05, z - 0.7, 1.22, i % 2 ? 0.32 : -0.24)
       }
       if (kind === 2) for (let j = 0; j < 5; j++) jar(x + (j - 2) * 0.61, 0.948, z - 0.7, 0.56 + r(j) * 0.42)
-      figure(x, 0, z + 0.46, PI, kind === 0 ? 8 : kind === 1 ? 9 : 5, 'tell')
+      const fast = zone.id === 'decree' || (zone.id === 'city' && elapsed > 9)
+      if (fast) B(x, 1.35, z - 0.71, 3.2, 0.09, 1.14, 0x84613e)
+      figure(
+        x,
+        0,
+        z + 0.46,
+        PI,
+        kind === 0 ? 8 : kind === 1 ? 9 : 5,
+        fast ? 'pray' : time % 6 < 3 ? 'repair' : 'tell',
+        0,
+        0,
+        0,
+        fast,
+      )
     })
   }
   function stone(x, z, k = 1) {
@@ -873,9 +968,14 @@ scripts.jonah = [
   }
   const setup = {}
   Object.assign(byId.port, {
-    bounds: [-14.4, 14.4, -7.42, 16],
-    spawn: [0, 13.2],
-    height: (x, z) => (abs(x) < 1.07 && z < -5.8 ? 0.094 : 0),
+    bounds: [-12.87, 12.87, -7.42, 30.75],
+    spawn: [-0.66, 26.34, 0.06],
+    height: (x, z) =>
+      abs(x - 9.99) < 1.04 && z > 13.97 && z < 22.26
+        ? cl((22.26 - z) / 4.97) * 1.652
+        : abs(x) < 1.07 && z < -5.8
+          ? 0.094
+          : 0,
   })
   byId.port.shots[0][2] = [-10, 7.8, 14, 0, 1.8, -7]
   byId.port.shots[0][3] = [1, 4, 8, 0, 1, -7]
@@ -916,7 +1016,146 @@ scripts.jonah = [
       'Задержитесь у рамы. Узел за узлом рыбак восстанавливает сеть. Это одна из бытовых сцен реконструкции.',
     ],
   )
+  function fabric(x, y, z, w, d, c) {
+    for (let i = 0; i < 14; i++) {
+      let m = i / 13
+      B(
+        x + w * (m - 0.5),
+        y - 0.26 * sin(PI * m) + 0.044 * sin(i * 0.7 + time * 2.7),
+        z,
+        w / 13 + 0.012,
+        0.045,
+        d,
+        i % 5 === 0 ? white : c,
+        0,
+        0.06,
+      )
+    }
+  }
+  function block(x, z, w, h, color) {
+    prop(x, z, w, 4, () => {
+      B(x, h / 2, z, w, h, 4, color)
+      B(x, h, z, w + 0.14, 0.21, 4.14, lightStone)
+      for (let s of eachSide) {
+        B(x + w * 0.48 * s, h + 0.23, z, 0.16, 0.41, 4, color)
+        for (let l of eachSide) {
+          let xx = x + 0.321 * w * s,
+            zz = z + 2.03 * l
+          B(xx, h * 0.68, zz, 0.57, 0.83, 0.079, dark)
+          for (let j = -1; j < 2; j++) B(xx + j * 0.17, h * 0.68, zz + 0.05 * l, 0.045, 0.84, 0.062, oak)
+          B(xx, h * 0.68 - 0.43, zz, 0.74, 0.116, 0.22, lightStone)
+        }
+        let edge = x + (w * 0.5 + 0.02) * s
+        B(edge, 1, z, 0.06, 2, 1.08, dark)
+        for (let j = 0; j < 6; j++)
+          B(edge + 0.031 * s, 0.95, z - 0.44 + j * 0.175, 0.06, 1.9, 0.156, j % 2 ? oak : wood)
+        B(edge, 2, z, 0.36, 0.19, 1.45, oak)
+        for (let j = 0; j < 9; j++) B(edge, h - 0.19, z - 1.83 + j * 0.453, 0.27, 0.12, 0.124, wood)
+        B(x, 0.156, z + s * 2.03, w, 0.32, 0.13, lightStone)
+      }
+      for (let i = 0; i < 4; i++) jar(x + 0.71, h + 0.11, z - 1.2 + i * 0.64, 0.57 + 0.15 * r(i))
+    })
+  }
+  function quarter() {
+    for (let side of eachSide) {
+      for (let i = 0; i < 3; i++)
+        block(side * 15.51, 20.2 + i * 4.77, 4.4, 4.7 + r(i + side) * 2, side < 0 ? sand : lightStone)
+      block(side * 8.46, 31.28, 5.17, 4.1, sand)
+    }
+    block(-5.4, 20.14, 5.07, 4.4, 0xc58a5b)
+    block(6.6, 17.91, 4.45, 3.8, 0xe6b984)
+    block(4.5, 23.72, 4.39, 4.29, 0xf1bc6e)
+    for (let j = 0; j < 7; j++) house((j - 3) * 4.52, 33.15, 1.15, 4 + r(j) * 3)
+    fabric(-0.33, 3.61, 20, 5.41, 2.38, 0xc06034)
+    for (let q of eachSide) line(-3.45, 3.81, 20 + q, 2.79, 3.67, 20 + q, 0.056, rope)
+    prop(-7.1, 25.08, 2.11, 2.07, () => well(-7.1, 25.08))
+    citizen(13, -5.3, 25.06, 0.03, 'water')
+    citizen(20, -3.71, 23.14, -1.43, 'tell')
+    citizen(
+      23,
+      -3.6,
+      28,
+      PI / 2,
+      '',
+      [
+        [3.71, 28, 0.8, -1.25],
+        [-3.61, 28, 1, 1.58],
+      ],
+      1.78,
+    )
+    const goat = citizen(
+      31,
+      11.94,
+      18.5,
+      0,
+      'flock',
+      [
+        [11.94, 25.4, 1.1, PI],
+        [11.94, 18.5, 2.2, 0],
+      ],
+      0.73,
+    )
+    goat.r = 0.61
+    citizen(32, 8.52, 23.09, 2.44, 'tell')
+    tree(-12.17, 24.2, 0.95)
+    // A roof terrace reached from the north via a staircase, with parapets.
+    for (let side of eachSide)
+      prop(9.99 + side * 1.04, 18.1, 0.14, 8.24, () => {
+        B(9.99 + side * 1.04, 1.01, 15.57, 0.14, 2.02, 3.2, sand)
+        for (let j = 0; j < 14; j++)
+          B(
+            9.99 + side * 1.04,
+            0.33 + j * 0.059,
+            22.07 - 0.355 * j,
+            0.15,
+            0.68 + j * 0.118,
+            0.354,
+            lightStone,
+          )
+      })
+    prop(9.99, 13.97, 2.22, 0.19, () => B(9.99, 1, 13.97, 2.22, 2, 0.19, sand))
+    scenery.push(() => {
+      for (let j = 0; j < 14; j++)
+        B(
+          9.99,
+          0.059 * (j + 1),
+          22.07 - 0.355 * j,
+          1.99,
+          0.118 * (j + 1),
+          0.355,
+          j % 3 ? 0xbc805a : lightStone,
+        )
+      B(9.99, 0.826, 15.62, 1.99, 1.652, 3.31, 0xb87e59)
+    })
+    // An open timber storage shed.
+    prop(-10.65, 19.05, 4.38, 0.26, () => {
+      B(-10.65, 1.4, 19.05, 4.38, 2.8, 0.26, 0xcd905c)
+      for (let j = 0; j < 11; j++) B(-12.61 + j * 0.39, 2.8, 20.8, 0.381, 0.13, 3.77, oak)
+    })
+    for (let s of eachSide) {
+      prop(-10.65 + s * 2, 22.52, 0.213, 0.213, () => B(-10.65 + s * 2, 1.4, 22.52, 0.213, 2.8, 0.213, wood))
+      for (let j = 0; j < 3; j++) pack(-10.65 + s * 1.32, 19.65 + j * 0.82, j === 1 ? 'jar' : 'crate', 0.74)
+    }
+    citizen(33, -10.65, 19.8, 0, 'repair')
+    for (let j = 0; j < 5; j++) pack(2.06 + j * 0.54, 26.31, 'jar', 0.58)
+    for (let i = 0; i < 4; i++) pack(-12.26 + i * 0.6, 26.35, 'basket', 0.56)
+  }
+  function gulls() {
+    for (let j = 0; j < 5; j++) {
+      const u = (time * 0.061 + j * 0.21) % 1,
+        flight = sin(PI * cl((u - 0.22) / 0.78))
+      let x = -6.66 + j * 0.52 + flight * 5.2,
+        z = 19.17 - flight * 10
+      if (u < 0.22) {
+        B(x, 4.69, z, 0.22, 0.21, 0.51, white)
+        B(x, 4.82, z - 0.2, 0.17, 0.19, 0.16, white)
+        B(x, 4.8, z - 0.34, 0.075, 0.05, 0.17, gold)
+      } else bird(x, 4.69 + 5.73 * flight, z, white, 0.71)
+    }
+  }
+
   setup.port = () => {
+    quarter()
     booth(-6.4, 6, 0x297488, 1)
     booth(6.4, 6, 0xae4134, 0)
     booth(10, 11, 0x8c4b38, 2)
@@ -941,7 +1180,7 @@ scripts.jonah = [
         B(-3.43 + r(j) * 0.82, 0.964, 0.79 + r(j + 0.6) * 0.41, 0.077, 0.038, 0.077, gold, j)
     })
     citizen(4, -3, 1.98, PI, 'tell')
-    citizen(21, -3.04, 0.01, 0, 'tell')
+    if (zone.id === 'port') citizen(0, -2.93, 0.03, 0, 'tell')
     pack(4, -4, 'crate', 1.14)
     pack(5.1, -4.24, 'basket', 0.92)
     pack(3.92, -5.24, 'jar', 1.03)
@@ -1076,10 +1315,11 @@ scripts.jonah = [
   function port(t) {
     sun = 0.24
     water = -0.59
-    ground(55, 32, 8)
+    ground(55, 44, 14)
+    gulls()
     hills(51, -4)
     tracks(-5.4, 39, 2)
-    for (let i = -5; i <= 5; i++) house(i * 4.68, 19, 1.16, 3 + r(i) * 4)
+    tracks(16.42, 26, 1)
     for (let i = -28; i <= 28; i++) B(i * 0.762, -0.14, -7.96, 0.749, 0.39, 0.68, 0xb47c56)
     for (let s of eachSide) {
       hull(s * 16, 0.096 * sin(time * 1.41 + s), -16, 0.45 * s, 0.72, 0, false)
@@ -1088,11 +1328,28 @@ scripts.jonah = [
     }
     hull(0, 0, -12, PI / 2, 1, 0, false)
     for (let j = 0; j < 11; j++) B(0, 0.026 + max(0, j - 3) * 0.116, -6 - j * 0.42, 2, 0.14, 0.409, oak)
-    let z = max(-9.86, 3 - t * 0.9),
-      y = cl((-z - 7.15) * 0.29, 0, 0.81) + 0.098
-    figure(0, y, z, PI, 0, '', 3 - z, t < 14.25 ? 1 : 0)
     for (let i = 0; i < 7; i++)
       bird(-13 + ((time * 1.42 + i * 2.83) % 28), 5 + sin(i + time * 0.62), -14 - i, white, 0.58)
+    if (zone.id === 'port') return
+    const pay = S((t - 1.76) / 1.52),
+      away = cl((t - 5) / 2.54),
+      along = cl((t - 7.54) / 10.38)
+    const x = -2.93 * (1 - away),
+      z = 0.03 - 9.87 * along
+    const y = cl((-z - 7.15) * 0.29, 0, 0.81) + (z < -5.8 ? 0.098 : 0)
+    figure(
+      x,
+      y,
+      z,
+      PI * 0.5 * (S((t - 4.53) / 0.54) + S((t - 7.23) / 0.53)),
+      0,
+      t < 4.8 ? 'pay' : '',
+      away * 2.93 + along * 9.87,
+      t > 5 && t < 17.92 ? 1 : 0,
+    )
+    if (t < 5)
+      for (let j = 0; j < 4; j++)
+        B(-2.87 + 0.047 * j, 1.064 + 0.066 * sin(pay * PI), 0.46 + pay * 0.58, 0.07, 0.036, 0.064, gold, j)
   }
   byId.deck.ceiling = 2.12
   byId.deck.height = (x, z) => 0.66 * (Math.round(abs(z) / 0.77) / 10) ** 4
@@ -1112,6 +1369,84 @@ scripts.jonah = [
       'Взгляните вверх вдоль мачты. Парус под порывами ветра передаёт усилие на снасти и корпус.',
     ],
   )
+  function nautical(t, id) {
+    let calm = zone.id === 'sail'
+    if (calm) {
+      let z0 = 14 + min(42, clock * 1.95)
+      B(0, -1.69, z0 + 4, 72, 2.1, 14, sand)
+      for (let j = -7; j <= 7; j++) {
+        house(j * 4.5, z0 + 3 + r(j) * 2, 1.08, 3 + 3 * r(j + 9))
+        if (j % 2) palm(j * 4.5, z0, 1.06 + r(j) * 0.25, -0.68)
+      }
+      for (let j = 0; j < 7; j++)
+        bird(14 - ((time * 1.1 + j * 2.7) % 27), 5 + sin(time + j), z0 - 6 + j, white, 0.66)
+    }
+    for (let s of eachSide) {
+      // A steering oar turns about its support. Rigging flexes in the gusts.
+      const z = 5.81 + 0.4 * sin(1.34 * time + s)
+      line(s * 1.36, 1.18, 4.84, s * 3.89, -1.85, z + 1, 0.112, oak)
+      line(s * 3.15, -0.98, 4.84 + (z - 3.84) * 0.7, s * 3.89, -1.85, z + 1, 0.33, wood)
+      B(s * 2.31, 0.68, 5.51, 0.21, 0.9, 0.22, wood)
+      for (let l = 0; l < 4; l++) B(s * 2.31, 0.84 + 0.061 * l, 5.51, 0.254, 0.045, 0.268, rope)
+      let ox = s * 2.86,
+        oy = 0.82,
+        oz = 2.22
+      for (let j = 1; j <= 9; j++) {
+        let q = j / 9,
+          x = s * (2.86 * (1 - q) + 0.091 * sin(PI * q) * weather * sin(4 * time)),
+          y = 0.82 + q * 6.32,
+          z = 2.22 - q * 3.22
+        line(ox, oy, oz, x, y, z, 0.041, rope)
+        ox = x
+        oy = y
+        oz = z
+      }
+      for (let j = 0; j < 10; j++) B(s * 2.86, 0.288 + 0.033 * j, 2.22, 0.19, 0.021, 0.17, rope)
+      line(0, 6.12, -1, s * 2.86, 0.62, -2.61, 0.045, rope)
+      for (let j = 0; j < 11; j++) {
+        let z = -4.5 + j * 0.87
+        B(
+          s * (3.12 - 2.69 * (abs(z) / 7.7) ** 4 - 0.095),
+          0.62 + 0.66 * (abs(z) / 7.7) ** 4,
+          z,
+          0.084,
+          0.085,
+          0.081,
+          0x563529,
+        )
+        if (weather > 0.1) {
+          let q = (time * 0.49 + r(j)) % 1
+          B(
+            s * (2.39 - q * 0.83),
+            byId.deck.height(0, z) + 0.018,
+            z,
+            0.35 + 0.42 * q,
+            0.016,
+            0.055 + q * 0.17,
+            0x677076,
+            0,
+            0,
+            0,
+            0,
+          )
+        }
+      }
+    }
+    for (let j = 0; j < 9; j++) {
+      B(0, 0.775 + j * 0.038, -1, 0.337, 0.029, 0.337, rope)
+      B(-2 + 0.16 * (j % 3), 0.06 + j * 0.076, 2.439, 0.49, 0.038, 0.036, oak)
+    }
+    if (id === 'deck') {
+      actors[2].job = calm ? 'row' : sin(time * 1.42) > 0.5 ? 'call' : 'row'
+      actors[2].a = 0.13
+      if (calm) {
+        actors[0].job = 'repair'
+        actors[1].job = 'brace'
+      }
+    }
+  }
+
+  setup.lots = () => setup.deck()
   setup.deck = () => {
     solid(0, -1, 0.49, 0.5)
     solid(-2, 2, 0.97, 0.97)
@@ -1121,6 +1456,13 @@ scripts.jonah = [
     solid(-1.65, 4, 1.29, 1.26)
     solid(-2.61, -2, 0.52, 0.52)
     solid(2.6, 1.9, 0.52, 0.52)
+    for (let side of eachSide) solid(2.31 * side, 5.51, 0.33, 0.41)
+    if (zone.id === 'lots') {
+      solid(0, 0.14, 0.81, 0.94)
+      for (let side of eachSide) solid(2 * side, 1, 0.98, 1.05)
+      return
+    }
+
     citizen(2, -1.96, 0.18, -PI / 2).r = 0.74
     citizen(7, 1.95, 0.36, PI / 2).r = 0.74
     citizen(4, 1.65, 4.42, PI, 'call')
@@ -1136,15 +1478,24 @@ scripts.jonah = [
       ],
       1.72,
     )
+    if (zone.id === 'sail') citizen(0, -1.83, -2.82, 0.33, '')
     loose(0.98, 2.91, 0.307, 'box')
   }
   function squall(t, id) {
-    weather = id === 'still' ? 1 - S((t - 4.27) / 0.64) : 1
+    weather =
+      id === 'still'
+        ? 1 - S((t - 4.27) / 0.64)
+        : zone.id === 'sail'
+          ? 0.03
+          : id === 'deck' && playing
+            ? S(t / 8)
+            : 1
     night = 0.39 * weather
     water = -1.52 + 0.198 * sin(time * 2) * weather
     roll = wave * (0.18 + 0.82 * weather)
     fog = 63 - weather * 28
     hull(0, 0, 0, 0, 1, weather)
+    nautical(t, id)
     for (let s of eachSide) {
       if (s > 0)
         for (let j = 0; j < 3; j++)
@@ -1163,12 +1514,17 @@ scripts.jonah = [
         let p = (n) => [7 + r(n) * 2.12, 14 - 1.82 * n, -19]
         line(...p(j), ...p(j + 1), 0.093, white, 1)
       }
-    if (id === 'deck') {
+    if (id === 'deck' && (zone.id === 'sail' || t < 7.2)) {
+      if (zone.id !== 'sail') {
+        actors[0].job = 'brace'
+        actors[1].job = 'call'
+      }
+    } else if (id === 'deck') {
       for (let b of actors.slice(0, 2)) {
         let sign = Math.sign(b.x),
           v = (clock + (sign > 0 ? 2.77 : 0)) % 6
         let q = S((v - 1.02) / 0.61)
-        b.job = v < 1.63 ? 'throw' : v < 2.56 ? 'brace' : v < 4.4 ? 'call' : 'lift'
+        b.job = v < 1.63 ? 'throw' : v < 2.56 ? 'brace' : v < 4.4 ? (sign > 0 ? 'call' : 'pray') : 'lift'
         b.a = sign * (PI / 2 + PI * (S((v - 2.28) / 1.07) - S((v - 4.92) / 1.08)))
         // The next load is raised at the inboard side of the sailor.
         b.phase = v > 4.4 ? -0.76 * (1 - S((v - 4.4) / 0.55)) : q
@@ -1191,7 +1547,7 @@ scripts.jonah = [
     } else if (id === 'lots') {
       figure(0, 0, 0.14, 0, 0, 'tell')
       for (let s of eachSide) {
-        let move = S((t - 28) / 1.32),
+        let move = S((t - 49.5) / 1.32),
           m = 1.1 + move * 0.9
         figure(
           s * m,
@@ -1199,11 +1555,11 @@ scripts.jonah = [
           1,
           (s * PI) / 2 + (1 - move) * PI,
           s + 3,
-          t > 29 ? 'row' : 'tell',
+          t > 50 ? 'row' : 'tell',
           move,
           move > 0 && move < 1 ? 1 : 0,
         )
-        if (t > 29) {
+        if (t > 50) {
           let h = 1.04 + 0.13 * sin(time * 2.65)
           line(
             s * (2.33 + 0.18 * cos(time * 2.65)),
@@ -1236,7 +1592,20 @@ scripts.jonah = [
       let u = cl((t - 2.95) / 1.48)
       if (u < 1)
         figure(1.95 + 3.26 * u, 0.64 * S((t - 1.6) / 1.35) + u * 3.06 - u * u * 6.92, 1, PI / 2, 0, 'brace')
-      for (let s of eachSide) figure(1.92, 0, 1 + s * 0.71, PI / 2, 3 + s, t < 5 ? 'brace' : 'pray')
+      for (let s of eachSide) figure(1.92, 0, 1 + s * 0.87, PI / 2, 3 + s, t < 5 ? 'brace' : 'pray')
+      if (u > 0.78 && t < 5.24)
+        for (let j = 0; j < 48; j++) {
+          let q = cl((t - 4.1 - r(j) * 0.27) / 0.81)
+          B(
+            4.83 + q * 1.43 * sin(j),
+            water + sin(PI * q) * r(j + 0.12) * 1.79,
+            1 + 1.6 * q * cos(j),
+            0.114,
+            0.176,
+            0.129,
+            white,
+          )
+        }
     }
   }
   byId.hold.notes.push(
@@ -1263,6 +1632,9 @@ scripts.jonah = [
     }
     solid(0.48, -3.24, 1.07, 2.11)
     solid(-1.47, 4.34, 1.26, 1.33)
+    solid(2.11, 4.42, 0.89, 0.68)
+    solid(-1.9, -4.62, 1.66, 0.84)
+    for (let s of eachSide) for (let n = 0; n < 5; n++) solid(2.39 * s, 4.82 - 2.27 * n, 0.48, 0.17)
     loose(0.9, 1, 0.25, 'jar')
     loose(-1.21, 0.38, 0.303, 'roll')
   }
@@ -1271,6 +1643,24 @@ scripts.jonah = [
     weather = 0.77
     roll = wave * 0.75
     room(6, 11.3)
+    for (let s of eachSide) {
+      for (let n = 0; n < 5; n++) {
+        const z = 4.82 - 2.27 * n
+        B(s * 2.38, 1.07, z, 0.234, 2.17, 0.113, wood, 0.04 * s, 0, -0.19 * s)
+        line(s * 2.65, 1.68, z, s * 1.84, 2.77, z, 0.169, oak)
+      }
+      if (s > 0)
+        for (let i = 0; i < 7; i++)
+          B(s * (1.98 + i * 0.105), 0.943, -3, 0.107, 0.18, 0.72, i % 2 ? white : clay)
+    }
+    for (let i = 0; i < 13; i++)
+      B(2.11, 0.16 + i * 0.081, 4.42, 0.823, 0.076, 0.582, i % 4 === 0 ? 0xc38652 : 0x73684f)
+    basket(2.11, 1.176, 4.42, 0.68, 0xb98542)
+    jar(-2.28, 0, -4.59, 1.11)
+    jar(-1.47, 0, -4.7, 0.86)
+    for (let k = 0; k < 8; k++)
+      line(-2.8, 2.29, -3.78 + k * 0.035, -1.22, 2.36, -4.84 + k * 0.045, 0.026, rope)
+
     fog = 16
     for (let j = 0; j < 12; j++) B(0, 0.124 + j * 0.239, -5.51, 5.61, 0.217, 0.092, j % 2 ? wood : 0x784327)
     for (let s of eachSide) {
@@ -1344,7 +1734,39 @@ scripts.jonah = [
         1,
       )
     }
-    if (v < 0.59) figure(0, max(-0.56, 5.61 - t * 0.68), 0, 0.8, 0, 'brace')
+    if (v < 0.52) {
+      let y = max(-0.54, 5.61 - t * 0.68)
+      figure(0, y, 0, 0.8 + 0.19 * sin(time), 0, 'brace')
+      for (let j = 0; j < 12; j++)
+        B(
+          -0.14 - 0.054 * j,
+          y + 0.7 + j * 0.061 + 0.12 * sin(time * 2.7 + j * 0.41),
+          -0.08 - 0.054 * j,
+          0.32,
+          0.115,
+          0.12,
+          0x904034,
+          0.7,
+          0.21,
+        )
+    }
+    for (let i = 0; i < 120; i++) {
+      let u = r(i),
+        f = (time * 0.175 + u) % 1
+      B(
+        -1 + 1.6 * r(i + 0.5) + sin(4 * u + time + f) * 0.39,
+        -1 + f * 10,
+        0.58 * cos(u * 21),
+        0.029,
+        0.056,
+        0.031,
+        0x8acfdc,
+        0,
+        0,
+        0,
+        1,
+      )
+    }
     for (let j = 0; j < 20; j++) {
       let a = (t * 1.76 + j * 0.36) % 33
       fish(
@@ -1418,11 +1840,43 @@ scripts.jonah = [
     solid(-2.39, -1, 0.76, 1.16)
   }
   function cavern(t, id) {
+    if (id === 'prayer' && cap === 2) {
+      water = -0.71
+      weather = 1
+      night = 0.46
+      fog = 35
+      hull(1, 0.15, -7, -0.28, 0.79, 1, false)
+      for (let i = 0; i < 136; i++)
+        B(r(i) * 12 - 6, 1.7 - ((time * 4 + r(i) * 4) % 3), r(i + 7) * 5, 0.058, 0.094, 0.069, 0x7aacc1)
+      return
+    }
+    if (id === 'prayer' && (cap === 4 || cap === 5)) {
+      deep(6.7)
+      for (let j = 0; j < 20; j++)
+        for (let q = 0; q < 16; q++) {
+          let v = 0.18 * sin(time * 1.33 + q * 0.17 + j)
+          B(
+            r(j) * 9 - 4.5 + v,
+            -1.79 + 0.201 * q,
+            -1.2 + 1.23 * sin(j) - v,
+            0.083,
+            0.231,
+            0.081,
+            0x408978,
+            0,
+            0,
+            v,
+          )
+        }
+      return
+    }
     inside = 1
     fog = 15
     night = 0.78
-    const beat = id === 'prayer' ? sin((t / 56) * T * 3) : 0.13 + 0.14 * sin(time * 0.8)
+    const beat = id === 'prayer' ? sin((t / 60) * T * 3) : 0.13 + 0.14 * sin(time * 0.8)
     tint = 0.53 + 0.36 * beat
+    night = 0.7 - 0.16 * beat - 0.24 * S((t - 42) / 17)
+    if (id === 'prayer' && cap >= 6) lights.push(-1.3, 1.24, -3.65)
     lights.push(0.63, 2 + beat, -2, -1.44, 1.4, 3)
     ground(11, 21, 0, 0x40304a)
     for (let j = -10; j <= 10; j++) {
@@ -1482,7 +1936,7 @@ scripts.jonah = [
       )
     figure(0, 0, -3, 0.13, 0, 'pray')
   }
-  byId.beach.bounds = [-14.4, 14.4, -7.22, 15.7]
+  byId.beach.bounds = [-12.12, 12.12, -7.22, 15.7]
   byId.beach.notes.push(
     [
       8,
@@ -1521,6 +1975,29 @@ scripts.jonah = [
       line(-5.4, 0.14, -6, -5.7, 0.45, -6.19, 0.114, wood)
     })
     solid(0, -5, 0.82, 0.87)
+  }
+  function crossing(t) {
+    fog = 75
+    sun = 0.13 + 0.63 * sin(t * 0.183)
+    ground(85, 92, -14, 0xc0985a)
+    hills(51, -2)
+    for (let j = 0; j < 70; j++) {
+      let z = 9 - j * 0.68
+      B(0, 0.002, z, 3.8 + r(j) * 0.35, 0.021, 0.7, 0xd4ac70)
+      for (let side of eachSide) {
+        let x = side * (3 + r(j + 1) * 6)
+        if (j % 2) bush(x, z, 0.67 + 0.77 * r(j))
+        if (j % 9 === 0) palm(x * 1.41, z, 0.75 + r(j) * 0.64)
+        if (j % 3 === 0) B(1.7 * side, 0.06, z, 0.17, 0.13, 0.32, 0xc4835c)
+        if (j % 4 === 0)
+          for (let q = 0; q < 5; q++)
+            B(x * 2 + q * side, 0.56 + q * 1.5, z, 6 - q * 0.44, 1.69, 5, 0xb3744c + q * 0x050405)
+      }
+    }
+    gates(-36)
+    figure(0, 0.017, -t * 1.22, PI, 0, '', t * 1.22, 1)
+    for (let j = 0; j < 6; j++)
+      bird(9 - j * 2.81 + sin(time) * 0.83, 6 + r(j) * 1.62, -10 - (time % 18), 0x564f52, 0.72)
   }
   function beach(t) {
     ground(52, 29, 7, 0xefbf83)
@@ -1578,7 +2055,39 @@ scripts.jonah = [
           0.37 * sin(q * 3),
         )
     }
-    figure(0, 0, -5, 0, 0, t < 6 ? 'pray' : '')
+    if (t < 6) {
+      whale(4.41 + 4 * S(t / 6), -0.93 - 1.41 * S((t - 2) / 4), -12.31 - 7 * S(t / 6), 0.83)
+      for (let j = 0; j < 136; j++) {
+        let u = cl((t - 1.13 - r(j) * 0.64) / 1.82)
+        if (u > 0 && u < 1)
+          B(
+            -0.7 + u * 1.8 * sin(j),
+            0.25 + 3 * r(j) * sin(u * PI),
+            -10.7 + 5.73 * u,
+            0.12,
+            0.17,
+            0.125,
+            0x99deea,
+          )
+      }
+    }
+    for (let j = 0; j < 23; j++) {
+      let w = 1.22 + sin(j * 0.37 + time * 1.34) * 0.23
+      B(-13.2 + j * 1.2, 0.006, -7 + w * 0.5, 1.23, 0.019, w, 0xb58860)
+      for (let i = 0; i < 5; i++)
+        B(-13.65 + j * 1.2 + i * 0.24, 0.021, -7 + w * 0.87, 0.24, 0.012, 0.05, 0xe3bc88)
+    }
+    if (t > 1.41) {
+      let q = cl((t - 1.41) / 1.95)
+      figure(
+        -0.61 * (1 - q),
+        -0.39 + 0.42 * S((q - 0.47) / 0.37),
+        -10.51 + q * 5.51,
+        0,
+        0,
+        t < 8 ? 'pray' : '',
+      )
+    }
   }
   function gates(z) {
     for (let i = -5; i <= 5; i++) house(i * 4.8, z - 5, 1.19, 4 + r(i) * 4)
@@ -1633,6 +2142,7 @@ scripts.jonah = [
     ],
   )
   setup.city = () => {
+    courtyard()
     for (let s of eachSide) {
       for (let j = 0; j < 5; j++)
         prop(s * 15.25, -8 + 5.33 * j, 4.56, 4.19, () => house(s * 15.25, -8 + 5.33 * j, 1.14, 4 + r(j) * 4))
@@ -1664,10 +2174,18 @@ scripts.jonah = [
           B(9 + s * 2.33, h, -3, 0.11, 0.14, 3, wood)
         }
       }
-      for (let i = -1; i <= 1; i++) animal(9 + i * 1.42, -3, sin(time * 0.4 + i) * 0.3, i === 0 ? 2 : 0, 0.74)
+      for (let i = -1; i <= 1; i++) {
+        let x = 9 + i * 1.42,
+          a = sin(time * 0.4 + i) * 0.3
+        animal(x, -3, a, i === 0 ? 2 : 0, 0.74)
+        if (zone.id === 'decree' && elapsed > 9) {
+          B(x, 0.884, -3, 0.62, 0.089, 1.03, 0x967454, a)
+          for (let s of eachSide) B(x + s * 0.29, 0.68, -3, 0.09, 0.43, 0.84, 0x947055, a)
+        }
+      }
     })
     solid(0, -2, 0.81, 1)
-    solid(2, -6.19, 1.48, 1.71)
+    solid(2, -6.02, 1.54, 2.61)
     for (let j = 0; j < 8; j++) {
       let s = j % 2 ? 1 : -1
       citizen(j + 1, s * (1.84 + r(j) * 1.76), j * 1.69, 0.13 + PI + 0.23 * s, 'pray')
@@ -1691,28 +2209,28 @@ scripts.jonah = [
     citizen(
       28,
       5.21,
-      -4.3,
+      -2.92,
       0,
       '',
       [
         [5.21, 10.36, 2, PI],
-        [5.21, -4.3, 1.42, 0],
+        [5.21, -2.92, 1.42, 0],
       ],
       1.18,
     )
     citizen(
       29,
-      9.57,
+      10.09,
       9.21,
       PI,
       '',
       [
-        [9.57, 1.11, 0.7, -1.57],
-        [9.57, 9.21, 0.8, 0],
+        [10.09, 1.11, 0.7, -1.57],
+        [10.09, 9.21, 0.8, 0],
       ],
       1.24,
     )
-    citizen(30, 8.1, 10.62, PI, 'pray')
+    citizen(30, 8.1, 11.9, PI, 'pray')
   }
   function loom(x, z) {
     for (let s of eachSide) {
@@ -1743,27 +2261,120 @@ scripts.jonah = [
     B(x, 0.28, z, 1.38, 0.05, 1.33, 0x356680)
     for (let s of eachSide) B(x + 0.85 * s, 1.43, z, 0.13, 2.8, 0.16, wood)
     B(x, 2.77, z, 2.07, 0.15, 0.19, oak)
-    line(x, 2.74, z, x + 0.08 * sin(time), 1.35, z, 0.038, rope)
-    B(x + 0.08 * sin(time), 1.28, z, 0.39, 0.45, 0.42, wood)
+    let closed = zone?.id === 'decree' || (zone?.id === 'city' && elapsed > 8),
+      y = closed ? 1.77 : 1.04 + 0.54 * sin(time * 1.1),
+      sway = closed ? 0 : 0.087 * sin(time)
+    line(x, 2.74, z, x + sway, y + 0.14, z, 0.038, rope)
+    B(x + sway, y, z, 0.39, 0.45, 0.42, wood)
+    if (closed) for (let i = 0; i < 8; i++) B(x - 0.79 + i * 0.226, 0.896, z, 0.216, 0.074, 1.61, oak)
+  }
+  function courtyard() {
+    for (let s of eachSide) {
+      for (let j = 0; j < 2; j++) {
+        const x = 2 + s * 2.88,
+          z = -4.48 - j * 3.86
+        prop(x, z, 0.64, 0.64, () => {
+          B(x, 1.98, z, 0.48, 4, 0.48, lightStone)
+          for (let k = 0; k < 6; k++) B(x, 0.27 + k * 0.6, z, 0.53, 0.071, 0.53, k % 3 ? blue : rope)
+          B(x, 0.23, z, 0.67, 0.46, 0.67, sand)
+          for (let k = 0; k < 4; k++)
+            B(x, 3.54 + 0.14 * k, z, 0.58 + 0.13 * k, 0.143, 0.58 + 0.13 * k, k % 2 ? indigo : gold)
+        })
+      }
+    }
+    scenery.push(() => {
+      for (let j = 0; j < 15; j++) B(-1.41 + 0.49 * j, 4.11, -6.43, 0.48, 0.21, 5.08, j % 2 ? wood : oak)
+      B(2, 4.48, -4.01, 7.36, 0.62, 0.27, indigo)
+      for (let j = 0; j < 19; j++) {
+        let x = -1.42 + 0.38 * j
+        B(x, 4.48, -3.85, 0.21, 0.21, 0.058, j % 2 ? gold : white, 0, 0, 0.785)
+        if (j % 2) B(x, 4.98, -4.12, 0.42, 0.41, 0.42, sand)
+      }
+      for (let s of eachSide)
+        for (let k = 0; k < 9; k++)
+          B(2 + 1.6 * s, 0.11 + 0.37 * k, -8.63, 0.88, 0.36, 0.19, k % 3 ? 0x85352e : rope)
+      for (let j = 0; j < 25; j++) B(2, 0.03, -5.24 + 0.173 * j, 1.73, 0.039, 0.174, j % 4 ? 0x933f47 : rope)
+      for (let side of eachSide) {
+        B(2 + side * 0.78, 0.051, -3.18, 0.098, 0.021, 4.19, gold)
+        B(2 + side * 1.6, 3.24, -8.63, 1.12, 0.104, 0.24, oak)
+        line(2 + side * 2.88, 3.86, -4.46, 2 + side * 2.88, 2.52, -4.46, 0.045, rope)
+      }
+    })
+    for (let side of eachSide) solid(2 + side * 1.6, -8.63, 1, 0.21)
+    citizen(32, -1.62, -5.54, 0.3, 'guard')
+    citizen(33, 4.02, -4.92, -0.38, 'guard')
+    citizen(19, 3.53, -6.84, -1.18, 'tell')
+    citizen(26, 0.66, -6.27, 1.27, 'call')
+    citizen(15, 9.3, -0.67, PI, 'tell')
+    booth(-6.49, 1.03, indigo, 0)
+    booth(7.59, 10.05, 0xaa5942, 1)
+    citizen(17, -6.21, 3.28, PI, 'tell')
+    citizen(22, 8.52, 8.05, 0, 'tell')
+    citizen(27, -7.18, 7.05, -0.28, 'water')
+    citizen(10, 11.02, 4.24, -1.43, 'tell')
+    for (let j = 0; j < 7; j++) {
+      let x = 11.6 + 0.16 * sin(j)
+      pack(x, 10.96 + j * 0.88, j % 2 ? 'jar' : 'basket', 0.78)
+    }
   }
   function city(t) {
+    const pre = zone.id === 'streets',
+      royal = zone.id === 'decree',
+      word = royal ? 100 : pre ? -1 : t
     ground(59, 63)
     gates(-12.4)
-    sun = 0.74
+    sun = pre ? 0.41 : royal ? 0.3 : 0.69
     tracks(-10, 52, 1)
     for (let q = 0; q < 4; q++)
       for (let i = -14; i <= 14; i++) B(i * 0.81, 0.008, 2.63 * q - 3.4, 0.791, 0.021, 0.5, lightStone)
     for (let i = -3; i <= 3; i++) house(i * 4.86, 23, 1.2, 4 + r(i) * 3.5)
-    figure(0, 0, -2, 0, 0, 'tell')
-    for (let a of actors) if (a.i <= 8) a.job = t > 8 + a.i * 0.21 ? 'pray' : ''
-    B(2, 0.61, -6.76, 1.35, 1.22, 0.72, wood)
-    B(2, 1.72, -7.15, 1.38, 1.72, 0.22, indigo)
-    for (let s of eachSide) B(2 + s * 0.65, 1.02, -6.77, 0.16, 2.11, 0.94, gold)
-    figure(2, 0.02, -5.77, 0, 18, t > 17 ? 'sit' : 'tell', 0, 0, 0, t > 17)
-    if (t > 17)
+    figure(0, 0, -2, 0, 0, pre ? '' : royal ? '' : 'tell')
+    for (let a of actors) {
+      if (a.path.length) continue
+      if (a.base === undefined) {
+        a.base = a.job
+        a.initialA = a.a
+      }
+      let listen = cl((word - 0.21 * a.i) / 1.84),
+        changed = word > 7.23 + a.i * 0.194
+      if (a.i === 32 || a.i === 33 || a.i === 26 || a.i === 19) {
+        a.job = royal ? (t > 6 ? (a.i === 26 ? 'call' : 'pray') : a.base) : a.base
+        continue
+      }
+      let da = atan2(-a.x, -2 - a.z) - a.initialA
+      a.a = a.initialA + atan2(sin(da), cos(da)) * S(listen)
+      a.job = changed ? 'pray' : listen > 0.45 ? '' : a.base === 'pray' ? (a.i % 2 ? 'tell' : '') : a.base
+    }
+    const rising = royal ? S((t - 0.8) / 1.65) : 0,
+      stripped = royal && t > 3.64,
+      ash = royal && t > 5.84
+    B(2, 0.31, -6.8, 1.35, 0.62, 0.84, wood)
+    B(2, 1.16, -7.16, 1.38, 1.72, 0.22, indigo)
+    for (let s of eachSide) B(2 + s * 0.65, 0.64, -6.77, 0.16, 1.31, 0.94, gold)
+    for (let j = 0; j < 7; j++) B(1.46 + j * 0.18, 1.85, -7.03, 0.12, 0.12, 0.09, gold, 0, 0, 0.785)
+    for (let q = 0; q < 4; q++) B(2, 0.59 - 0.11 * q, -6.22 + 0.134 * q, 1.23, 0.12, 0.14, wood)
+    figure(
+      2,
+      0.65 - 0.594 * rising,
+      -6.67 + rising * 1.39,
+      0,
+      18,
+      ash ? 'sit' : rising < 0.5 ? 'sit' : 'tell',
+      rising * 1.39,
+      rising > 0 && rising < 1 ? 1 : 0,
+      0,
+      stripped,
+    )
+    if (stripped) {
+      for (let j = 0; j < 6; j++)
+        B(2, 0.67 + j * 0.043, -6.78, 0.85, 0.047, 0.55, j % 2 ? 0xa64449 : rope, 0.07 * j)
       for (let j = 0; j < 37; j++)
-        B(1.43 + r(j) * 1.16, 0.031, -6.25 + r(j + 0.6), 0.174, 0.066, 0.148, 0x76665e, j)
+        B(1.43 + r(j) * 1.16, 0.061, -5.71 + r(j + 0.6), 0.174, 0.066, 0.148, 0x76665e, j)
+    }
+    if (!pre && !royal && t < 12)
+      for (let j = 0; j < 5; j++) bird(14 - t * 1.86 + j, 5 + r(j) * 2, 2 * j, 0x734937, 0.6)
   }
+
   byId.shelter.notes.push(
     [
       -5,
@@ -1809,18 +2420,31 @@ scripts.jonah = [
       for (let q of eachSide) solid(1.46 * s, -2 + q * 1.14, 0.2, 0.2)
       for (let j = 0; j < 7; j++) stone(s * (6.47 + r(j) * 1.6), j * 2.33 - 4, 0.73 + r(j))
     }
-    if (zone.id === 'vine') solid(-1, -2, 0.23, 0.25)
+    if (zone.id === 'vine' || zone.id === 'answer') solid(-1, -2, 0.23, 0.25)
     prop(-4.53, 4, 1.56, 1, () => {
       for (let j = 0; j < 8; j++) B(-4.52, 0.071 + j * 0.03, 4 + j * 0.051, 1.45, 0.09, 0.124, oak, j * 0.05)
     })
   }
   byId.vine.ceiling = byId.shelter.ceiling = 1.89
   function overlook(t, id) {
+    if (zone.id === 'answer') t += 32
     const vine = id === 'vine',
       dry = vine ? S((t - 10) / 5) : 0
     ground(77, 65, 0, 0xc1894e)
     hills(51, -1)
     gates(-21)
+    fog = 91
+    for (let j = 0; j < 4; j++)
+      for (let i = -6; i <= 6; i++) {
+        const x = i * 4.49 + r(i) * 0.83
+        B(x, 2.6, -28 - j * 4.29, 4.21, 6.1 + 2.6 * j + 3 * r(i + j), 4.1, j % 2 ? sand : lightStone)
+      }
+    for (let j = 0; j < 12; j++) {
+      let x = -5.87 + 1.07 * j,
+        z = -10.64 - r(j) * 2.12
+      if (j % 2 === 0) figure(x, 0, z, PI * 0.21, 14 + j, 'tell', 0, 0, 0, true)
+      else animal(x, z, 0.17, 0, 0.54)
+    }
     for (let s of eachSide) {
       for (let j = 0; j < 5; j++) {
         house(s * (4.24 + j * 4.74), -15 - r(j) * 2, 1.12, 3 + r(j) * 3.1)
@@ -1830,7 +2454,7 @@ scripts.jonah = [
       B(1.46 * s, 2.12, -2, 0.16, 0.12, 2.89, oak)
       for (let j = 0; j < 16; j++) bush(s * (3.74 + r(j) * 2.19), r(j + 12) * 15 - 4, 0.63, 0x92763f)
     }
-    for (let j = 0; j < 18; j++) {
+    for (let j = 0; j < (id === 'shelter' && playing ? floor(S((t - 32) / 6) * 18) : 18); j++) {
       B(0, 2.23, -3.32 + j * 0.153, 3.4, 0.11, 0.123, j % 2 ? wood : rope, r(j) * 0.03)
       if (j % 2) B(j * 0.19 - 1.72, 2.31, -2, 0.078, 0.09, 2.94, wood)
     }
@@ -1888,7 +2512,7 @@ scripts.jonah = [
       )
   }
   function model(name) {
-    if (/Вид на|Город вдали|Площадь|через город/.test(name)) {
+    if (/Вид на|Город вдали|Площадь|через город|Царский двор/.test(name)) {
       group(0, 0, 0, 0, () => gates(0), 0.078)
       B(0, -0.041, -0.15, 3.54, 0.08, 1.01, sand)
       return [0.33, 2.95]
@@ -1940,6 +2564,14 @@ scripts.jonah = [
       return [0.72, 3.32]
     }
 
+    if (/Путник|борта|молитва/i.test(name)) {
+      figure(0, 0, 0, 0, name.startsWith('Путник') ? 0 : 7, 'tell')
+      return [0.94, 3.8]
+    }
+    if (/Судно|Рулевое|грести/.test(name)) {
+      hull(0, 0, 0, 0.7, 0.15, 0, false)
+      return [0.36, 4.38]
+    }
     if (/прилавок/.test(name)) {
       net(0, 0, 0, 1.5)
       fish(0.18, 0.19, 0, 1.36, 0.3)
@@ -1959,7 +2591,16 @@ scripts.jonah = [
       basket(0, 0, 0, 1, 0xc74431)
       return [0.31, 1.97]
     }
-    if (/Колодец/.test(name)) {
+    if (/Склад/.test(name)) {
+      crate(-0.44, 0, 0)
+      jar(0.41, 0, 0)
+      return [0.46, 2.36]
+    }
+    if (/террасы/.test(name)) {
+      hull(0, 0, 0, 0.47, 0.16, 0, false)
+      return [0.49, 4.11]
+    }
+    if (/Колодец|колодца/.test(name)) {
       well(0, 0)
       return [1.32, 5.87]
     }
@@ -1971,7 +2612,11 @@ scripts.jonah = [
       animal(0, 0, 0, 0, 0.8)
       return [0.58, 3.62]
     }
-    if (/лавка|Сосуды|круг/.test(name)) {
+    if (/Свёртки/.test(name)) {
+      for (let i = 0; i < 12; i++) B(0, 0.13 + i * 0.058, 0, 0.86, 0.053, 0.59, i % 3 ? 0x5c6e7c : rope)
+      return [0.43, 2.3]
+    }
+    if (/лавка|Сосуды|круг|сосудах/.test(name)) {
       jar(0, 0, 0)
       return [0.46, 2.14]
     }
@@ -2013,9 +2658,59 @@ scripts.jonah = [
     }
     return null
   }
+  K.extend(scripts.jonah, sim)
+  byId.prayer.shots[2] = [7, '2:4', [2.3, 1.08, 4, 0, 1, -7], [-2, 0.31, 1, 1, 1, -7]]
+  byId.prayer.shots[4] = [7, '2:6', [-2, 2, 6, 0, 0.67, 0], [1, 0.21, 4, 0, 0.76, 0]]
+  byId.prayer.shots[5] = [7, '2:7', [1, 0.21, 4, 0, 0.76, 0], [2, -1, 6, 0, 1.41, 0]]
+  byId.beach.shots[0] = [7, '2:11', [-4, 1.22, -2, 0, 0.28, -10], [-3, 1.37, -2, 0, 0.72, -5]]
+  byId.hold.notes.push(
+    [
+      2.11,
+      4.42,
+      'Свёртки ткани',
+      '1:5',
+      'Сравните лежащую ровно ткань с катящимся по полу деревянным грузом. При качке хорошо видна разница между закреплёнными и свободными вещами.',
+    ],
+    [
+      -1.9,
+      -4.65,
+      'Вода в сосудах',
+      '1:5',
+      'Сосуды у переборки стоят устойчиво. Попробуйте осторожно толкнуть одиночный сосуд в проходе.',
+    ],
+  )
+  byId.port.notes.push(
+    [
+      -7.1,
+      25,
+      'Двор у колодца',
+      '1:3',
+      'В городе и на корабле нужна вода. Сравните домашние сосуды с теми, что увидите в трюме.',
+    ],
+    [
+      -10.65,
+      21.64,
+      'Склад',
+      '1:5',
+      'В глубине склада лежат сосуды и ящики. Какие из этих предметов придётся удерживать верёвками?',
+    ],
+    [
+      9.99,
+      15.44,
+      'Вид с террасы',
+      '1:3',
+      'С террасы видны несколько судов. Идите к тому, у которого опущены сходни.',
+    ],
+  )
+  byId.port.shots[0][2] = [-5, 7.44, 26, 0, 1.2, 10]
+  byId.port.shots[0][3] = byId.port.shots[1][2] = [-0.75, 3.03, 16, 0, 1, 2]
+  byId.port.shots[1][3] = [-0.14, 2.01, 5, -2.9, 1, 0.05]
+
   landscapes.jonah = (id, t) => {
+    id = K.areas[id] || id
     if (age > 2.5) forming = false
     if (id === 'port') port(t)
+    else if (id === 'road') crossing(t)
     else if (['deck', 'lots', 'still'].includes(id)) squall(t, id)
     else if (id === 'hold' || id === 'wake') hold(t, id)
     else if (id === 'deep') deep(t)

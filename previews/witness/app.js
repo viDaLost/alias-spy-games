@@ -1,4 +1,6 @@
 const paths = {
+  folio: 'M5 3h14v18H5Q3 21 3 19V5Q3 3 5 3Zm2 0v18m4-18v9l2-2 2 2V3M4 17h15',
+  help: 'M12 2a10 10 0 1 1-0.01 0M9 9a3 3 0 1 1 4.7 2.45Q12 12.5 12 14m0 3v.2',
   back: 'M15 5l-7 7 7 7',
   next: 'M9 5l7 7-7 7',
   settings: 'M4 6h7m4 0h5M4 12h2m4 0h10M4 18h10m4 0h2M11 4v4M8 10v4m8 2v4',
@@ -36,6 +38,8 @@ const btn = (label, fn, ic = '', cls = '') =>
     '">' +
     icon(ic) +
     '</button>'
+let K,
+  viewportDirty = false
 let storeKey = 'witness.preview.v1',
   saved = {}
 try {
@@ -52,6 +56,8 @@ let prefs = (saved.settings = {
   controls: 'both',
   gfx: 'auto',
   read: false,
+  tips: 'on',
+  res: '1',
   high: false,
   ...saved.settings,
 })
@@ -84,7 +90,7 @@ let index = saved.last || 0,
   cap = -1,
   active = null,
   last = 0,
-  scale = 0.94,
+  scale = 1,
   since = 0,
   frameCount = 0,
   filter = 0,
@@ -111,6 +117,7 @@ function saveGame() {
   storeZones()
   if (mode === 'game' && scene) {
     let a = state()
+    if (scene.simulation) a.cargo = scene.simulation.cargo()
     Object.assign(a, { idx, px, pz, yaw, pitch, elapsed, playing, zoom })
     saved.last = index
   }
@@ -149,7 +156,12 @@ function closeModal() {
   $('popup').innerHTML = ''
   modal = false
   last = 0
+  if (mode === 'end' && !modal && index === 0 && scene) {
+    K.end()
+    return
+  }
   if (mode === 'game') {
+    since = frameCount = 0
     ac?.resume()
     if (playing && prefs.read) cap = -1
   }
@@ -179,7 +191,10 @@ function pref(k, v) {
   theme()
   if (bus[k]) bus[k].gain.value = v / 100
   if (mode === 'game') hud()
-  if (k === 'gfx') resize()
+  if (k === 'gfx' || k === 'res') {
+    resize()
+    if ($('resolution')) $('resolution').textContent = canvas.width + ' × ' + canvas.height
+  }
 }
 function settings(back = 'closeModal()') {
   let select = (k, name, values) =>
@@ -198,7 +213,22 @@ function settings(back = 'closeModal()') {
     'Настройки',
     select('theme', 'Тема', { light: 'Светлая', dark: 'Тёмная' }) +
       select('controls', 'Управление', { both: 'Комбинированное', gesture: 'Жесты', joy: 'Два джойстика' }) +
-      select('gfx', 'Графика', { auto: 'Авто', high: 'Высокая', eco: 'Экономия' }) +
+      select('gfx', 'Графика', {
+        auto: 'Авто',
+        eco: 'Экономичное',
+        medium: 'Среднее',
+        high: 'Высокое',
+        max: 'Максимальное',
+      }) +
+      select('res', 'Разрешение', { 0.7: '70 %', 0.85: '85 %', 1: '100 %', 1.25: '125 %', 1.5: '150 %' }) +
+      (mode === 'game'
+        ? '<small>Кадр <span id="resolution">' +
+          canvas.width +
+          ' × ' +
+          canvas.height +
+          '</span> пикселей</small>'
+        : '') +
+      (index === 0 ? select('tips', 'Подсказки', { on: 'Включены', off: 'Выключены' }) : '') +
       '<p class="hint">Ведите пальцем справа для обзора. Слева — ходьба. Касание земли задаёт маршрут, два пальца меняют масштаб. На компьютере — WASD, Q и E, мышь, колёсико, пробел и Esc.</p><h3>Звук</h3>' +
       Object.entries(channels)
         .map(
@@ -221,6 +251,17 @@ function settings(back = 'closeModal()') {
 const loading = {}
 async function loadStory(i, withText = false) {
   let id = stories[i][0]
+  if (i === 0 && !K)
+    await (loading.keeper ??= new Promise((resolve, reject) => {
+      let f = document.createElement('script')
+      f.src = 'keeper.js'
+      f.onload = resolve
+      f.onerror = () => {
+        delete loading.keeper
+        reject()
+      }
+      document.head.appendChild(f)
+    }))
   if (!scripts[id])
     await (loading[id] ??= new Promise((ok, bad) => {
       let s = document.createElement('script')
@@ -241,7 +282,11 @@ async function loadStory(i, withText = false) {
 function journalMenu() {
   let items = stories
     .map((s, i) =>
-      saved.history[s[0]]?.done || saved.notes[s[0]] ? btn(s[1], 'entry(' + i + ')', 'book') : '',
+      saved.history[s[0]]?.done ||
+      saved.notes[s[0]] ||
+      (i === 0 && Object.keys(saved.history.jonah?.keeper?.thoughts || {}).length)
+        ? btn(s[1], 'entry(' + i + ')', 'book')
+        : '',
     )
     .join('')
   sheet(
@@ -251,7 +296,26 @@ function journalMenu() {
       '</div>',
   )
 }
-function entry(i) {
+async function entry(i) {
+  if (i === 0 && saved.history.jonah?.keeper) {
+    await loadStory(0)
+    let a = saved.history.jonah.keeper
+    sheet(
+      'Мои размышления',
+      K.questions.map((t, j) => '<h3>' + t + '</h3><textarea id="q' + j + '"></textarea>').join(''),
+      'journalMenu()',
+    )
+    K.questions.forEach((v, j) => {
+      let o = $('q' + j)
+      o.value = j === 4 ? saved.notes.jonah || '' : a.thoughts[j] || ''
+      o.oninput = () => {
+        a.thoughts[j] = o.value
+        if (j === 4) saved.notes.jonah = o.value
+        persist()
+      }
+    })
+    return
+  }
   let s = stories[i]
   sheet(
     s[1],
@@ -382,6 +446,7 @@ async function menu(i = index, f = filter) {
     '</h2><p>' +
     story[3] +
     '</p></div><div class="row">' +
+    (a.done && index === 0 ? ib('Книга свидетеля', 'finishedBook()', 'book', 'glass') : '') +
     (a.seen.length ? ib('С начала', 'start(true)', 'repeat', 'glass') : '') +
     btn(
       a.done ? 'Пройти снова' : a.seen.length ? 'Продолжить' : 'Начать путь',
@@ -397,6 +462,19 @@ async function menu(i = index, f = filter) {
     toast('Не удалось загрузить сцену. Откройте карточку ещё раз.')
   }
 }
+async function finishedBook() {
+  const b = await loadStory(0, true)
+  if (index !== 0) return
+  book = b
+  seq = scripts.jonah
+  story = stories[0]
+  K.migrate(state())
+  idx = seq.length - 1
+  scene = seq[idx]
+  mode = 'end'
+  silent()
+  K.end()
+}
 function flip(d) {
   menu(sel[(sel.indexOf(index) + d + sel.length) % sel.length])
 }
@@ -410,6 +488,7 @@ async function start(fresh = false, replay = null) {
     return toast('Не удалось загрузить текст. Повторите попытку.')
   }
   if (ticket !== generation) return
+  if (mode === 'end') mode = 'menu'
   closeModal()
   book = b
   story = stories[index]
@@ -424,6 +503,16 @@ async function start(fresh = false, replay = null) {
   mode = 'game'
   resize()
   last = 0
+  if (index === 0) {
+    K.migrate(a)
+    if (fresh) {
+      const thoughts = K.data().thoughts
+      a.keeper = null
+      K.data().thoughts = thoughts
+      a.found = []
+      a.seen = []
+    }
+  }
   if (fresh) {
     a.zones = {}
     a.done = false
@@ -452,8 +541,10 @@ function gotoStage(n, resume = false) {
   playing = true
   cap = -1
   active = null
-  if (resume) ({ px, pz, yaw, pitch, elapsed, playing, zoom } = a)
+  if (resume && [a.px, a.pz, a.elapsed, a.yaw, a.pitch, a.zoom].every(Number.isFinite))
+    ({ px, pz, yaw, pitch, elapsed, playing, zoom } = a)
   scene.simulation?.enter(scene, resume)
+  if (index === 0) K.begin()
   delay = n === 0 && !resume ? 3.5 : 0
   age = resume ? 6 : 0
   shown = {}
@@ -466,6 +557,8 @@ function clipLength() {
   return scene.shots.reduce((a, s) => a + s[0], 0)
 }
 function skip() {
+  if (index === 0 && K.prayTick(true)) return
+  if (index === 0) K.record()
   delay = 0
   window.speechSynthesis?.cancel()
   elapsed = clipLength()
@@ -476,11 +569,16 @@ function skip() {
   age = max(age, 3)
   hud()
   saveGame()
+  if (index === 0 && idx === 0 && !K.data().welcome) {
+    K.data().welcome = true
+    K.welcome()
+  }
   if (!delay) canvas.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 420 })
 }
 function hud() {
   let right =
     '<div class="row">' +
+    (index === 0 ? ib('Книга свидетеля', 'K.open()', 'folio', 'glass') : '') +
     ib('Библия', 'openCurrent()', 'book', 'glass') +
     ib('Пауза', 'pauseGame()', 'pause', 'glass') +
     '</div>'
@@ -488,7 +586,9 @@ function hud() {
     '<div class="line hud">' +
     (playing
       ? '<span class="glass sceneName">' + scene.title + '</span>'
-      : '<button class="objective" onclick="guide()">' +
+      : '<button class="objective" onclick="' +
+        (index === 0 ? 'K.open()' : 'guide()') +
+        '">' +
         scene.title +
         '<small id="where"></small></button>') +
     right +
@@ -507,7 +607,7 @@ function hud() {
         '<button id="action" onclick="act()"></button>') +
     (delay
       ? '<div class="intro"><div class="book">' +
-        Array.from('ВначалебылоСлово')
+        Array.from(index === 0 ? 'И было слово Господне' : 'ВначалебылоСлово')
           .map(
             (l, i) =>
               '<i style="--delay:' + (i * 0.087 + 0.55) + 's;--x:' + (r(i) * 310 - 155) + 'px">' + l + '</i>',
@@ -519,9 +619,12 @@ function hud() {
         story[2] +
         '</span></div>'
       : '')
+  if (index === 0 && !playing && prefs.tips !== 'off')
+    $('tools')?.insertAdjacentHTML('beforeend', ib('Подсказка', 'K.hint()', 'help', 'glass'))
   cap = -1
 }
 function pauseGame() {
+  if (index === 0 && K.watching()) K.stop(false)
   sheet(
     'Путешествие',
     '<p>' +
@@ -533,7 +636,13 @@ function pauseGame() {
       '</p>' +
       btn('Продолжить', 'closeModal()', 'play', 'heroBtn') +
       '<div class="list">' +
-      (scene?.simulation && !playing ? btn('Что здесь осмотреть', 'localGuide()', 'compass') : '') +
+      (index === 0
+        ? btn('Книга свидетеля', 'K.open()', 'book') +
+          (!playing && prefs.tips !== 'off' ? btn('Подсказка', 'K.hint()', 'help') : '')
+        : '') +
+      (scene?.simulation && !playing && prefs.tips !== 'off'
+        ? btn('Что здесь осмотреть', 'localGuide()', 'compass')
+        : '') +
       btn('Сцены и открытия', 'chapters()', 'grid') +
       btn('Повторить сцену', 'replay(idx)', 'repeat') +
       btn('Читать отрывок', 'openCurrent()', 'book') +
@@ -576,11 +685,13 @@ function note(j, i = idx) {
   persist()
   sheet(
     n[2],
-    '<canvas id="objectView"></canvas><small>Поверните модель пальцем. Двойное касание меняет масштаб.</small><p class="hint">Комментарий к сцене</p><p>' +
+    (index === 0 ? '<small>' + (n[5] || 'Предмет') + ' · Добавлено в книгу</small>' : '') +
+      '<canvas id="objectView"></canvas><small>Поверните модель пальцем. Двойное касание меняет масштаб.</small><p class="hint">Комментарий к сцене</p><p>' +
       n[4] +
       '</p><blockquote>' +
       verse(book, n[3]) +
       '</blockquote>' +
+      (index === 0 ? btn('К задаче', 'K.open()', 'book', 'soft') : '') +
       btn(ref(n[3]), "reader(index,'" + n[3] + "')", 'book', 'soft'),
   )
   let out = $('objectView')
@@ -799,9 +910,11 @@ function finish() {
   saveGame()
   mode = 'end'
   silent()
+  if (index === 0) return K.end()
   reader(index, null, true)
 }
 function reflection() {
+  if (index === 0) return K.open(8)
   sheet(
     story[1],
     '<small>' +
@@ -873,7 +986,8 @@ function route(x, z, radius = 1) {
   if (!auto.length) centerGoal()
 }
 function centerGoal() {
-  yaw = atan2(scene.goal[0] - px, pz - scene.goal[1])
+  const g = index === 0 ? K.goal() : scene.goal
+  yaw = atan2(g[0] - px, pz - g[1])
   pitch = -0.103
   zoom = 66
 }
@@ -912,11 +1026,14 @@ function toggleCam() {
 }
 function act() {
   if (modal || playing || !scene) return
+  if (index === 0 && K.watching()) return K.stop(true)
+  if (index === 0 && (active === -1 || active === null)) return active === -1 ? K.task() : K.open()
   if (active === -1) {
     saveGame()
     gotoStage(idx + 1)
-  } else if (active !== null) note(active)
-  else guide()
+  } else if (active !== null) {
+    if (index !== 0 || !K.observe(active)) note(active)
+  } else guide()
 }
 function targets() {
   let [x, z, title] = scene.goal,
@@ -929,7 +1046,7 @@ function targets() {
       near = l
       active = i
     }
-    if (l < 6)
+    if (l < (index === 0 ? 2.45 : 6) && (index !== 0 || prefs.tips !== 'off'))
       for (let k = 0; k < 6; k++)
         B(
           a + 0.35 * cos(time + k),
@@ -945,20 +1062,21 @@ function targets() {
           1,
         )
   })
-  for (let k = 0; k < 12; k++)
-    B(
-      x + sin(k + time) * 0.4,
-      0.15 + ((time * 0.33 + k * 0.09) % 1.25),
-      z + 0.4 * cos(k + time),
-      0.051,
-      0.051,
-      0.051,
-      white,
-      0,
-      0,
-      0,
-      1,
-    )
+  if (index !== 0 || (!K.missing().length && d < 4 && prefs.tips !== 'off'))
+    for (let k = 0; k < 12; k++)
+      B(
+        x + sin(k + time) * 0.4,
+        0.15 + ((time * 0.33 + k * 0.09) % 1.25),
+        z + 0.4 * cos(k + time),
+        0.051,
+        0.051,
+        0.051,
+        white,
+        0,
+        0,
+        0,
+        1,
+      )
   if (findSpot !== null) {
     const [u, v, label] = scene.notes[findSpot]
     const dist = hypot(px - u, pz - v)
@@ -1038,8 +1156,8 @@ function move(dt) {
   }
   let moving = hypot(px - ox, pz - oz) > 0.001
   if (scene.simulation && auto.length && dt > 0 && hypot(px - ox, pz - oz) < dt * 0.1) {
-    const dest = auto[auto.length - 1]
-    route(dest[0], dest[1], 0.45)
+    const dest = findSpot !== null ? scene.notes[findSpot] : auto[auto.length - 1]
+    route(dest[0], dest[1], findSpot !== null ? 0.85 : 0.45)
   }
   if (moving) walkTime += dt * 9
   return moving
@@ -1057,6 +1175,7 @@ function movieCamera() {
     $('cap').innerHTML = '<b>' + (q ? ref(txt) : 'Рассказчик') + '</b>' + text
     $('cap').hidden = !text
     if (prefs.read && text) speak(text)
+    if (index === 0 && q && !K.data().events.includes(scene.id)) K.data().events.push(scene.id)
   }
   return view(b, c, a / len)
 }
@@ -1064,10 +1183,18 @@ function resize() {
   let w = canvas.clientWidth,
     h = canvas.clientHeight
   if (!w || !h || orbit) return
-  quality = prefs.gfx === 'high' ? 1.25 : prefs.gfx === 'eco' ? 0.55 : scale
-  let k = min(devicePixelRatio, 1.65, Math.sqrt(1500000 / w / h)) * quality
-  canvas.width = floor(w * k)
-  canvas.height = floor(h * k)
+  quality = { eco: 0.55, medium: 0.85, high: 1.16, max: 1.42 }[prefs.gfx] || scale
+  const cap = { eco: 650000, medium: 1300000, high: 2650000, max: 5200000 }[prefs.gfx] || 2100000
+  let k = min(
+    Math.sqrt(cap / w / h),
+    min(devicePixelRatio, prefs.gfx === 'max' ? 3 : 2) * quality * Number(prefs.res || 1),
+  )
+  const width = max(1, Math.round(w * k)),
+    height = max(1, Math.round(h * k))
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width
+    canvas.height = height
+  }
 }
 addEventListener('resize', resize)
 function inspectModel() {
@@ -1170,11 +1297,13 @@ function frame(now) {
   age += dt
   if (playing) {
     if (!delay) elapsed += dt
+    if (index === 0 && K.prayTick()) return
     if (elapsed >= clipLength()) {
       skip()
       return
     }
-  } else moving = move(dt)
+  } else if (index === 0 && K.watching()) K.focusShot(dt)
+  else moving = move(dt)
   scene.simulation?.step(dt)
   let cam = playing ? movieCamera() : null
   let y = (prefs.high ? scene.ceiling || 2.36 : 1.55) + 0.028 * sin(walkTime) + (scene.height?.(px, pz) || 0)
@@ -1184,12 +1313,9 @@ function frame(now) {
   forming = true
   landscapes[story[0]](scene.id, elapsed)
   motes(...focus, tint)
-  if (!playing) {
+  if (!playing && !(index === 0 && K.watching())) {
     targets()
-    if (scene.id === 'hold' && active === -1 && findSpot === null && hypot(px - 0.48, pz + 3.24) < 1.57) {
-      act()
-      return
-    }
+    if (index === 0) K.draw()
   }
   if (age < 2.2)
     for (let i = 0; i < 270; i++) {
@@ -1208,20 +1334,24 @@ function frame(now) {
         1,
       )
     }
-  if (['deck', 'lots', 'still', 'boat', 'squall', 'peace', 'awaken'].includes(scene.id) && !playing) {
+  if (['sail', 'deck', 'lots', 'still', 'boat', 'squall', 'peace', 'awaken'].includes(scene.id) && !playing) {
     let lift = sin(time * 1.72) * (0.017 + weather * 0.067)
     eye[1] += lift
     target[1] += lift + 0.044 * weather * sin(time * 1.62)
+  }
+  if (viewportDirty) {
+    resize()
+    viewportDirty = false
   }
   render(eye, target, playing ? cl(58 / Math.pow(canvas.width / canvas.height, 0.31), 50, 92) : zoom)
   sound(moving)
   if (now - since > 1800) {
     if (since && prefs.gfx === 'auto') {
       let fps = (frameCount * 1000) / (now - since),
-        next = cl(scale + (fps < 38 ? -0.09 : fps > 56 ? 0.035 : 0), 0.55, 1.12)
+        next = cl(scale + (fps < 38 ? -0.09 : fps > 56 ? 0.035 : 0), 0.72, 1.14)
       if (next !== scale) {
         scale = next
-        resize()
+        viewportDirty = true
       }
     }
     since = now
@@ -1239,7 +1369,7 @@ canvas.onpointerdown = (e) => {
     swipe = e.clientX
     return
   }
-  if (playing) return
+  if (playing || (index === 0 && K.watching())) return
   let x = e.clientX,
     y = e.clientY,
     k =
@@ -1322,6 +1452,7 @@ canvas.onpointerup = canvas.onpointercancel = (e) => {
       }
     }
     let dist = d[1] < -0.09 ? min(16, -eye[1] / d[1]) : 5
+    findSpot = inspectingSpot = null
     route(px + d[0] * dist, pz + d[2] * dist, 0.36)
   }
 }
