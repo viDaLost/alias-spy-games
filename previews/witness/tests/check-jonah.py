@@ -86,5 +86,23 @@ for j in range(e('seq.length')):
  if report[1] not in ('game','end'):errors.append(report);break
 print('RESULT',e("[mode,K.data().pages,K.data().fragments,state().found.length]"))
 if e("mode!=='end'||K.data().pages.length!==15||K.data().fragments.length!==3"):errors.append('incomplete')
+# Walk through all book panels on a new run, checking wrong choices too.
+e("start(true)")
+results=e("""()=>{
+ K.data().welcome=true;let clicks=0,sections=0
+ for(let j=0;j<seq.length;j++){
+  closeModal();gotoStage(j);if(!scene.goal)continue;skip();closeModal()
+  for(let k=0;k<3;k++){K.hint(k);if(!document.querySelector('.sheet').innerText.includes('Подсказка '+(k+1)))throw Error('hint '+j);clicks++;closeModal()}
+  for(let k=scene.notes.length-1;k>=0;k--) {note(k);closeModal()}
+  K.task()
+  if(document.querySelector('[onclick="K.pick(1)"]')){K.pick(1);if(!$('feedback').textContent)throw Error('feedback '+j)}
+  closeModal()
+ }
+ for(let k=0;k<10;k++){K.open(k);sections++;closeModal()}
+ for(let k=0;k<8;k++){K.trace(k);if(document.querySelector('.sheet').innerText.includes('Найдите обе детали'))throw Error('pair '+k);closeModal()}
+ return [state().found.length,clicks,sections,8,gl.getError()]
+}""")
+print('Book, reverse discovery and hints',results)
+if results != [64,39,10,8,0]:errors.append(results)
 browser.close();server.shutdown();pw.stop()
 assert not errors,errors
