@@ -92,6 +92,8 @@ let index = saved.last || 0,
   generation = 0,
   toastTimer,
   walkTime = 0
+let findSpot = null,
+  inspectingSpot = null
 let orbit = null,
   modalTime = 0
 let state = () => (saved.history[stories[index][0]] ??= { seen: [], found: [], zones: {}, done: false })
@@ -283,6 +285,7 @@ async function menu(i = index, f = filter) {
   closeModal()
   silent()
   release()
+  scene?.simulation?.clear()
   scene = book = seq = readBook = null
   shown = {}
   filter = f
@@ -436,6 +439,8 @@ function gotoStage(n, resume = false) {
     finish()
     return
   }
+  scene?.simulation?.clear()
+  findSpot = inspectingSpot = null
   idx = n
   scene = seq[n]
   let a = state()
@@ -448,6 +453,7 @@ function gotoStage(n, resume = false) {
   cap = -1
   active = null
   if (resume) ({ px, pz, yaw, pitch, elapsed, playing, zoom } = a)
+  scene.simulation?.enter(scene, resume)
   delay = n === 0 && !resume ? 3.5 : 0
   age = resume ? 6 : 0
   shown = {}
@@ -465,6 +471,7 @@ function skip() {
   elapsed = clipLength()
   if (!scene.goal) return gotoStage(idx + 1)
   playing = false
+  scene.simulation?.placeObserver()
   release()
   age = max(age, 3)
   hud()
@@ -526,6 +533,7 @@ function pauseGame() {
       '</p>' +
       btn('Продолжить', 'closeModal()', 'play', 'heroBtn') +
       '<div class="list">' +
+      (scene?.simulation && !playing ? btn('Что здесь осмотреть', 'localGuide()', 'compass') : '') +
       btn('Сцены и открытия', 'chapters()', 'grid') +
       btn('Повторить сцену', 'replay(idx)', 'repeat') +
       btn('Читать отрывок', 'openCurrent()', 'book') +
@@ -814,6 +822,7 @@ function reflection() {
   $('journal').value = saved.notes[story[0]] || ''
 }
 function free(x, z) {
+  if (scene.simulation) return scene.simulation.free(x, z)
   let [l, h, a, b] = scene.bounds
   return (
     x >= l &&
@@ -868,7 +877,33 @@ function centerGoal() {
   pitch = -0.103
   zoom = 66
 }
+function localGuide() {
+  const items = scene.notes
+    .map(([x, z, name], j) =>
+      btn(
+        name + '<small>' + Math.ceil(hypot(x - px, z - pz)) + ' м</small>',
+        'visit(' + j + ')',
+        state().found.includes(idx + '-' + j) ? 'check' : 'eye',
+      ),
+    )
+    .join('')
+  sheet(
+    scene.title,
+    '<p class="hint">Выберите место, чтобы подойти к нему. Исследование можно прервать в любой момент.</p><div class="list">' +
+      items +
+      '</div>',
+    'pauseGame()',
+  )
+}
+function visit(j) {
+  closeModal()
+  inspectingSpot = null
+  findSpot = j
+  let [x, z] = scene.notes[j]
+  route(x, z, 0.81)
+}
 function guide() {
+  inspectingSpot = findSpot = null
   centerGoal()
   route(...scene.goal.slice(0, 2), 0.73)
 }
@@ -924,6 +959,31 @@ function targets() {
       0,
       1,
     )
+  if (findSpot !== null) {
+    const [u, v, label] = scene.notes[findSpot]
+    const dist = hypot(px - u, pz - v)
+    if (!auto.length) {
+      if (dist < 2.1) {
+        yaw = atan2(u - px, pz - v)
+        pitch = -0.29
+        inspectingSpot = findSpot
+      }
+      findSpot = null
+    } else {
+      $('where').textContent = label + ' · ' + Math.ceil(dist) + ' м'
+      $('action').textContent = 'Остановиться'
+      $('action').onclick = () => {
+        auto = []
+        findSpot = null
+      }
+      return
+    }
+  }
+  if (inspectingSpot !== null) {
+    const [x, z] = scene.notes[inspectingSpot]
+    if (hypot(x - px, z - pz) < 2.1) active = inspectingSpot
+    else inspectingSpot = null
+  }
   $('where').textContent = title + ' · ' + Math.ceil(d) + ' м'
   $('action').textContent =
     active === -1
@@ -943,7 +1003,10 @@ function move(dt) {
   pitch = cl(pitch - vy * dt * 1.5, -1.23, 1.3)
   let dx = u * cos(yaw) - v * sin(yaw),
     dz = u * sin(yaw) + v * cos(yaw)
-  if (hypot(dx, dz) > 0.06) auto = []
+  if (hypot(dx, dz) > 0.06) {
+    auto = []
+    inspectingSpot = findSpot = null
+  }
   let speed = dt * 3.1
   if (auto.length) {
     dx = auto[0][0] - px
@@ -960,10 +1023,24 @@ function move(dt) {
     ox = px,
     oz = pz
   for (let i = 0; i < 3; i++) {
+    if (scene.simulation) {
+      scene.simulation.walk((dx * speed) / l / 3, (dz * speed) / l / 3)
+      continue
+    }
     if (free(px + (dx * speed) / l / 3, pz)) px += (dx * speed) / l / 3
     if (free(px, pz + (dz * speed) / l / 3)) pz += (dz * speed) / l / 3
   }
+  // A sailor can temporarily occupy the last waypoint. Stop at viewing distance.
+  if (findSpot !== null && auto.length) {
+    const [x, z] = scene.notes[findSpot]
+    if (hypot(px - x, pz - z) < 1.48 || (hypot(px - x, pz - z) < 2.06 && hypot(px - ox, pz - oz) < dt * 0.1))
+      auto = []
+  }
   let moving = hypot(px - ox, pz - oz) > 0.001
+  if (scene.simulation && auto.length && dt > 0 && hypot(px - ox, pz - oz) < dt * 0.1) {
+    const dest = auto[auto.length - 1]
+    route(dest[0], dest[1], 0.45)
+  }
   if (moving) walkTime += dt * 9
   return moving
 }
@@ -1003,7 +1080,10 @@ function inspectModel() {
   if (!orbit.held) orbit.a += 0.013
   let y = 0.52,
     d = 3.65
-  if (name === 'Львы') {
+  let sample = scene?.simulation?.model(name)
+  if (sample) {
+    ;[y, d] = sample
+  } else if (name === 'Львы') {
     animal(0, 0, 0, 1, 0.75)
     d = 4.8
   } else if (/ковчега|Перегородки/.test(name) && typeof arkShip === 'function') {
@@ -1095,8 +1175,9 @@ function frame(now) {
       return
     }
   } else moving = move(dt)
+  scene.simulation?.step(dt)
   let cam = playing ? movieCamera() : null
-  let y = (prefs.high ? 2.36 : 1.55) + 0.028 * sin(walkTime) + (scene.height?.(px, pz) || 0)
+  let y = (prefs.high ? scene.ceiling || 2.36 : 1.55) + 0.028 * sin(walkTime) + (scene.height?.(px, pz) || 0)
   let eye = cam ? cam.slice(0, 3) : [px, y, pz],
     target = cam ? cam.slice(3) : [px + sin(yaw) * cos(pitch), y + sin(pitch), pz - cos(yaw) * cos(pitch)]
   focus = [eye[0], eye[2]]
@@ -1105,7 +1186,7 @@ function frame(now) {
   motes(...focus, tint)
   if (!playing) {
     targets()
-    if (scene.id === 'hold' && active === -1 && hypot(px - 0.48, pz + 3.24) < 1.17) {
+    if (scene.id === 'hold' && active === -1 && findSpot === null && hypot(px - 0.48, pz + 3.24) < 1.57) {
       act()
       return
     }
@@ -1222,6 +1303,24 @@ canvas.onpointerup = canvas.onpointercancel = (e) => {
           v +
           (right[i] * ((a.x / innerWidth) * 2 - 1) * aspect + up[i] * (1 - (a.y / innerHeight) * 2)) / lens,
       )
+    if (scene.simulation) {
+      let best = 0.94,
+        hit = null
+      scene.notes.forEach(([x, z], i) => {
+        let delta = [x - eye[0], 0.92 - eye[1], z - eye[2]],
+          f = delta.reduce((a, v, j) => a + v * d[j], 0) / (d[0] ** 2 + d[1] ** 2 + d[2] ** 2)
+        if (f <= 0 || f > 9) return
+        let err = hypot(...delta.map((v, j) => v - d[j] * f))
+        if (err < best) {
+          best = err
+          hit = i
+        }
+      })
+      if (hit !== null) {
+        visit(hit)
+        return
+      }
+    }
     let dist = d[1] < -0.09 ? min(16, -eye[1] / d[1]) : 5
     route(px + d[0] * dist, pz + d[2] * dist, 0.36)
   }
@@ -1258,5 +1357,5 @@ canvas.addEventListener('webglcontextlost', (e) => {
   saveGame()
 })
 theme()
-menu()
+menu(location.hash === '#jonah' ? 0 : index)
 requestAnimationFrame(frame)
