@@ -6,7 +6,7 @@ with sync_playwright() as pw:
  b=pw.chromium.launch(proxy={'server':os.environ.get('HTTPS_PROXY',os.environ.get('https_proxy'))} if 'live' in sys.argv and (os.environ.get('HTTPS_PROXY') or os.environ.get('https_proxy')) else None,executable_path=os.environ.get('CHROMIUM'),args=['--no-sandbox','--ignore-certificate-errors'])
  pg=b.new_page(viewport=dict(width=844,height=390),has_touch=True,ignore_https_errors=True)
  pg.on('pageerror',lambda e: print('ERROR',e,flush=True));pg.on('response', lambda r:print(r.status,r.url,flush=True) if r.status!=200 else None);pg.set_default_timeout(10000)
- pg.goto('https://faithful-jericho-preview-1222.vitaledanilov.workers.dev/' if 'live' in sys.argv else Path('index.html').resolve().as_uri(),timeout=60000)
+ pg.goto('https://faithful-jericho-preview-1226.vitaledanilov.workers.dev/' if 'live' in sys.argv else Path('index.html').resolve().as_uri(),timeout=60000)
  print(pg.title(),pg.evaluate('art.map(i=>i.naturalWidth)'),flush=True)
  def tap(k):
   pg.locator(f'[data-a="{k}"]').last.tap()
@@ -49,7 +49,9 @@ with sync_playwright() as pw:
     }
     press('next');while(lock)await new Promise(r=>setTimeout(r,5))
    }
-   if(s.flags.cloak)press('cloak');press('sunset');logs.push([s.d,s.money,s.trades,s.history.length]);press('sleep')
+   if(s.flags.cloak)press('cloak');press('sunset');
+   if(s.phase===2)press('afterSunset')
+   logs.push([s.d,s.money,s.trades,s.history.length]);press('sleep')
   }
   return {logs,phase:s.phase,ending:ending(),saved:read(0).phase}
   }''')

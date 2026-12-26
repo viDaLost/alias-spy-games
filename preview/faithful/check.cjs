@@ -1,9 +1,25 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert')
-let code=['bible','people','engine','trade','stories','city','arc'].map(n=>fs.readFileSync(n+'.js','utf8')).join('\n')
+let code=['bible','people','engine','trade','stories','city','arc','threads'].map(n=>fs.readFileSync(n+'.js','utf8')).join('\n')
 const localStorage={getItem(k){return this[k]},setItem(k,v){this[k]=v}}
 vm.runInNewContext(code+'\n('+test.toString()+')()', {console,assert,localStorage})
 function test(){
  assert.equal(cases.length,60);assert.equal(goods.length,60);assert.equal(people.length,25)
+ for(let seed=0;seed<12;seed++){
+  for(let mode of ['pay','restore','direct']){
+   fresh(seed);let t=thread(),cash=s.money,real=claimants[t.owner]
+   assert.equal(threadChoices().filter(o=>o.sign===t.sign&&o.knots===1).length,1)
+   for(let l of [11,4,13,6]){s.map=l;clue(l);clue(l)}
+   assert.equal(t.record.length,4)
+   assignClaim(mode==='direct'?real:claimants[(t.owner+1)%3]);assignClaim(real)
+   assert.equal(t.stage,'pending');s.d++;morning();checkClaim()
+   if(mode==='direct'){assert.equal(t.stage,'done');assert.equal(s.issues.length,0);continue}
+   assert.equal(s.issues.length,1);assert.equal(s.issues[0].p,real)
+   if(mode==='restore'){s.map=where(t.named);recoverClaim();recoverClaim();assert.equal(t.stage,'recovered')}
+   s.map=where(real);for(let z=0;z<5;z++)fix(0)
+   assert.equal(t.stage,'corrected');assert.equal(s.money,cash-(mode==='pay'?12:0))
+  }
+ }
+ console.log('PASS 36 deposit routes')
  const names=['honest','profit','generous','careful','deceit','restore','silent','keeper','ruin','manager','unsettled']
  let reached=new Set(),causes=new Set()
  for(let n=0;n<11;n++){

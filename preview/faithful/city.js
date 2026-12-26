@@ -5,7 +5,7 @@ function find(p){return places[where(p)]}
 function fix(i){
  let j=s.issues[i];if(!j||j.step>=3||where(j.p)!==s.map)return
  if(j.step===2){if(!pay(-j.c,j.type))return 'В сундуке не хватает монет.';remember(j.p,j.type+' • '+j.t);s.mail.push({d:s.d+3,t:who(j.p)+' вспоминает разговор. '+(relation(j.p)<-1?'Пока просит свидетеля.':'Теперь снова готов к разговору.'),p:j.p,r:1})}
- j.step++;return ['','Человек найден. Достань запись о сделке.','Сверено • '+j.c+' м. Поговорите лично.','Дело закрыто. Доверие может вернуться позже.'][j.step]
+ j.step++;if(j.step===3){closeClaim(j);if(j.t==='Плащ на ночь')saveAftermath(0,'Плащ возвращён после срока.')}return ['','Человек найден. Достань запись о сделке.','Сверено • '+j.c+' м. Поговорите лично.','Дело закрыто. Доверие может вернуться позже.'][j.step]
 }
 function job(l){
  if(s.work.includes(l)||s.work.length>=3||![0,2].includes(s.phase))return 'На сегодня достаточно.'

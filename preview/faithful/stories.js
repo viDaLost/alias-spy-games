@@ -94,8 +94,9 @@ function queue(){
  trade(false);addCase(cases[side]);trade(!!roll(2,340));if(s.kit.includes(1))trade(false)
  return q
 }
-const visit=()=>s.queue[s.idx],current=()=>visit().follow?next.find(c=>c.id===visit().id):cases[visit().id]
+const visit=()=>s.queue[s.idx],current=()=>visit().follow?revisited(next.find(c=>c.id===visit().id)):cases[visit().id]
 function previous(id){return s.history.slice().reverse().find(x=>x.id===id&&!x.follow)}
+function textForDiary(c,o,result){return c.title+' · '+o.label+'. '+result}
 function decide(i){
  let c=current(),o=c.opts[i],id=c.id,p=c.p,f=visit().follow,x=previous(id),cost=o.cost,result=o.result,r=o.r
  if(f&&id===6&&x.i===1)cost=-30
@@ -104,8 +105,8 @@ function decide(i){
  pay(cost,c.title)
  let harm=0
  if(!f){
- if(id===0&&i===0)s.flags.cloak=true
- if(id===4&&i===1)s.wages+=9
+ if(id===0){delete s.flags.lateCloak;if(i===0)s.flags.cloak=true}
+ if(id===4){delete s.flags.lateWages;if(i===1)s.wages+=9}
  if(id===6)s.flags.owner=roll(3,60)
  if(id===8){let n=Math.min(s.loan,i?32:24);s.loan-=n;result+=' Списано '+n+' м.'}
  if(id===12)s.flags.light=i===0
@@ -114,7 +115,7 @@ function decide(i){
  if(id===38&&i===1)issue(3,c.title,12,'Вернуть вклад',true)
  if(id===24&&i===0)s.flags.shared=s.d+2
  if(id===57&&!i)s.flags.sign=true
- if(r<0&&![4,6,38].includes(id)){
+ if(r<0&&![4,6,16,24,38].includes(id)){
  harm=Math.max(0,cost);issue(({2:3,14:4,18:8,26:1,28:20,30:13,40:17})[id]??p,c.title,harm,id===18?'Снять обвинение':id===10?'Вернуть жернова':harm?'Вернуть выручку':'Попросить прощения')
  }
  }else{
@@ -124,6 +125,7 @@ function decide(i){
  if(id===42&&i)issue(0,c.title,5,'Вернуть плату',true)
  if([16,18,26].includes(id)&&!i){let j=s.issues.find(z=>z.t===cases[id].title&&z.step<3);if(j)j.step=3}
  }
+ if(f)saveAftermath(id,textForDiary(c,o,result))
  let h={id,p,follow:f,d:s.d,title:c.title,label:o.label,result,text:c.text,i,cost};s.history.push(h)
  if(id!==20||i!==0)remember(p,o.label,r)
  if(r>0&&cost<0)s.help++

@@ -1,3 +1,5 @@
+> Архивный отчёт от 22 декабря. [Актуальные проверки второго Preview](Preview-02.md).
+
 # Верный в малом • отчёт по Preview
 22 декабря 2026 года · Кампания «Верная мера» · [Играть](https://faithful-jericho-preview-1222.vitaledanilov.workers.dev/)
 

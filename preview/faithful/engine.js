@@ -15,7 +15,7 @@ function morning(){
  for(let m of s.mail.filter(x=>x.d===s.d)){s.news.push(m.t);if(m.p!=null)remember(m.p,m.t,m.r||0);if(m.case!=null)s.history[m.case].later=m.t}
  let n=s.inv.length;s.inv=s.inv.filter(x=>x.end>=s.d);if(n>s.inv.length)s.news.push('Испорчено за ночь • '+(n-s.inv.length))
  if(s.ship){add(s.ship.i);add(s.ship.i);s.news.push('Пришли две партии • '+goods[s.ship.i][0]);s.ship=null}
- for(let i in s.stock)s.stock[i]=Math.max(0,s.stock[i]-1);s.queue=queue()
+ for(let i in s.stock)s.stock[i]=Math.max(0,s.stock[i]-1);s.queue=queue();if(s.mode!=='daily')checkClaim()
  if(s.kit.includes(3))s.wages+=3
 }
 function note(t){s.log.push([s.d,t])}
@@ -34,8 +34,8 @@ function initVisit(){
 function advance(){s.idx++;s.deal=null;initVisit()}
 function sunset(){
  if(s.phase!==2)return
- if(s.flags.cloak){issue(0,'Плащ на ночь',0,'Вернуть плащ');delete s.flags.cloak;remember(0,'Ночевал без плаща',-2)}
- if(s.wages){issue(6,'Плата за смену',s.wages,'Выдать плату');remember(6,'Задержка платы',-1);s.wages=0}
+ if(s.flags.cloak){s.flags.lateCloak=true;saveAftermath(0,'Ночью плащ остался в лавке.');issue(0,'Плащ на ночь',0,'Вернуть плащ');delete s.flags.cloak;remember(0,'Ночевал без плаща',-2)}
+ if(s.wages){if((s.d-1)%30===2&&previous(4)?.i===1){s.flags.lateWages=true;saveAftermath(4,'К закату расчёта не было.')}issue(6,'Плата за смену',s.wages,'Выдать плату');remember(6,'Задержка платы',-1);s.wages=0}
  let rent=4+(s.kit.includes(0)?1:0)+(s.d%5===0?3:0),due=Math.min(s.money,rent)
  pay(-due,'Еда, склад и содержание');s.loan+=rent-due;s.bill=rent;s.phase=3
  if(s.order==='taken'){let {p,title}=order();issue(p,title,0,'Объяснить опоздание');remember(p,'Обещание не выполнено • '+title,-1);note('Пропущен заказ • '+title)}
@@ -50,7 +50,7 @@ function pack(x){let body=JSON.stringify(x),hash=0;for(let i=0;i<body.length;i++
 const key='jericho.measure.2.'
 function read(n){for(let k of [key+n,key+n+'.bak'])try{let raw=localStorage.getItem(k),x=JSON.parse(JSON.parse(raw).body);if(x.v===2&&x.d>0&&x.inv&&pack(x)===raw)return x}catch{}return null}
 function save(n=0){
- if(!s)return false
+ if(!s||s.practice)return true
  try{
   let z=key+n,old=localStorage.getItem(z),data=pack(s)
   if(old===data)return true
