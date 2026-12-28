@@ -1,0 +1,47 @@
+{
+  "browser": "131.0.6778.0",
+  "viewport": {
+    "width": 412,
+    "height": 865
+  },
+  "source": "Archaeologist.html",
+  "navigationMs": 203.60000000003492,
+  "7": {
+    "generation": {
+      "medianMs": 0.4,
+      "p95Ms": 0.8
+    },
+    "cellAndDraw": {
+      "medianMs": 0.3,
+      "p95Ms": 2
+    },
+    "terrainAndDraw": {
+      "medianMs": 3.7,
+      "p95Ms": 5.5
+    },
+    "animation": {
+      "medianMs": 16.7,
+      "p95Ms": 16.7
+    },
+    "meanRafHz": 60.5
+  },
+  "20": {
+    "generation": {
+      "medianMs": 1.7,
+      "p95Ms": 2.8
+    },
+    "cellAndDraw": {
+      "medianMs": 2,
+      "p95Ms": 9.5
+    },
+    "terrainAndDraw": {
+      "medianMs": 44.7,
+      "p95Ms": 66.2
+    },
+    "animation": {
+      "medianMs": 16.7,
+      "p95Ms": 16.8
+    },
+    "meanRafHz": 59.5
+  }
+}
