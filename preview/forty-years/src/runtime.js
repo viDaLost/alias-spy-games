@@ -17,18 +17,29 @@ function sfx(k){
  src.connect(f).connect(g).connect(sound.destination);g.gain.setValueAtTime(0,st);g.gain.linearRampToValueAtTime(volume*(k==='chat'?.21:1),st+.012);g.gain.exponentialRampToValueAtTime(.00001,st+length);src.start(st,filter?Math.random():0);src.stop(st+length+.02)
  }}
 let lastAmbient=0,frames=0,measured=0,mark=0;
-function tick(now){
- let dt=Math.min(.09,(now-lastTime)/1000);lastTime=now;
- if(onRoad()){
+// Some embedded browsers stop sending smooth animation frames even while the document is visible.
+let lastPaintRequest=0;
+function advanceRider(now){
+ const elapsed=Math.max(0,(now-lastTime)/1000);
+ lastTime=now;
+ if(page==='campTalk'&&ridge().mode==='final'&&!document.hidden&&!prefs.reduce){
+ G.time+=Math.min(.2,elapsed);drawRider();return
+ }
  if(!page&&!document.hidden){
- G.time+=dt;
- rideStep(dt);
+ let duration=Math.min(.3,elapsed),n=Math.max(1,Math.ceil(duration/.04));
+ for(let step=0;step<n&&!page&&onRoad();step++){G.time+=duration/n;rideStep(duration/n)}
  if(onRoad())drawRider();
  if(G.time>lastAmbient||lastAmbient>G.time+10){lastAmbient=G.time+3+Math.random()*5;levels();sfx(night?'crackle':'cloth')}
  frames++;if(now-mark>2000){measured=frames*1000/(now-mark);mark=now;frames=0}
  }
+}
+function tick(now){
+ lastPaintRequest=performance.now();
+ if(onRoad()){
+ if(lastPaintRequest-lastTime>5)advanceRider(lastPaintRequest);
  requestAnimationFrame(tick);return
  }
+ let dt=Math.min(.09,Math.max(0,(now-lastTime)/1000));lastTime=now;
  if(playing&&!paused&&!document.hidden&&(!page||['night','end','after','storm','evening'].includes(page))){
  G.time+=dt*speed;let anim=['rescue','walk','work','gale'].includes(G.stage);
  if(anim&&!page){G.animation+=dt*speed/((inTale()?{gale:4.7,work:2.9,rescue:3.3,walk:5.2}:{gale:7,work:6.5,rescue:5,walk:8})[G.stage]);if(G.animation>=1)complete()}
@@ -38,7 +49,13 @@ function tick(now){
  }else{mark=now;frames=0}
  requestAnimationFrame(tick)
 }
-addEventListener('pagehide',()=>save());document.addEventListener('visibilitychange',()=>{if(document.hidden){save();song.pause();sound?.suspend()}else if(sound&&playing)initSound()});
+addEventListener('pagehide',()=>save());document.addEventListener('visibilitychange',()=>{lastTime=performance.now();if(document.hidden){save();song.pause();sound?.suspend()}else if(sound&&playing)initSound()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&playing)show(page?'':'menu');if(!onRoad()&&e.code==='Space'&&playing&&!page&&e.target===document.body){paused=true;show('pause')}});
-freshStrategy(false);resize();show();requestAnimationFrame(tick);
+// Keep simulation, holds and controls responsive if frame callbacks stall. Sleep in menus and background.
+function guardFrames(){
+ let now=performance.now(),fallback=onRoad()&&(!page||page==='campTalk'&&ridge().mode==='final'&&!prefs.reduce)&&!document.hidden&&now-lastPaintRequest>130;
+ if(fallback&&now-lastTime>=22)advanceRider(now);
+ setTimeout(guardFrames,fallback?28:100)
+}
+freshStrategy(false);resize();show();requestAnimationFrame(tick);guardFrames();
 

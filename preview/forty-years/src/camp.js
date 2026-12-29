@@ -171,6 +171,7 @@ function evening(){
  G.phase=3;G.stage='night';G.night=0;G.water=[0,0];G.cam={x:0,y:0,z:1};duskStrategy({missing,thirst,animals});
 }
 function ending(){
+ if(G.ride?.hearth)return familyLegacy[inheritedStory()][0];
  return F().taught?'Узел на ладони':G.gifts>=2||G.choice===1||F().kept?'Место для гостя':F().found?'Знакомый след':'Дом на ветру'}
 function skipNight(){if(day()===chapter.days){G.stage='end';G.phase=2;G.cam={x:ending()==='Знакомый след'?-92:-21,y:36,z:1.5};note('Спустя годы • '+ending());return}
  if(day()===chapter.move){G.stage='pack';G.phase=0;G.pack={step:0,bags:{},path:'',support:false};return}

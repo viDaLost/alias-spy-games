@@ -9,7 +9,7 @@ function show(k='',x={}){page=k;temp=x;roadIndex=0;clearRide();if(!k)currentActi
 function resume(g){G=g;show()}
 `;
 const player=read('qa/ride-player.js');
-const code=['camp','stories','strategy','chains','caravan'].map(f=>read('src/'+f+'.js')).join('\n')+prep+read('src/roadUI.js')+'\n'+player+`
+const code=['camp','stories','strategy','chains','caravan','settlement','hearth'].map(f=>read('src/'+f+'.js')).join('\n')+prep+read('src/village.js').split('const targets=')[0]+read('src/roadUI.js')+'\n'+player+`
 updateRoad=()=>{};
 let report=[];
 for(let n=0;n<100;n++)for(let route of ['direct','skip','explore']){
@@ -33,5 +33,5 @@ const fixture=`
 fs.writeFileSync('build/roadtest.html',read('build/index.html').replace('</body>',()=>'<script>'+player+fixture+'</script></body>'));
 fs.writeFileSync('build/roadtests.html',read('build/suite.html').replace('stop=+testcase.get(\'end\')||10','stop=+testcase.get(\'end\')||5').replace(/frame.src=.*;clock=/,"frame.src='roadtest.html?case='+n;clock="));
 fs.writeFileSync('build/portrait.html',read('build/try.html').replace('844','390').replace('390" src','844" src'));
-vm.runInNewContext(code,{console},{timeout:180000})
+vm.runInNewContext(code,{console},{timeout:480000})
 

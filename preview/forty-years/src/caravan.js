@@ -21,7 +21,7 @@ function startRoad(seed,hard=false){
  G.ride={x:22,cam:20,v:0,dir:-1,walk:0,mode:'first',sec:0,aim:null,age:0,
  lvl:{},paid:{},drops:[],workers:[],family:[],flares:[],gains:[],days:[],jobs:[],volunteers:[],lit:[],path:[],scar:[0,0],seen:{},last:0,blow:[0,0],stamina:100};
  G.people.forEach((p,i)=>G.ride.family.push({x:[109,52,136,-45,72][i],d:i%2?1:-1,stride:i*8}));
- clearRide();speed=1;resume(G);note('За плечами Египет и море. В пустыне Син мы идём среди семей Израиля.');save()
+ openHearth();clearRide();speed=1;resume(G);note('За плечами Египет и море. В пустыне Син мы идём среди семей Израиля.');save()
 }
 function flagRoad(text,ttl=3,history=false){
  let r=ridge();r.caption=text;r.until=G.time+ttl;ridgeDirty=true;if(history)note(text)
@@ -45,26 +45,20 @@ function newSun(d){
  for(let j=0;j<N();j++)r.drops.push({x:west?-235-35*j:205+34*j,k:'manna',n:d===6?2:1});
  let q=rng(G.seed+d*7159);
  for(let side of [-1,1])for(let j=0;j<4;j++)r.drops.push({x:side*(382+146*j+Math.floor(q()*45)),k:j===3?'rope':'wood',n:j===3?1:2});
- for(let [k,n] of Object.entries(r.lvl)){
-  if(k==='water')roadGain('water',n*3,-342);
-  if(k==='craft')roadGain('rope',n,297);
-  if(k==='goat')roadGain('food',n,617)
- }
- if(r.lit.includes(1))roadGain('water',2,-691);
- if(r.lit.includes(2))roadGain('wood',1,749);
  }
  if(d===6)flagRoad('Сегодня берём по две меры. Завтра на песке манны не будет.',5);
+ if(d===2)flagRoad('В «Стане» открыты тропы. За щитами есть ещё одна дорога.',5);
  if(d===7)flagRoad('Суббота. Сегодня можно побыть с близкими.',4);
- if(d===9)flagRoad('Дофка. Щиты разобраны, материалы привезли с собой.',5);
+ if(d===9)flagRoad('Дофка. Проверьте щиты на новой стоянке.',5);
  if(d===10)flagRoad('Последняя буря придёт с двух сторон.',4);
  note('День '+d+' · '+dayCalls[d]);r.ordersLeft=2+Number(!!F().teacher)+Number(friendly()>=2)-Number(G.hard&&G.loss>5);
- r.bundle=null;r.pickTrail=false;r.stamina=100;r.kidX=G.seed%2?-801:832;r.last=Math.floor(r.walk/21);r.blow=[0,0];save('dawn');roadRefresh()
+ r.bundle=null;r.pickTrail=false;r.stamina=100;r.kidX=G.seed%2?-801:832;r.last=Math.floor(r.walk/21);r.blow=[0,0];beginShift();if(activityWeather()&&d!==9)flagRoad(activityWeather(),3.7);save('dawn');roadRefresh()
 }
 const lv=id=>ridge().lvl[id]||0;
 const projectAt=id=>ridge().jobs.find(j=>j.id===id);
-const defenseSide=i=>lv(i?'right':'left')*2+Number(ridge().lit.includes(i?2:1))+Number(G.site===2&&F().stone===i)+Number(!!F().teacher&&i===0)+Number((ridge().guard||[])[i]||0);
+const defenseSide=i=>campGuard(i)+lv(i?'right':'left')*2+Number(ridge().lit.includes(i?2:1))+Number(G.site===2&&F().stone===i)+Number(!!F().teacher&&i===0)+Number((ridge().guard||[])[i]||0);
 const warningWind=()=>wardDays[day()].map(x=>x+Number(G.hard&&x>0));
-function rations(){return N()+(day()===4?4:0)+Math.max(0,2-lv('goat'))+(G.hard?1:0)}
+function rations(){return N()+(day()===4?(erected('cistern')?2:4):0)+Math.max(0,2-lv('goat'))+(G.hard?1:0)}
 const sunset=()=>G.hard?68:98;
 function boundedGoal(x,label,id=''){return {x,label,id}}
 function roadGoal(){
@@ -81,8 +75,10 @@ function roadGoal(){
  }
  if(r.mode==='night')return L('fire',r.bundle?.caught?'Доставьте узелок к очагу':'Собраться у огня');
  if(d===7)return L('home','Проведите день с семьёй');
+ let track=farTarget();if(track)return track;
  let m=nearDrops('manna');
  if(m&&r.sec<sunset()*.58)return boundedGoal(m.x,'Соберите манну · '+R().manna+' / '+target(),'grain');
+ let work=planGoal();if(work)return work;
  if(d===3&&F().lost)return boundedGoal(r.kidX,'Верните козлёнка по следам','kid');
  if(d===3&&F().promise)return L('n1','Хагла ждёт обещанной помощи');
  if(d===5&&!F().teacher&&!r.used.lesson)return L('craft','Дочь просит показать узел');
@@ -109,7 +105,7 @@ function roadGoal(){
  if(d===3&&r.ordersLeft&&!lv('goat')&&R().wood&&R().rope)return L('goat','Укройте стадо от завтрашнего зноя');
  if(d===4&&r.ordersLeft&&!lv('craft')&&R().wood>=2&&R().rope)return L('craft','Поставьте станок для верёвок');
  if(d===6&&R().water<rations()*2&&r.ordersLeft&&lv('water')<2&&R().rope&&R().wood>=2)return L('water','К субботе нужна вода');
- return L('fire',friendly()&&d>=5&&!r.used.duty?'Созовите совет у огня':'К ужину · или исследуйте тропы')
+ return L('fire',friendly()&&d>=5&&!r.used.duty?'Созовите совет у огня':'К ужину · или откройте «Стан»')
 }
 function roadBuild(id){
  let level=lv(id);
@@ -131,7 +127,10 @@ function needAt(x){
  if(r.mode==='night')return r.bundle?.caught?[basic('Отдать узелок',()=>roadDialog('bundle'))]:[basic('У огня',()=>roadDialog('supper'))];
  if(d===7)return [basic('День покоя',()=>roadDialog('sabbath'))];
  let a=[],addOption=(...p)=>a.push(roadTask(x,...p));
- if(d===1){
+ if(hearth().plan&&works[hearth().plan][1]===x&&!projectAt(x)&&r.ordersLeft){
+ let w=works[hearth().plan];addOption(w[2],placeWork,'project','Держите для постройки')
+ }
+ if(d===1&&!wildStops.some(b=>b[0]===x)){
  let g=roadGoal();
  if(g.id==='grain')addOption('Собрать манну',()=>driveTo(g.x),'pin','Ослик сам пройдёт вдоль россыпи');
  else if(g.id==='left'&&x!=='left')addOption('К западному щиту',()=>driveTo(g.x),'pin','Слева придёт ветер');
@@ -156,13 +155,14 @@ function needAt(x){
  if(d>=5&&!r.used.duty&&friendly()>=1)addOption('Совет у очага',()=>roadDialog('duty'));
  addOption('Позвать к ужину',askDusk,'sun','Закончить день')
  }
+ a.push(...farActions(x));
  if(['west','east'].includes(x)&&!r.used[x])addOption('Разведать тропу',()=>roadDialog(x),'pin','Одна вылазка до заката');
  let b=roadBuild(x);
  if(projectAt(x))addOption('Идёт работа',()=>flagRoad('Здесь работает '+G.people[projectAt(x).who].name+'.'));
  else if(b){
  let index=r.paid[x]||0,k=b.price[index];
  let moveFirst=(d===3&&x==='goat'||d===4&&x==='craft'||(d===6||d===3)&&x==='water'&&(r.used.draw||R().water>=cap())&&!F().leak)&&r.ordersLeft;
- if(moveFirst)a.unshift(roadTask(x,b.label,()=>payRoad(x,b),'pay',b.benefit));else addOption(b.label,()=>payRoad(x,b),'pay',b.benefit);
+ if(moveFirst&&a[0]?.k!=='project')a.unshift(roadTask(x,b.label,()=>payRoad(x,b),'pay',b.benefit));else addOption(b.label,()=>payRoad(x,b),'pay',b.benefit);
  }
  if(x[0]==='n'&&!r.used['visit'+x])addOption('Поговорить',()=>roadDialog(x));
  if(['left','right'].includes(x)&&!r.used[x]&&!projectAt(x))addOption('Дежурить здесь',()=>{let i=Number(x==='right');r.guard[i]++;r.used[x]=true;tired(0,10);flagRoad('Дополнительный дозор до заката · защита +1',3,true)},'people','Усталость +10 · защита +1');
@@ -170,7 +170,7 @@ function needAt(x){
 }
 function payRoad(id,b){
  let r=ridge(),n=r.paid[id]||0,k=b.price[n];
- let who=G.people.map((p,i)=>i).filter(i=>i!==0&&(G.people[i].age>=14||i===2&&F().teacher)&&!r.jobs.some(j=>j.who===i)).sort((a,b)=>G.people[a].fatigue-G.people[b].fatigue)[0];
+ let who=chooseHand(id);
  if(who===undefined){flagRoad('Все заняты. Скоро вернётся первый работник.');return}
  if(!R()[k]){flagRoad(k==='wood'?'Нужны дрова. Ищите ветки за щитами.':'Не хватает верёвки. Её можно свить в мастерской справа.');return}
  if(!r.ordersLeft){flagRoad('Свободных смен нет. Продолжим завтра.');return}
@@ -182,6 +182,7 @@ function payRoad(id,b){
  }
 }
 function buildRoad(j){
+ if(j.plan)return finishWork(j);
  let r=ridge(),id=j.id;
  r.lvl[id]=lv(id)+1;G.built++;G.tasks++;tired(j.who,13);G.people[j.who].skills.build=(G.people[j.who].skills.build||0)+1;
  let title=roadside.find(x=>x[0]===id)[2];
@@ -189,7 +190,7 @@ function buildRoad(j){
  if(id==='home'){F().patch=true;G.tent=Math.min(100,G.tent+24)}
  if(id==='water'){R().pots++;roadGain('water',3,mile(id))}
  if(id==='craft')roadGain('rope',1,mile(id));
- flagRoad(title+' · готово',2.4,true);sfx('cloth')
+ flagRoad(title+' · готово'+(G.built===1?'! Выберите путь развития в меню «Стан».':''),3.7,true);sfx('cloth')
 }
 function stopList(){
  let r=ridge();
@@ -199,14 +200,14 @@ function stopList(){
  if(r.mode==='night')return [['fire',0,'Ужин']];
  if(r.mode==='storm')return [['left',-502,'Запад'],['right',477,'Восток']].filter((b,i)=>!r.fronts[i].done);
  if(day()===7)return [['home',123,'Семья']];
- return F().lost&&day()===3?[...roadside,['kid',r.kidX,'Козлёнок']]:roadside
+ return F().lost&&day()===3?[...roadside,...wildStops,['kid',r.kidX,'Козлёнок']]:[...roadside,...wildStops]
 }
 function nearbyStop(){
  let r=ridge(),p=stopList().filter(b=>nearRoad(b[1],b[0]==='kid'?39:49)).sort((a,b)=>Math.abs(r.x-a[1])-Math.abs(r.x-b[1]))[0];
  return p
 }
 function roadRefresh(){clearRide();ridgeDirty=true;show();save()}
-function driveTo(x){let r=ridge();r.aim=x;r.fast=true;r.pickTrail=r.drops.some(b=>b.k==='manna'&&b.x===x);ridgeDirty=true}
+function driveTo(x){let r=ridge();r.aim=clamp(x,-trailLimit(),trailLimit());r.fast=true;r.pickTrail=r.drops.some(b=>b.k==='manna'&&b.x===x);ridgeDirty=true}
 function roadDialog(id){clearRide();ridge().aim=null;ridge().v=0;show('campTalk',{id})}
 function askDusk(){
  let r=ridge();
@@ -223,14 +224,16 @@ function braceRoad(id){
 
 function launchGale(){
  let r=ridge();r.mode='storm';r.age=0;r.aim=null;r.guardHold=[0,0];r.blow=[0,0];G.phase=2;
- r.jobs.forEach(buildRoad);r.jobs=[];
+ if(hearth().stray){G.herd=clamp(G.herd-16);if(R().goats>1)R().goats--;hearthNote('За оградой потерялась коза.');hearth().stray=null}
+ if(hearth().traveller){hearthNote('Ветер разлучил нас у арки. Попробуем снова.');hearth().traveller=null}
+ hearth().track='';hearth().weather='';postWatch();
  r.bundle=null;
  if([2,5,8,10].includes(day())){
  let dir=day()===2?-1:day()===5?1:day()===8?-1:G.seed%2?1:-1;
  r.bundle={dir,x:-dir*680,owner:dir===1?1:2,caught:false}
  }
- r.fronts=warningWind().map((force,i)=>({force,i,delay:i*3.2,done:!force,x:i?960:-960}));
- if(!r.fronts.some(f=>!f.done))return roadDusk();
+ r.fronts=warningWind().map((force,i)=>({force,i,delay:i*3.2+4*erected('beacons'),done:!force,x:i?960:-960}));
+ if(!r.fronts.some(f=>!f.done)){r.jobs.forEach(buildRoad);r.jobs=[];return roadDusk()}
  flagRoad(r.bundle?'Поклажа летит! Езжайте ей навстречу.':'Ветер с запада. Встаньте рядом со щитом.',2.6);roadRefresh()
 }
 function strike(f){
@@ -249,6 +252,9 @@ function strike(f){
 }
 function roadDusk(){
  let r=ridge(),d=day();
+ if(r.jobs.length){
+ for(let j of r.jobs){buildRoad(j);note('Мастер закончил после порыва.')}
+ }
  r.mode='night';r.age=0;r.aim=null;r.jobs=[];r.v=0;r.caption='';G.phase=3;
  let water=Math.min(R().water,rations()),bread=Math.min(R().food+R().manna,N()),deficit=rations()-water+N()-bread;
  let manna=Math.min(R().manna,N());add({water:-water,manna:-manna,food:-(bread-manna)});
@@ -274,10 +280,10 @@ function roadAnswer(i){
  if(d===8){
  r.mode='road';G.phase=0;r.x=-880;r.cam=-855;r.v=0;r.age=0;r.aim=null;
  for(let id of ['left','right']){
- let n=lv(id);add({wood:n*2,rope:Math.max(n-1,0)});r.lvl[id]=0
+ let n=lv(id),keep=erected('wagons')?Math.min(n,1):0;add({wood:Math.floor((n-keep)*1.5),rope:Math.max(n-1,0)});r.lvl[id]=keep
  }
  if(!r.used.packed){add({rope:-1,wood:-2});tired(3,19)}
- r.family.forEach((a,i)=>a.x=r.x-40-i*29);
+ peopleOfRoad().forEach((a,i)=>a.x=r.x-32-i*32);
  r.roadDone=false;r.drops=[{x:-470,n:1,k:'rope'},{x:-250,n:1,k:'wood'},{x:464,n:1,k:'wood'}];
  flagRoad('В путь! Ведите караван вправо. Дед отстаёт.',4);roadRefresh();return
  }
@@ -287,38 +293,33 @@ function rideStep(dt){
  let r=ridge();r.age+=dt;
  if(['final','failed'].includes(r.mode))return;
  if(r.mode==='welcome'){
- if(r.age>3.7)return newSun(1);
+ workFolk(r,dt);if(r.age>3.7)return newSun(1);
  r.cam+=(((G.choice===4||G.choice===1)&&r.age<2.8?101:-185)-r.cam)*(1-Math.exp(-dt*2.7));
  return
  }
  let arrow=Number(!!stepsHeld.right)-Number(!!stepsHeld.left);
  let gap=r.aim==null?0:r.aim-r.x;
- if(arrow){r.aim=null;r.pickTrail=false}
+ if(arrow){r.aim=null;r.pickTrail=false;hearth().track=''}
  if(!arrow&&r.aim!=null&&Math.abs(gap)<3){r.aim=null;r.v=0;ridgeDirty=true}
  let sign=arrow||(r.aim!=null?Math.sign(gap):0);
  if(sign)r.dir=sign;
  let dash=sign&&(r.aim!=null||r.held>.54)&&r.stamina>0;
  r.held=sign?(r.held||0)+dt:0;
  if(dash)r.stamina=clamp(r.stamina-dt*7);
- else if(!sign)r.stamina=clamp(r.stamina+dt*21);
- let speed=(dash?155:89)*(day()===4?.9:1);
+ else if(!sign)r.stamina=clamp(r.stamina+dt*(erected('wagons')?34:21));
+ let speed=(dash?155:89)*(day()===4?.9:1)*(hearth().weather==='gust'&&sign<0?.78:1)*(erected('wagons')?1.19:1);
+ if(hearth().traveller&&r.aim===-185&&r.x-hearth().traveller.x<160)speed=73;
  let was=r.x;
  r.v+=clamp(sign*speed-r.v,-dt*535,dt*535);
  if(!sign&&Math.abs(r.v)<.1)r.v=0;
- r.x=clamp(r.x+r.v*dt,-960,960);
+ r.x=clamp(r.x+r.v*dt,-trailLimit(),trailLimit());
  if(r.aim!=null&&(r.aim-r.x)*gap<=0){r.x=r.aim;r.aim=null;r.v=0;ridgeDirty=true}
  r.walk+=Math.abs(r.x-was);
  if(Math.floor(r.walk/21)!==r.last&&sign){r.last=Math.floor(r.walk/21);sfx('step')}
  r.cam+=((r.x+clamp(r.v*.29,-W*.15,W*.15))-r.cam)*(1-Math.exp(-dt*5.8));
- let viewLimit=Math.max(0,1120-W/2);
+ let viewLimit=Math.max(0,trailLimit()+160-W/2);
  r.cam=clamp(r.cam,-viewLimit,viewLimit);
- for(let i=0;i<r.family.length;i++){
- let a=r.family[i],q=r.jobs.find(j=>j.who===i),goal=q?mile(q.id)+(q.id==='left'?-20:q.id==='right'?20:0):r.mode==='night'?[-25,-45,31,55,80][i]:r.mode==='road'?r.x-42-i*29:
- r.mode==='first'?[85,92,-14,-13,-45][i]:r.mode==='storm'?(i%2?-498+i*12:487-i*12):[[123,292,0],[-342,123,-185],[0,255,-170],[117,42,-320],[477,630,65]][i][Math.floor(G.time/(8+i*1.6)+i)%3];
- if(!q&&r.mode==='day'&&i===2&&F().teacher)goal=297;
- let dist=goal-a.x;a.moving=Math.abs(dist)>3;if(a.moving){a.d=Math.sign(dist);let t=Math.min(dt*(q?95:r.mode==='road'?160:26+i*1.8),Math.abs(dist));a.x+=a.d*t;a.stride+=t}
- if(q&&Math.abs(dist)<5)q.progress+=dt*.68;
- }
+ workFolk(r,dt);farStep(r,dt);
  for(let q of r.jobs.filter(j=>j.progress>=1)){buildRoad(q);r.jobs=r.jobs.filter(j=>j!==q);ridgeDirty=true}
  r.gains=r.gains.filter(g=>G.time-g.t<1.35);
  if(r.mode==='day'||r.mode==='road'){
@@ -335,6 +336,7 @@ function rideStep(dt){
  }
  if(r.mode==='day'&&day()!==7){
  r.sec+=dt;
+ if(!r.warning&&r.sec>sunset()-19){r.warning=true;flagRoad('До заката 19 секунд. Проверьте путь домой.',4)}
  if(r.sec>=sunset()*.58&&G.phase===0){
  G.phase=1;r.drops=r.drops.filter(b=>b.k!=='manna');flagRoad(R().manna>=target()?'Полдень. Проверьте запас воды.':'Солнце высоко. Оставшаяся манна растаяла.',3);ridgeDirty=true
  }
@@ -357,7 +359,7 @@ function rideStep(dt){
  }
  if(r.fronts.every(f=>f.done)){r.endAt??=r.age+2.2;if(r.age>=r.endAt){delete r.endAt;return roadDusk()}}
  }
- if(stepsHeld.pay&&G.time>=holdAfter){holdAfter=G.time+.44;invokeRoad(true)}
+ if(stepsHeld.pay&&G.time>=holdAfter){holdAfter=G.time+.44;if(heldPayment)heldPayment.paid++;invokeRoad(true)}
  if(G.time-ridgeSaved>2||G.time<ridgeSaved){ridgeSaved=G.time;save()}
  if(ridgeDirty||G.time-(r.drawAt||0)>.16)updateRoad()
 }

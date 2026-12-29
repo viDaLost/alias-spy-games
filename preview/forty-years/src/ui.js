@@ -1,5 +1,5 @@
 const $=q=>document.querySelector(q),hud=$('#hud'),overlay=$('#overlay'),song=$('#song');
-let page='',temp={},timer,actions={},counter=0,playing=false,paused=false,speed=1,lastStage='',autoKey='forty.ridge.v1.',sound=null,wind=null,noise=null;
+let page='',temp={},timer,actions={},counter=0,playing=false,paused=false,speed=1,lastStage='',autoKey='forty.hearth.v1.',sound=null,wind=null,noise=null;
 const icons={
  book:'M12 6Q6 2 2 5V20Q7 17 12 20Q17 17 22 20V5Q18 2 12 6V20',
  home:'M2 19L12 5 22 19H2M12 5V2M9 19L12 13 15 19M5 10L2 17M19 10L22 17',
@@ -41,7 +41,7 @@ function landing(){
  B(ic('play')+(a?(a.stage==='end'?'Эпилог':'Продолжить'):'Начать путь'),()=>a?resume(a):startRoad(),'gold')+
  (a?B('Новая семья',()=>show('restartRoad'),'ghost'):B('Другие режимы',()=>show('otherModes'),'ghost'))+'</div>'+
  (a?'<small>Автосохранение · '+(a.day?'день '+a.day:'первая ночь')+'</small>':'')+
- '<div class="turn">Для обзора лагеря поверните телефон</div></div><div class="edge"><span class="preview">Библейские игры · Preview 4</span>'+I('menu','Настройки и сохранения',()=>show('menu'),'plate')+'</div></div>';
+ '<div class="turn">Для обзора лагеря поверните телефон</div></div><div class="edge"><span class="preview">Библейские игры · Preview 5</span>'+I('menu','Настройки и сохранения',()=>show('menu'),'plate')+'</div></div>';
 }
 function start(seed,hard=false,skip=false){G=newCamp(seed||Math.floor(Math.random()*4294967294)+1);freshStrategy(hard);G.lesson.on=!skip;resume(G)}
 function resume(s){lastRoadPhase='';roadFade=null;page='';G=JSON.parse(JSON.stringify(s));paused=false;playing=true;lightPhase=-1;dissolve=null;sceneKey='';resize();show();save();if(!prefs.reduce&&G.stage==='storm')sfx('cloth')}

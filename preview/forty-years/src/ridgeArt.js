@@ -9,7 +9,7 @@ let lastRoadPhase='',roadFade=null,ridges={},bgTag='',landWidth=1400,stageY=0;
 const landArt=new Map();
 function scenicLayer(id,drawLayer){
  let b=document.createElement('canvas');b.width=landWidth;b.height=H;
- let save=c;c=b.getContext('2d');c.imageSmoothingEnabled=false;
+ let save=c;c=b.getContext('2d',{willReadFrequently:true});c.imageSmoothingEnabled=false;
  try{drawLayer(rng(G.seed+id*1273+G.site*387))}finally{c=save}
  return b
 }
@@ -216,20 +216,28 @@ function assAndRider(x,y,r){
  c.translate(0,-lift);
  rect(-12,-25,21,10,'#4e2431');rect(-12,-24,20,7,'#9b3329');rect(-12,-22,20,1,'#ec9943');rect(-12,-18,20,1,'#ffb950');
  for(let i=-11;i<9;i+=4){rect(i,-20,2,1,'#ffe5a0');rect(i,-17,1,2,'#d57f3d')}
- let breeze=round(sin(T*5)*2),reach=v>95?6:1;
+ let breeze=round(sin(T*(r.mode==='storm'?10:5))*2),reach=v>95||r.mode==='storm'?6:1;
+ let straining=r.mode==='storm'&&r.guardHold?.some(t=>t>G.time),lifting=!!r.gains?.some(v=>v.n>0&&G.time-v.t<.48&&Math.abs(v.x-r.x)<80);
+ let beckon=!!hearth().traveller&&!moving;
  // Robe, satchel and saddle.
  poly('#181833',-7,-39,1,-37,-2,-23,-16-reach,-21+breeze,-12,-30);
  poly('#185e71',-6,-37,-3,-35,-5,-25,-14-reach,-22+breeze,-11,-29);
  seg(-6,-36,-13-reach,-24+breeze,'#56b4b1',2);
  rect(-14,-23,7,8,'#743829');rect(-14,-23,7,2,'#cc773c');rect(-11,-21,1,5,linen);
- c.translate(v>110?1:0,round(sin(T*3)*.51));
+ c.translate(straining?3:v>110?1:0,round(sin(T*3)*.51)+(straining?3:lifting?1:0));
+ if(straining||beckon||lifting){
+ let hand=straining?-33:beckon?-43+round(sin(T*10)*3):-24;
+ seg(1,-35,7,-34,ink,5);seg(0,-35,7,-34,'#1b666f',3);seg(7,-34,12,hand,skin,3);
+ rect(10,hand-1,4,3,'#fec480');
+ if(straining){seg(13,hand-8,13,hand+15,'#623b32',3);seg(12,hand-8,12,hand+15,'#f7b466')}
+ }
  poly(ink,-6,-37,2,-38,5,-25,7,-22,-9,-22);
  poly('#207882',-5,-36,1,-37,4,-26,5,-23,-8,-24);
  rect(-3,-35,2,9,'#41a7a4');rect(-6,-28,10,2,'#8c422b');rect(0,-28,2,2,'#ffbe56');
  seg(0,-24,5,-20,'#174457',5);seg(5,-20,3,-14,'#075568',4);rect(3,-13,6,3,ink);rect(5,-13,3,1,'#cf753f');
  seg(-1,-35,3,-30,'#13405d',5);seg(-1,-35,3,-30,'#298891',3);rect(3,-31,2,4,linen);seg(5,-29,10,-28,skin,3);
  rect(-5,-46,10,10,ink);rect(-2,-44,8,7,skin);rect(2,-44,4,5,'#efaa67');rect(5,-41,2,2,'#e59354');
- rect(3,-42,2,1,ink);rect(0,-39,6,4,'#432438');rect(2,-36,3,3,'#302238');rect(4,-38,2,1,'#ad5d47');
+ rect(3,-42,2,1,ink);if(!straining&&sin(T*2.7)<.98)rect(4,-41,1,1,ink);rect(0,-39,6,4,'#432438');rect(2,-36,3,3,'#302238');rect(4,-38,2,1,'#ad5d47');
  rect(-6,-47,12,4,'#de9d57');rect(-4,-49,8,3,linen);rect(-6,-46,12,2,linen);rect(-6,-44,13,2,'#a5442c');rect(-6,-42,4,8,'#efab52');rect(-6,-42,2,6,'#ffe9ac');rect(-7,-36,3,4,'#bf7138');
  seg(-5,-41,-13-reach,-38+breeze,'#fecb79',2);seg(-13-reach,-38+breeze,-18-reach,-39+breeze,linen);
  if(night||light||r.mode==='storm'){
@@ -270,26 +278,15 @@ function roadObjects(r,y,left,right){
  c.drawImage(terrain,X-104,y-172)
  }
  if(trips){
- for(let j=0;j<16;j++){let x=r.x-62-j*37;if(x<left-40||x>right+40)continue;person(x,y-6,{age:20,color:['#7a4542','#416775','#8b684d'][j%3]},true,1,j%2?'water':'cloth',1.2);if(j%3===0)goat(x-22,y,j)}
+ for(let j=0;j<7;j++){let x=r.x-450-j*37;if(x<left-40||x>right+40)continue;person(x,y-6,{age:20,color:['#7a4542','#416775','#8b684d'][j%3]},true,1,j%2?'water':'cloth',1.2);if(j%3===0)goat(x-22,y,j)}
  return
  }
  for(let [id,x] of roadside){
  if(x<left-108||x>right+108)continue;
  if(id==='home'||id[0]==='n'){
  streetTent(id,x,y-6,id==='home'?0:+id[1]+1);
- if(id[0]==='n'){
- let f=+id[1],t=G.time*.58+f*7,z=x+round(sin(t)*28);
- let helping=r.mode==='welcome'&&f===0,goHome=helping&&G.choice===1,tie=helping&&G.choice===2;
- let p=villagers[[0,3,6][f]];
- if(goHome)z=x+r.age*81;
- if(tie)z=x+53;
- person(z-5,y+1,p,goHome||!tie&&Math.abs(cos(t))>.4,goHome?1:tie||cos(t)<0?-1:1,f===0&&(r.mode==='first'||tie)?'fix':'',1.28);
- if(helping&&G.choice===3)person(x-117+Math.min(64,r.age*34),y+4,villagers[3],r.age<2,1,'cloth',1.35);
- if(helping&&G.choice===0&&r.age<1.6){
+ if(id==='n0'&&r.mode==='welcome'&&G.choice===0&&r.age<1.6){
  let t=r.age/1.6;rect(x+5+t*24,y-25-t*45,15,10,'#3879b6');rect(x+7+t*24,y-24-t*45,12,2,'#9bdefb')
- }
- let child=villagers[[2,5,7][f]];person(goHome?z-20:x+25+sin(T*1.45+f)*9,y+3,child,true,goHome?1:cos(T*1.45+f)<0?-1:1,'',.87);
- if(f===0)person(goHome?z-39:x-38,y,villagers[1],goHome,1,goHome?'haul':'manna',1.18)
  }
  }else if(id==='water'){rug(x,y-2,66,8,'#8b4239');for(let j=0;j<4;j++)jar(x-22+13*j,y-1+j%2,1.3-j*.04,R().water>j*4);if(lv(id))structure('yoke',x+35,y-2,0,lv(id));if(F().leak)el(x+9,y+2,9,2,'#5fcbf0')}
  else if(id==='craft'){woodshop(x-16,y-2);if(lv(id))structure('loom',x+28,y,0,lv(id))}
@@ -308,7 +305,7 @@ function drawRider(){
  if(lastRoadPhase!==newLight){
  roadFade=null;
  if(lastRoadPhase&&lastRoadPhase.split(':')[0]===String(G.seed)&&!prefs.reduce&&!page&&r.mode!=='final'){
- let b=document.createElement('canvas');b.width=W;b.height=H;b.getContext('2d').drawImage(canvas,0,0);roadFade={b,time:G.time}
+ let b=document.createElement('canvas');b.width=W;b.height=H;b.getContext('2d',{willReadFrequently:true}).drawImage(canvas,0,0);roadFade={b,time:G.time}
  }
  lastRoadPhase=newLight
  }
@@ -316,21 +313,15 @@ function drawRider(){
  const y=stageY,cam=round(r.cam),left=cam-W/2,right=cam+W/2;
  c.save();c.translate(round(W/2)-cam,0);
  roadObjects(r,y,left,right);
+ if(r.mode!=='road'){beyondCamp(r,y,left,right);campImprovements(r,y,left,right)}
  if(night||light){
  let wash=c.createLinearGradient(0,y-131,0,y+35),tone=night?'#100c39':'#e35229';
  wash.addColorStop(0,tone+'00');wash.addColorStop(.26,tone+(night?'58':'12'));wash.addColorStop(.83,tone+(night?'36':'09'));wash.addColorStop(1,tone+'00');
  c.fillStyle=wash;c.fillRect(round(left)-2,y-131,W+5,166)
  }
- for(let [i,a] of r.family.entries()){
- if(i===0||r.mode!=='final'&&(a.x<left-35||a.x>right+35))continue;
- let j=r.jobs.find(v=>v.who===i),p=G.people[i],b=r.mode==='final'?{...p,age:p.age+24}:p;
- if(r.mode==='final'&&i!==2)continue;
- if(r.mode==='final'){person(-53,y+2,b,false,1,'rope',1.36);person(-32,y+3,{age:7,color:'#49828b'},false,-1,'',.87);continue}
- let u={x:a.x,y:y+2-i%3,moving:a.moving,dir:a.d,phase:i*3.74,job:j?'build':r.mode==='night'?'story':i===1?'water':i===3?'rest':r.mode==='road'?'haul':'chat',walk:a.stride};
- inhabitant(u,b,i)
- }
+ drawPeople(r,y,left,right);
  for(let b of r.drops){
- let x=b.x;if(x<left-14||x>right+14)continue;let Y=y+8;
+ let x=b.x;if(x<left-14||x>right+14||hearth().weather==='dust'&&Math.abs(x-r.x)>137)continue;let Y=y+8;
  glow(x,Y-4,14+sin(T*4+x)*2,b.k==='manna'?'#fffbabcc':'#ffb94b83');
  if(b.k==='wood'){for(let j=0;j<4;j++){seg(x-7+j*2,Y-j,x+8-j%2*4,Y-6-j%3,'#6f3022',2);rect(x+5-j,Y-5,2,1,'#ffdc84')}}else if(b.k==='rope'){el(x,Y-6,7,6,'#8e4a2a');el(x,Y-6,6,5,'#ffca65');el(x,Y-6,3,2,'#84472e');rect(x,Y-11,2,11,'#cc7431')}
  else {let a=rng(4726+x);for(let i=0;i<32;i++)rect(x-9+a()*18,Y-3-a()*5,2,2,i%2?'#fffbd9':'#ffffff')}
@@ -360,6 +351,7 @@ function drawRider(){
  if(haze)rect(0,0,W,H,'#cc693228');
  for(let i=0;i<(haze?157:78);i++){let x=(random()*W+T*(random()*119+60))%(W+25)-25,Y=random()*H*.77+20;rect(x,Y,i%5?2:random()*25+6,1,night?'#eaf6ff50':'#ffeda568')}
  }
+ windLayer(r,y);
  if(!page&&prefs.pins&&r.mode!=='welcome'){
  let g=roadGoal(),X=round(g.x-cam+W/2)+(g.id==='left'?-43:g.id==='right'?43:0),top=round(y-(g.id?.[0]==='n'||g.id==='home'?106:g.id==='grain'?32:g.id==='right'||g.id==='left'?90:64)+sin(T*3.4)*3);
  if(X>6&&X<W-6){glow(X,top,18,'#ffbb4188');poly('#41242c',X-7,top-5,X+8,top-5,X,top+5);poly('#ffe691',X-5,top-4,X+6,top-4,X,top+3);rect(X-1,top-10,3,4,'#fff3bb')}

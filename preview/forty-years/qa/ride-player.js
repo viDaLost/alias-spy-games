@@ -1,5 +1,5 @@
 // Run the same journey in the VM and in an isolated browser fixture.
-function playRide(seed,choice,hard,route,web=false){
+function playRide(seed,choice,hard,route,web=false,mask=0){
  let clicks=0,overnights=0,restored=false;
  const ok=(b,msg)=>{if(!b)throw Error([seed,choice,route,day(),ridge().mode,page,temp.id,Math.round(ridge().x),msg].join(' · '))};
  const check=()=>{
@@ -38,6 +38,22 @@ function playRide(seed,choice,hard,route,web=false){
    if(route!=='skip'){
     for(let n=0;n<65&&ridge().mode==='day';n++){
      let r=ridge(),g=roadGoal();
+     if(route==='build'&&r.ordersLeft&&!r.jobs.length&&hearthRank()<5&&unlockNext()[0]&&R().manna>=target()&&!hearth().plan&&r.sec<sunset()-27){
+      let rank=hearthRank()-1,k=Object.keys(works)[rank*2+((mask>>rank)&1)],w=works[k];
+      let missing=w[3].find(v=>R()[v]<w[3].filter(a=>a===v).length);
+      let bundle=missing&&r.drops.find(v=>v.k===missing);
+      if(bundle){arrive(bundle.x);continue}
+      if(!missing){
+       selectWork(k);arrive(mile(w[1]));
+       for(let v of w[3]){action('action');pass(.18)}
+       ok(specialJob(),'not building '+k);
+       resume(JSON.parse(JSON.stringify(G)));ok(specialJob()?.plan===k,'lost special job');
+       for(let j=0;j<90&&specialJob();j++)pass(.26);
+       ok(erected(k),'incomplete '+k);
+       if(hearthRank()===2)changeFocus(mask%2?'water':'balance');
+       continue
+      }
+     }
      if(g.id==='fire'&&g.label.startsWith('К ужину'))break;
      if(r.jobs.length&&g.id===r.jobs[0].id){pass(1.6);continue}
      goal();
@@ -63,7 +79,7 @@ function playRide(seed,choice,hard,route,web=false){
    if(route==='explore'&&ridge().mode==='storm'){
     goal(); if(ridge().mode==='storm'){startRoadKey('action');pass(6);endRoadKey('action')}
    }
-   pass(15)
+   pass(route==='build'?20:15)
   }
   if(ridge().mode==='failed')break;
   ok(ridge().mode==='night','no night');overnights++;
@@ -75,5 +91,6 @@ function playRide(seed,choice,hard,route,web=false){
  const failed=ridge().mode==='failed';
  ok((failed&&hard)||(!failed&&overnights===10&&ridge().mode==='final'),'endgame');
  if(route!=='skip'){ok(restored&&F().teacher&&F().found&&G.site===2&&G.built>=3&&!failed,'missing progress');if(choice===3)ok(F().kept,'promise')}
+ if(route==='build')ok(hearthRank()===5,'rank '+hearthRank()+' '+JSON.stringify(hearth().done));
  return {seed,choice,route,hard,days:overnights,built:G.built,tent:G.tent,friend:friendly(),loss:G.loss,ending:failed?'Сошли с пути':ending(),clicks,restored,bundles:ridge().rescued||0}
 }

@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 const html=fs.readFileSync('build/index.html','utf8');
-let src=html.replace('<head>',`<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; media-src data:">`).replace('</body>',()=>'<script>'+fs.readFileSync('qa/player.js','utf8')+'</script></body>');
+let src=html.replace('<head>',`<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:">`).replace('</body>',()=>'<script>'+fs.readFileSync('qa/player.js','utf8')+'</script></body>');
 fs.writeFileSync('build/test.html',src);
 fs.writeFileSync('build/mobile.html',`<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#222}iframe{display:block;border:none}</style><iframe src="test.html?run=0" width="844" height="390"></iframe><iframe src="test.html?run=4" width="390" height="844"></iframe><iframe src="test.html?run=3" width="667" height="375"></iframe>`);
 

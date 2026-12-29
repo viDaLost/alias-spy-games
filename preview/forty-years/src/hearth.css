@@ -1,0 +1,40 @@
+#hearth{height:46px;padding:7px 11px;font-size:14px;gap:4px}#hearth.beacon{background:#613d25;border-color:#ffc265;color:#ffefb6;box-shadow:0 0 11px #ffb54d50}
+#hearth i{font-style:normal;border-radius:20px;background:#ffcd70;color:#542528;width:17px;font-size:16px;line-height:17px}
+.booknav,.focusRows{display:flex;gap:5px;flex-wrap:wrap}.booknav button,.focusRows button{justify-content:center;flex:1;padding:9px 7px;font-size:14px}.booknav .active{color:#ffd693;background:#453849;border-color:#e4a948}
+.rings{display:flex;gap:3px;margin:6px 0}.rings>div{flex:1;text-align:center;position:relative;font-size:11px;color:#b9b8cb}.rings i{display:block;width:24px;line-height:24px;background:#303451;border:1px solid #6f7491;margin:0 auto 4px;border-radius:50%;font-style:normal}.rings .done{color:#ffe8b7}.rings .done i{background:#715042;border-color:#ffbe61}
+.pairWork,.folkList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.panel button.projectCard{display:flex;align-items:stretch;flex-direction:column;text-align:left;background:linear-gradient(180deg,#423457,#242646 55%);padding:11px;gap:5px;color:#fff4db;border-color:#ccae7c7d;min-width:0}
+.panel .projectCard.marked{border-color:#f6cb80}
+.projectCard strong{font-size:16px}.projectCard .cost{color:#ffd690;display:flex;align-items:center;font-size:13px;gap:5px}.projectCard svg{width:16px;height:16px}.projectCard img{width:100%;height:74px;object-fit:contain;image-rendering:pixelated;background:radial-gradient(ellipse,#d689504d,transparent 70%)}
+.projectCard small,.doneWorks small,.folkBtn small,.faceHero small{display:block;color:#dbd9ec;font-size:13px;line-height:1.35}.projectCard em{margin-top:auto;color:#ffcf80;font-size:13px;line-height:1.28;font-style:normal;padding-top:5px}
+.doneWorks>div,.faceHero{display:flex;align-items:center;gap:9px;margin:7px 0}.doneWorks img{width:79px;image-rendering:pixelated}.folkBtn img{width:36px;height:42px;image-rendering:pixelated}.faceHero img{width:91px;image-rendering:pixelated}.faceHero h3{margin:2px 0 7px}
+.panel .folkBtn{font-size:13px;padding:7px;gap:4px;text-align:left;overflow-wrap:anywhere}
+.focusRows{display:grid;grid-template-columns:1fr 1fr}
+.carto{background:linear-gradient(#191931,#463452,#a65c44);height:112px;border-radius:13px;position:relative;margin:7px 0}
+.carto>div{position:absolute;top:50px;left:8%;width:84%;border-top:2px dashed #ffc98f8a}
+.carto span,.carto b{position:absolute;top:32px;transform:translateX(-50%);text-align:center;display:flex;align-items:center;flex-direction:column;width:21%;color:#adaaac}
+.carto .known{color:#ffe398}.carto svg{width:32px;height:32px;border-radius:28px;padding:6px;background:#171831}.carto small{font-size:11px;color:inherit}.carto b{top:7px;color:#ffbe53}
+@media(max-height:500px){
+ #hearth{height:40px;padding:6px 8px;font-size:13px}
+ .projectCard img{height:58px}.panel button.projectCard{padding:9px}.rings{margin:2px 0}
+ .roadHud #rprompt{max-width:31vw}
+}
+@media(orientation:portrait){
+ #hearth{height:44px;padding:6px;min-width:44px}
+ #hearth span{display:none}.bag{order:3;margin-right:33vw}.trailHead{row-gap:5px}
+ .folkList{grid-template-columns:1fr}
+}
+@media(max-width:365px){
+ #hearth{font-size:12px;padding:5px}.trailHead .sunClock{min-width:87px;padding-left:4px;padding-right:4px;font-size:12px}
+ .rtools{gap:4px}.rtools button{min-width:39px;padding:6px}.bag{margin-right:27vw}
+ .rings>div{font-size:10px}.pairWork{grid-template-columns:1fr}
+}
+@media(max-width:644px) and (orientation:landscape){
+ #hearth span{display:none}.bag button{padding:4px 5px}
+ #rnote{font-size:13px;max-width:35vw;left:45.5%}
+ #frontInfo span{padding:4px;font-size:11px}#compass{max-width:42vw}
+}
+.roadHud .timeLine canvas{display:block;width:100%;height:100%}
+.roadHud #compass canvas{display:block;width:43px;height:16px;flex-shrink:0}
+.roadHud .timeLine{position:relative}
+.roadHud .timeLine canvas{position:absolute;inset:0}

@@ -6,7 +6,7 @@ const svgRoad=(k)=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
  shield:'M12 2l9 4v5c0 5-5 9-9 11-4-2-9-6-9-11V6zM12 7v9',camp:'M4 20L14 3M10 3l10 17M6 17h12M9 19l3-6 3 6'
  }[k]||icons[k]||icons.idea)+'"/></svg>';
 function roadBar(){
- hud.innerHTML='<div class="roadHud"><div class="trailHead"><button data-road="clock" class="sunClock" aria-label="Сведения о дне"><span id="rday"></span><span class="timeLine"><i></i></span></button><div class="bag" id="rbag"></div><div class="rtools"><button data-road="tips" aria-label="Как играть">?</button><button data-road="menu" aria-label="Меню">'+ic('menu')+'</button></div></div><div id="frontInfo"></div><button id="compass" data-road="goal"></button><div id="rnote"></div>'+
+ hud.innerHTML='<div class="roadHud"><div class="trailHead"><button data-road="clock" class="sunClock" aria-label="Сведения о дне"><span id="rday"></span><span class="timeLine"><canvas width="250" height="3"></canvas></span></button><div class="bag" id="rbag"></div><div class="rtools"><button id="hearth" data-road="camp" aria-label="Развитие стана"></button><button data-road="tips" aria-label="Как играть">?</button><button data-road="menu" aria-label="Меню">'+ic('menu')+'</button></div></div><div id="frontInfo"></div><button id="compass" data-road="goal"></button><div id="rnote"></div>'+
  '<div class="ridePad"><button class="rideKey" data-road="left" aria-label="Влево">'+svgRoad('left')+'</button><button class="rideKey" data-road="right" aria-label="Вправо">'+svgRoad('right')+'</button></div><div class="rBottom"><button id="rnext" data-road="next" aria-label="Другое действие">···</button><button id="raction" data-road="action"></button></div><button id="skipDay" data-road="dusk">К закату '+ic('sun')+'</button><div id="rprompt"></div></div>';
  roadSignature='';roadIndex=0;ridgeDirty=true;updateRoad()
 }
@@ -16,25 +16,41 @@ function currentAction(){
  if(roadIndex>=actions.length)roadIndex=0;
  return {node,id,actions,act:actions[roadIndex]}
 }
+function paintDistance(m){
+ let label=$('#compass canvas');if(!label||label.distance===m)return;
+ label.distance=m;
+ let g=label.getContext('2d');g.clearRect(0,0,96,36);
+ g.fillStyle='#ffda96';g.font='600 25px Arial';g.textAlign='center';g.fillText(m+' м',48,27)
+}
+function dayClock(f){
+ let b=$('.timeLine canvas'),w=Math.round(250*clamp(f,0,1));if(!b||b.fill===w)return;
+ b.fill=w;let g=b.getContext('2d');g.clearRect(0,0,250,3);
+ let col=g.createLinearGradient(0,0,Math.max(1,w),0);col.addColorStop(0,'#dc6434');col.addColorStop(1,'#ffce66');
+ g.fillStyle=col;g.fillRect(0,0,w,3)
+}
 function updateRoad(){
  if(!onRoad()||page||!$('#rday'))return;
  const r=ridge(),d=day(),g=roadGoal(),{node,id,act,actions}=currentAction(),mode=r.mode,near=g.id==='grain'||g.id==='bundle'?nearRoad(g.x,17):id===g.id&&!!id,dir=g.x-r.x<0?'left':'right';
  const getting=r.aim!=null,isClose=!!act&&!getting,daytime=mode==='day',first=mode==='first',nightfall=mode==='night';
  let shown=mode==='storm'||daytime&&d!==7,wind=warningWind(),protection=[defenseSide(0),defenseSide(1)],n=Math.ceil(Math.abs(g.x-r.x)/10),goalText=g.label;
- r.drawAt=G.time;ridgeDirty=false;
+ r.drawAt=G.time;ridgeDirty=false;campDisplay();
  let label=first||mode==='welcome'?'Ночная буря':mode==='road'?'Переход':mode==='storm'?'Песчаный ветер':nightfall?'У огня':d===7?'Суббота':'День '+d+' / 10';
  let note=r.until>G.time?r.caption:'';
  if(first&&!note)note=getting?'Яир слева. Подъезжаем к шатру…':near?'Нажмите «Удержать полог»':'Зажмите стрелку влево или коснитесь цели';
  if(!note&&d===1&&daytime&&!G.phase&&R().manna<N())note='Проезжайте по светлым россыпям';
  if(!note&&!getting&&daytime&&act?.k==='pay'&&d===1&&near)note='Удерживайте кнопку стройки';
+ if(!note&&daytime&&d===1&&territory())note='Нажмите «Стан +» и выберите, что построить';
+ if(!note&&daytime&&g.id==='fire'&&!hearth().discovered.length&&d>1&&d!==7&&sunset()-r.sec>26)note='Есть время для поездки · Стан → Тропы';
+ if(!note&&daytime&&hearth().traveller)note='На пути к Яиру не отрывайтесь от путника';
  if(!note&&mode==='night')note=(sum(r.blow)?'Порыв сорвал полог. ':'')+'Прочность шатра '+G.tent+'%';
  let mainText=getting?'Остановиться':g.id==='bundle'&&!act?'Перехватить':act?act.label:mode==='road'?'Вперёд':'Ехать к цели';
- let detail=act?.hint||'',paying=isClose&&act.k==='pay',pay=paying?roadBuild(id):null,index=r.paid[id]||0;
+ let detail=act?.hint||'',special=isClose&&act.k==='project',paying=isClose&&(act.k==='pay'||special),pay=special?{price:works[hearth().plan][3]}:paying?roadBuild(id):null,index=special?hearth().pick:r.paid[id]||0;
  let cost=paying?'<div class="payments">'+pay.price.map((k,i)=>'<i class="'+(i<index?'settled':i===index?'due':'')+'">'+(i<index?ic('check'):svgRoad(k))+'</i>').join('')+'</div>':'';
  let direction=near&&!getting?ic('pin'):svgRoad(dir);
- let sig=[id,mainText,detail,paying,index,actions.length,label,goalText,near,dir,n,getting,note,mode,G.phase,d,...wind,...protection,G.tent,R().water,R().wood,R().rope,R().manna,r.ordersLeft,r.jumped].join('/');
- $('#rday').parentNode.querySelector('i').style.transform='scaleX('+(daytime?Math.max(0,1-r.sec/sunset()):1)+')';
- if(sig===roadSignature)return;roadSignature=sig;
+ let sig=[mainText,isClose?detail:'',paying,index,getting?0:actions.length,label,goalText,near,dir,getting,note,mode,G.phase,d,...wind,...protection,R().water,R().wood,R().rope,R().manna,r.ordersLeft,r.jumped].join('/');
+ dayClock(daytime?1-r.sec/sunset():1);
+ if(sig===roadSignature){if(!near)paintDistance(n);return}
+ roadSignature=sig;
  $('#rday').textContent=label;
  let stockKey=[first,R().water,R().manna,R().wood,R().rope].join(',');
  if($('#rbag').dataset.mark!==stockKey){
@@ -46,7 +62,8 @@ function updateRoad(){
  $('#frontInfo').dataset.mark=forceKey;
  $('#frontInfo').innerHTML=shown?wind.map((power,i)=>'<span class="'+(power>protection[i]?'exposed':'')+'">'+svgRoad(i?'right':'left')+svgRoad('shield')+protection[i]+' / '+power+'</span>').join(''):'';
  }
- $('#compass').innerHTML=direction+'<span>'+goalText+'</span>'+(!near?'<i>'+n+' м</i>':'');
+ $('#compass').innerHTML=direction+'<span>'+goalText+'</span>'+(!near?'<canvas width="96" height="36" aria-hidden="true"></canvas>':'');
+ if(!near)paintDistance(n);
  $('#rnote').textContent=note;$('#rnote').hidden=!note;$('#rnext').hidden=getting||actions.length<2;
  $('#raction').className=isClose?'available':'';$('#raction').innerHTML='<b>'+svgRoad(paying?pay.price[index]:act?.k==='brace'?'shield':isClose?'hand':getting?'pause':dir)+mainText+'</b>'+cost;
  $('#skipDay').hidden=!(daytime&&d!==7);
@@ -61,8 +78,8 @@ function catchRoad(){
 function invokeRoad(repeat=false){
  if(!onRoad()||page||paused||ridge().mode==='welcome')return;
  let r=ridge(),{act}=currentAction();
- if(repeat&&(r.aim!=null||!act||!['pay','brace'].includes(act.k))){stepsHeld.pay=0;return}
- if(r.aim!=null&&!repeat){r.aim=null;r.pickTrail=false;r.v=0}else if(act){r.aim=null;r.pickTrail=false;r.v=0;act.call()}
+ if(repeat&&(r.aim!=null||!act||!['pay','brace','project'].includes(act.k))){stepsHeld.pay=0;return}
+ if(r.aim!=null&&!repeat){hearth().track='';r.aim=null;r.pickTrail=false;r.v=0}else if(act){r.aim=null;r.pickTrail=false;r.v=0;act.call();if(!repeat&&!stepsHeld.pay)roadIndex=0}
  else if(!repeat){if(r.aim!=null){r.aim=null;r.pickTrail=false;r.v=0}else if(roadGoal().id==='bundle')catchRoad();else driveTo(roadGoal().x)}
  ridgeDirty=true;updateRoad();save()
 }
@@ -75,21 +92,33 @@ function rideCommand(k){
  case 'dusk':askDusk();break;
  case 'goal':{let g=roadGoal();if(g.id==='bundle'){catchRoad();break}if(nearbyStop()?.[0]===g.id&&g.id!=='grain'){r.aim=null;roadIndex=0;currentAction();invokeRoad()}else driveTo(g.x);break}
  case 'menu':clearRide();show('menu');break;
+ case 'camp':show('settle');break;
  case 'tips':roadDialog('tips');break;
  case 'clock':case 'stock':roadDialog('stock');break;
  }
  ridgeDirty=true;updateRoad()
 }
+let heldPayment=null;
+const holdClock=()=>typeof performance==='undefined'?G.time*1000:performance.now();
 function startRoadKey(k){
  let r=ridge();if(!r)return;
- if(k==='left'||k==='right'){stepsHeld[k]=1;r.aim=null;r.held=0;r.dir=k==='left'?-1:1}
- if(k==='action'){let kind=currentAction().act?.k;stepsHeld.pay=Number(r.aim==null&&(kind==='pay'||kind==='brace'));holdAfter=G.time+.55;invokeRoad()}
+ if(k==='left'||k==='right'){hearth().track='';stepsHeld[k]=1;r.aim=null;r.held=0;r.dir=k==='left'?-1:1}
+ if(k==='action'){let kind=currentAction().act?.k;stepsHeld.pay=Number(r.aim==null&&(kind==='pay'||kind==='brace'||kind==='project'));heldPayment=stepsHeld.pay&&kind!=='brace'?{time:holdClock(),type:kind,id:currentAction().id,paid:1}:null;
+ holdAfter=G.time+.55;invokeRoad()}
 }
 function endRoadKey(k){
- if(k==='action')stepsHeld.pay=0;
+ if(k==='action'){
+ let p=heldPayment;heldPayment=null;
+ if(p&&stepsHeld.pay&&!page){
+ let t=(holdClock()-p.time)/1000;
+ let count=t<.55?1:t<.99?2:3;
+ while(stepsHeld.pay&&p.paid<count&&currentAction().act?.k===p.type&&p.id===currentAction().id){p.paid++;invokeRoad(true)}
+ }
+ stepsHeld.pay=0
+ }
  if(k==='left'||k==='right'){
  stepsHeld[k]=0;
- let r=ridge();if(r&&r.held<.13&&!stepsHeld.left&&!stepsHeld.right&&!page){r.aim=clamp(r.x+(k==='left'?-1:1)*42,-960,960)}
+ let r=ridge();if(r&&r.held<.13&&!stepsHeld.left&&!stepsHeld.right&&!page){r.aim=clamp(r.x+(k==='left'?-1:1)*42,-trailLimit(),trailLimit())}
  }
 }
 const roadPointers=new Map();
@@ -97,7 +126,13 @@ document.addEventListener('pointerdown',e=>{
  if(!onRoad()||page)return;
  let b=e.target.closest('[data-road]'),k=b?.dataset.road;
  if(e.target===canvas){
- let x=clamp(ridge().cam+(e.clientX/innerWidth-.5)*W,-960,960),dest=stopList().find(([id,m])=>Math.abs(x-m)<37);
+ let wx=ridge().cam+(e.clientX/innerWidth-.5)*W,wy=stageY-e.clientY/innerHeight*H;
+ if(day()&&ridge().mode==='day'&&wy>1&&wy<48){
+ let a=peopleOfRoad().slice(1).sort((a,b)=>Math.abs(a.x-wx)-Math.abs(b.x-wx))[0];
+ if(a&&Math.abs(a.x-wx)<13&&Math.abs(wx-ridge().x)>18){show('kin',{i:a.i});return}
+ }
+ let x=clamp(ridge().cam+(e.clientX/innerWidth-.5)*W,-trailLimit(),trailLimit()),dest=stopList().find(([id,m])=>Math.abs(x-m)<37);
+ hearth().track='';
  if(dest&&nearRoad(dest[1])){roadIndex=0;invokeRoad()}else driveTo(dest?dest[1]:x);
  return
  }
@@ -164,7 +199,10 @@ function rideTalk(){
  case 'sabbath':headline='Утро без корзин';body=say(daughter(),R().manna>=N()?'Папа, хлеб со вчерашнего дня совсем свежий!':'Сегодня мы разломим лепёшки вместе?')+
  B('Послушать рассказ деда',()=>{rest(3);remember(2,'Дед рассказал о дороге через море.');roadDusk()},'gold')+B('Посидеть рядом с Ниром',()=>{relation(0,1,'Провели вместе день покоя.');roadDusk()});break;
  case 'dusk':headline='Пора к закату?';msg='День '+d+' · '+dayCalls[d];body=roadReport()+
- muted(r.jobs.length?'Мастера закончат работу до первого порыва.':d===6&&!r.used.bake?'Вы ещё не отложили манну на субботу.':'Свободные смены не переносятся на следующий день.')+
+ (hearth().traveller?line('Путник ещё в пути. Если уйти сейчас, он останется за аркой.'):hearth().stray?line('Коза ещё за оградой. Поищите её, пока светло.'):'')+
+ (hearth().errands.some(e=>!e.done&&!['welcome','news'].includes(e.k))?muted('Не все припасы доставлены. К закату люди прекратят работу.'):'')+
+
+ muted(r.jobs.length?'Если мастер не успеет до удара, новый щит пригодится только после бури.':d===6&&!r.used.bake?'Вы ещё не отложили манну на субботу.':'Свободные смены не переносятся на следующий день.')+
  B(warningWind().some(Boolean)?'Встретить ветер':'Закончить день',launchGale,'gold')+B('Ещё поработать',finish);break;
  case 'cross':headline='На тропе отстают люди';closed=false;body=say(G.people[3].name,F().grandpa?'Ты снял с меня ношу. Теперь я и сам могу кого-нибудь поддержать.':'Ты ступай вперёд. Я вас догоню.')+yes('Разделить его ношу','Потеряем время, зато пойдём вместе.',()=>{tired(0,14);rest(3);remember(2,'Шли рядом с дедом.');F().walked=true;note('В пути мы дождались деда.')})+yes('Доверить деду ослика','Сбережём силы старика. За водой придётся идти пешком.',()=>{rest(3);add({water:-2});F().walked=true;note('Дед ехал на ослике.')},R().water<2)+yes('Пойти впереди','Дед дойдёт с обозом.',()=>{tired(3,22);note('Дед прибыл с обозом.');});break;
  case 'place':headline='Где поставить стан?';closed=false;body=['За скалой на западе','У восточной гряды'].map((t,i)=>tile(t,'На этом краю защита +1 до конца главы.',()=>{F().stone=i;newSun(9)})).join('');break;
@@ -182,25 +220,30 @@ function rideTalk(){
  let v=r.days.at(-1);headline=v.deficit?'Трудный вечер':'Семья у огня';msg='День '+d+' · '+dayCalls[d];closed=false;
  body=muted('Вода '+v.water+'/'+rations()+' · Еда '+v.bread+'/'+N()+' · Шатёр '+v.tent+'%')+
  (d===3?line(F().found?'За камнями снова звенит колокольчик козлёнка.':'К ограде вернулись не все козы.'):d===6?line(r.used.bake?'Хлеб на субботу отложен.':'Завтра нужно будет делить оставшиеся лепёшки.'):d===1?line(F().firstMemory):'')+
+ (hearth().arrivals.length?muted(hearth().arrivals.slice(0,3).join(' • ')):'')+
  say(daughter(),questions[d])+answers[d].map((t,i)=>B(t,()=>roadAnswer(i))).join('')+muted(d===10?'Ответьте, чтобы узнать судьбу семьи.':d===8?'После разговора начинаем переход.':'После разговора наступит утро.')+B('Открыть в Писании',()=>show('bible'),'bare');break}
  case 'failed':case 'final':{
  const failed=id==='failed';closed=false;headline=failed?'Семье нужен отдых':ending();msg=failed?'Испытание · день '+d:'Спустя 24 года';
- body=failed?line('У семьи закончились силы. Остаток пути она проведёт под защитой родственников.'):'<p class="quote">'+daughter()+' теперь сама ведёт хозяйство.</p>'+line(F().teacher?'Она вкладывает в ладонь сына две пряди. «Тяни. Видишь, держит?»':F().found?'Она приседает и показывает сыну след копыта. За камнем звенит знакомый колокольчик.':friendly()>1?'У входа в её шатёр всегда лежит циновка для гостя.':'Она учит сына ставить опору с подветренной стороны.')+
- muted(F().firstMemory+' За дорогой к её шатру следят '+(r.lit.length===3?'три огня.':r.lit.length?'соседские огни.':'её дети.'))+line('Построено · '+G.built+'  /  Огни · '+r.lit.length+' из 3  /  Спасли узелков · '+(r.rescued||0)+'  /  Сила прорывов · '+sum(r.scar))+B('Летопись',()=>show('log'));
- body+=B('Пройти иначе',()=>startRoad(G.seed,G.hard),'gold')+B('Новая семья',()=>startRoad(undefined,G.hard));break}
+ body=failed?line('У семьи закончились силы. Остаток пути она проведёт под защитой родственников.'):'<p class="quote">'+daughter()+' теперь сама ведёт хозяйство.</p>'+line(familyLegacy[inheritedStory()][1])+
+  muted(F().firstMemory+' За дорогой к её шатру следят '+(r.lit.length===3?'три огня.':r.lit.length?'соседские огни.':'её дети.'))+line('Построено · '+G.built+'  /  Огни · '+r.lit.length+' из 3  /  Спасли узелков · '+(r.rescued||0)+'  /  Сила прорывов · '+sum(r.scar))+B('Летопись',()=>show('log'));
+ if(!failed)body+=line('Путь семьи · '+hearthNames[hearthRank()-1]+'<small>'+(hearth().done.map(k=>works[k][2]).join(' · ')||'Жили в одном шатре')+'</small>')+
+ line(legacyMemory()+(F().teacher&&inheritedStory()!=='craft'?' Узел, которому вы её научили, она теперь вяжет одной рукой.':''));
+  body+=B('Пройти иначе',()=>startRoad(G.seed,G.hard),'gold')+B('Новая семья',()=>startRoad(undefined,G.hard));break}
  case 'stock':headline='Сумки и защита';msg=chapter.camps[G.site?1:0];body=roadReport()+roadOutlook()+line(Object.entries(goods).map(([k,t])=>t+' '+R()[k]).join(' · '))+line('Шатёр '+G.tent+'% · Огни '+r.lit.length+' из 3 · Свободные смены '+(r.ordersLeft??0))+
  G.people.map((p,i)=>line(p.name+' · '+p.role+'<small>'+(r.jobs.find(j=>j.who===i)?'Работает • '+roadside.find(b=>b[0]===r.jobs.find(j=>j.who===i).id)[2]:p.craft)+' · Усталость '+p.fatigue+'%</small>')).join('')+B('Летопись',()=>show('log'));break;
  default:headline='Как держать стан';body=line('Зажмите стрелку или коснитесь места на дороге. Верхняя подсказка довезёт к цели. На клавиатуре используйте A и D, действие — E или пробел, смена действия — Q.')+
  line('Подберите манну до полудня. У кувшинов наберите воду. Ветки лежат по обе стороны от стана. У построек удерживайте кнопку, пока не заполнятся все гнёзда. Родные придут на помощь.')+
- line('Числа у щитов показывают защиту и силу ветра. Если защиты мало, встаньте у щита в бурю и держите кнопку. Удар с запада приходит первым.')+
+ line('Числа у щитов показывают защиту и силу ветра. Если защиты мало, встаньте у щита в бурю и держите кнопку. Если ветер с двух сторон, западный удар приходит первым.')+
+ line('У одного места бывает несколько действий. Переключайте их кнопкой «···». Например, у русла можно набрать воду или оставить вешку, чтобы Эли сам ходил за водой.')+
+ line('Кнопка «Стан» открывает совместные стройки, жителей и тропы. Выберите один проект на каждом этапе. Первый материал закрепляет выбор. Нажмите на жителя на дороге, чтобы узнать его занятие.')+
  line('Увидели летящий узелок? Езжайте ему навстречу или коснитесь цели, чтобы вернуть пропажу у костра. Нажмите на день, чтобы узнать прогноз и выбрать место поездки.')+line('На шестой день испеките хлеб на два дня. На восьмой соберите вьюки. Ваша цель — провести близких к Дофке и выдержать десятую ночь.')+B('Вернуться к дороге',finish,'gold')
  }
  panel(headline,body,msg||dayCalls[d],false,closed)
 }
 function roadReport(){
  let w=warningWind();
- const projected=i=>defenseSide(i)+(projectAt(i?'right':'left')?2:0)+(projectAt(i?'n2':'n1')?1:0);
- return line('Вода '+R().water+'/'+rations()+' · Еда '+(R().manna+R().food)+'/'+N()+'<small>К закату · защита / ветер. Запад '+projected(0)+' / '+w[0]+', восток '+projected(1)+' / '+w[1]+'.</small>')
+ const projected=i=>defenseSide(i);
+ return line('Вода '+R().water+'/'+rations()+' · Еда '+(R().manna+R().food)+'/'+N()+'<small>Сейчас · защита / ветер. Запад '+projected(0)+' / '+w[0]+', восток '+projected(1)+' / '+w[1]+'.</small>')
 }
 function roadOutlook(){
  let d=day(),r=ridge();

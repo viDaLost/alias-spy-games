@@ -4,5 +4,13 @@
 <meta name="theme-color" content="#111334"><title>Сорок лет в пустыне · Библейские игры</title>
 <style>/*CSS*/</style></head>
 <body><canvas id="world" aria-label="Лагерь семьи"></canvas>
-<main id="hud"></main><div id="overlay"></div><div id="toast" role="status"></div><audio id="song" preload="none" src="@@SONG@@"></audio>
-<script>/*JS*/</script></body></html>
+<main id="hud"></main><div id="overlay"></div><div id="toast" role="status"></div><audio id="song" preload="none"></audio>
+<script>
+function embeddedAsset(uri){
+ const parts=uri.split(','), mime=parts[0].slice(5,-7);
+ const bytes=Uint8Array.from(atob(parts[1]),s=>s.charCodeAt(0));
+ return URL.createObjectURL(new Blob([bytes],{type:mime}))
+}
+document.getElementById('song').src=embeddedAsset('@@SONG@@');
+document.documentElement.style.setProperty('--cover','url('+embeddedAsset('@@COVER@@')+')');
+/*JS*/</script></body></html>
