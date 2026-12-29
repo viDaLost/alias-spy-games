@@ -1,5 +1,5 @@
 const $=q=>document.querySelector(q),hud=$('#hud'),overlay=$('#overlay'),song=$('#song');
-let page='',temp={},timer,actions={},counter=0,playing=false,paused=false,speed=1,lastStage='',autoKey='forty.preview.v3.',sound=null,wind=null,noise=null;
+let page='',temp={},timer,actions={},counter=0,playing=false,paused=false,speed=1,lastStage='',autoKey='forty.strategy.v1.',sound=null,wind=null,noise=null;
 const icons={
  book:'M12 6Q6 2 2 5V20Q7 17 12 20Q17 17 22 20V5Q18 2 12 6V20',
  home:'M2 19L12 5 22 19H2M12 5V2M9 19L12 13 15 19M5 10L2 17M19 10L22 17',
@@ -38,14 +38,14 @@ function previewList(){overlay.innerHTML='<div class="landing"><div class="book"
 function landing(){
  if(location.pathname==='/menu'){previewList();return}
  let a=fetchLocal('auto'),m=fetchLocal('manual');playing=false;hud.innerHTML='';overlay.innerHTML='<div class="landing"><div class="book"><div class="kicker">'+ic('book')+'Библейские игры</div><h1>Сорок лет<br><em>в пустыне</em></h1><div class="chapter">Когда поднимается ветер</div><div class="launch">'+
- B(ic('play')+(a?(a.stage==='end'?'Эпилог':'Продолжить'):'Начать'),()=>a?resume(a):start(),'gold')+
+ B(ic('play')+(a?(a.stage==='end'?'Эпилог':'Продолжить'):'Начать'),()=>a?resume(a):show('modes'),'gold')+
  (a?B('Новая семья',()=>askStart(false),'ghost'):'')+'</div>'+
  (a?'<small>Автосохранение · '+(a.day?'день '+a.day:'первая ночь')+'</small>':'')+
- '<div class="turn">Для обзора лагеря поверните телефон</div></div><div class="edge"><span class="preview">Preview</span>'+I('menu','Настройки и сохранения',()=>show('menu'),'plate')+'</div></div>';
+ '<div class="turn">Для обзора лагеря поверните телефон</div></div><div class="edge"><span class="preview">Стратегия · Preview 2</span>'+I('menu','Настройки и сохранения',()=>show('menu'),'plate')+'</div></div>';
 }
-function start(seed){G=newCamp(seed||Math.floor(Math.random()*4294967294)+1);resume(G)}
-function resume(s){G=JSON.parse(JSON.stringify(s));paused=false;playing=true;sceneKey='';resize();show();save();if(!prefs.reduce&&G.stage==='storm')sfx('cloth')}
-function askStart(same){show('confirm',{title:same?'Прожить эти дни иначе?':'Начать с новой семьёй?',text:'Автосохранение будет заменено. Ручная запись останется.',fn:()=>start(same?G.seed:0)})}
+function start(seed,hard=false,skip=false){G=newCamp(seed||Math.floor(Math.random()*4294967294)+1);freshStrategy(hard);G.lesson.on=!skip;resume(G)}
+function resume(s){G=JSON.parse(JSON.stringify(s));paused=false;playing=true;lightPhase=-1;dissolve=null;sceneKey='';resize();show();save();if(!prefs.reduce&&G.stage==='storm')sfx('cloth')}
+function askStart(same){show('confirm',{title:same?'Прожить эти дни иначе?':'Начать с новой семьёй?',text:'Автосохранение будет заменено. Ручная запись останется.',fn:()=>same?start(G.seed,G.hard,!G.lesson.on):show('modes')})}
 function turnName(){return ['Утро','Полдень','Вечер','Ночь'][G.phase]}
 function status(){
  let f=forecast(),r=R();
@@ -62,13 +62,13 @@ function status(){
  return msg
 }
 function drawHUD(){
- let storm=G.stage==='storm',busy=['work','walk','rescue'].includes(G.stage),msg=status(),stage=G.stage;
+ let storm=G.stage==='storm',busy=['work','walk','rescue','gale'].includes(G.stage),msg=nextHint(status()),stage=G.stage;
  let top='<div class="top">'+B(ic(G.phase===3?'moon':'sun')+sub(storm||stage==='rescue'?'Первая ночь':'День '+day()+' / 10 · '+turnName(),chapter.camps[G.site?1:0]+' · '+(!day()?'Буря':isRest()?'Суббота':weather())),()=>busy?show('guide'):show('today'),'day plate')+
  '<div class="stats plate">'+[['water',R().water,'water','Вода'],['manna',R().manna,'manna','Манна'],['chest',R().food,'chest','Лепёшки'],['home',G.tent+'%','home','Прочность']].map(([k,n,p,l])=>B(ic(k)+n,()=>inspect(p),'',false,'aria-label="'+l+' '+n+'"')).join('')+'</div><div class="topright">'+
  B('×'+speed,()=>{speed=speed===1?2:speed===2?4:1;show()},'icon plate')+I(paused?'play':'pause',paused?'Продолжить':'Пауза',()=>{paused=!paused;show()},'plate')+I('menu','Меню',()=>show('menu'),'plate')+'</div></div>';
- let links=[['people','Семья','family'],['tasks','Дела'+(G.queue.length?' · '+G.queue.length:''),'tasks'],['chest','Запасы','chest'],['book','Летопись','log']];
- let bottom='<div class="bottom"><div class="links plate">'+links.map(([k,t,p])=>B(ic(k)+t,()=>show(p))).join('')+'</div>'+
- (busy?'<div class="prompt plate flex">'+({work:'Семья за делом',rescue:nightChoices[G.choice],walk:'По дороге в Дофку'})[stage]+meter(G.animation*100)+'</div>':B(ic('idea')+sub(msg[0],msg[1]),()=>inspect(msg[2]),'plate prompt'))+
+ let links=[['people','Семья','family'],['tasks','Дела'+(G.queue.length?' · '+G.queue.length:''),'tasks'],['chest','Запасы','chest'],day()?['book','Цели','goals']:['book','Летопись','log']];
+ let bottom='<div class="bottom"><div class="links plate">'+(busy?[]:links).map(([k,t,p])=>B(ic(k)+t,()=>show(p))).join('')+'</div>'+
+ (busy?'<div class="prompt plate flex">'+({gale:'Песчаная буря · держите полог',work:'Семья за делом',rescue:nightChoices[G.choice],walk:'По дороге в Дофку'})[stage]+meter(G.animation*100)+'</div>':B(ic('idea')+sub(msg[0],msg[1]),()=>inspect(msg[2]),'plate prompt'))+
  B(busy?'Завершить':storm?'Решить':G.pending.length?'К событию':G.phase?'К ужину':'К полудню',()=>busy?complete():storm?show('storm'):advance(),'gold next')+'</div>';
  let pins='<div id="pins">';
  if(prefs.pins&&!busy&&['camp','storm'].includes(stage)){
@@ -78,12 +78,16 @@ function drawHUD(){
  let name={home:'Шатёр',fire:'Очаг',goat:'Стадо',chest:'Сундук',work:'Ремесло',water:'Вода',manna:'Сбор манны'}[id]||'Соседи';
  let px=50+(x-G.cam.x)*zoom*100/W,py=50+(y+dy-G.cam.y)*zoom*100/H;
  if(px<3||px>95||py<14||py>83)continue;
- pins+=B(ic(id[0]==='n'?'people':id),()=>inspect(id),'pin '+(msg[2]===id||storm&&id==='n0'?'pick':''),false,'aria-label="'+name+'" style="left:'+px+'%;top:'+py+'%"')
+ pins+=B(ic(id[0]==='n'?'people':id),()=>inspect(id),'pin '+(msg[2]===id||storm&&id==='n0'&&msg[2]==='storm'?'pick':''),false,'aria-label="'+name+'" style="left:'+px+'%;top:'+py+'%"')
  }}
- hud.innerHTML=top+pins+'</div><div class="strip plate">'+B('+',()=>{adjust(G.cam.z+.28);show()},'',false,'aria-label="Приблизить"')+I('pin','Вернуть камеру',()=>{adjust(1,0,0);show()})+B('−',()=>{adjust(G.cam.z-.28);show()},'',false,'aria-label="Отдалить"')+'</div>'+bottom;
+ hud.innerHTML=top+strategyBar()+pins+'</div><div class="strip plate">'+B('+',()=>{adjust(G.cam.z+.28);show()},'',false,'aria-label="Приблизить"')+I('pin','Вернуть камеру',()=>{adjust(1,0,0);show()})+B('−',()=>{adjust(G.cam.z-.28);show()},'',false,'aria-label="Отдалить"')+'</div>'+bottom;
 }
 function inspect(id){
- if(!playing)return;if(!['storm','camp'].includes(G.stage))return toast('Идёт работа. Можно завершить её сразу.');
+ if(!playing)return;
+ if(['work','gale'].includes(G.stage)&&/^[pv][0-9]$/.test(id)){if(id[0]==='p')show('person',{i:+id[1]});else show('resident',{id});return}
+ if(!['storm','camp'].includes(G.stage))return toast('Идёт работа. Можно завершить её сразу.');
+ if(id[0]==='@')return show('project',{id:id.slice(1)});
+ if(id[0]==='v')return show('resident',{id});
  if(/^p[0-4]$/.test(id)){show('person',{i:+id[1]});return}
  if(/^n[012]$/.test(id)){if(G.stage==='storm')show(id==='n0'?'storm':'allies');else show('neighbor',{i:+id[1]});return}
  if(G.stage==='storm'&&['manna','goat','water','work','fire'].includes(id)){show('storm');return}
@@ -91,30 +95,38 @@ function inspect(id){
  show(id)
 }
 function show(k='',x={}){
+ if(playing&&k==='goals'&&day())grant('forecast');
  clearTimeout(timer);$('#toast').style.opacity=0;
  let sy=x.scroll?$('.body')?.scrollTop:0;
+ if(['builders','place'].includes(page)&&!['place','builders'].includes(k)&&temp.back)G.cam=temp.back;
+ if(playing&&G.stage==='storm'&&k==='home')grant('look');
+ if(playing&&G.stage==='storm'&&k==='chest')grant('chest');
+ if(playing&&day()){progress();if(G.rank<3&&['neighbor','neighbors'].includes(k)&&!(k==='neighbor'&&x.i===1&&F().promise)){x={};k='meet'}}
  bindings();page=k;temp=x;overlay.innerHTML='';
  if(!playing){landing();if(!k)return}
  else{
  draw();drawHUD();
  if(!k&&paused)page='pause';
- if(!page&&['evening','night','pack','route','site','end','after'].includes(G.stage))page=G.stage;
- if(!page)return
+ if(!page&&G.findings.length)page='finding';if(!page&&['failed','evening','night','pack','route','site','end','after'].includes(G.stage))page=G.stage;
+ if(!page){if(F().newRank&&G.stage==='camp'){toast('Открыт этап • '+phases[F().newRank]+' · загляните в цели');delete F().newRank}return}
  }
- if(['night','end','pack','site','route','evening','after'].includes(G.stage))hud.innerHTML='';
- let render=views[page];if(render)render();if(sy&&$('.body'))$('.body').scrollTop=sy;
+ if(['failed','night','end','pack','site','route','evening','after'].includes(G.stage))hud.innerHTML='';
+ let render=views[page];if(render)render();highlightLesson();if(sy&&$('.body'))$('.body').scrollTop=sy;
 }
 function advance(){
  if(G.pending.length)return show('event');
+ if(day()===3&&G.phase&&!F().checkedHeat){F().checkedHeat=true;show('alert');return}
+ if(day()===9&&G.phase&&!F().checkedStorm){F().checkedStorm=true;show('alert');return}
  if(isRest()){if(!G.phase){G.phase=1;show();return}G.stage='evening';show();return}
- let t=!G.phase&&!has('manna')?'В полдень манна растает. Сбор ещё не назначен.':G.queue.length===0?'У семьи нет поручений на эту часть дня.':'';
+ let t=!G.phase&&!has('manna')?'В полдень манна растает. Сбор ещё не назначен.':G.queue.length===0&&!G.trip&&!G.building?'У семьи нет поручений на эту часть дня.':'';
  if(t)show('confirm',{title:'Сменить время суток?',text:t,fn:work});else work()
 }
-function work(){G.stage='work';G.animation=0;show();if(!G.queue.length)complete()}
+function work(){G.stage='work';G.animation=0;show();if(!G.queue.length&&!G.building&&!G.trip)complete()}
 function complete(){
  paused=false;
  if(G.stage==='rescue'){G.stage='after';G.animation=1}
  else if(G.stage==='work'){let results=G.queue.map(j=>G.people[j.i].name+' · '+jobs[j.job][0]);finishJobs();if(results.length)toast('Завершено поручений · '+results.length)}
+ else if(G.stage==='gale'){solveGale();G.stage='evening';G.animation=0}
  else if(G.stage==='walk'){G.stage='site';G.animation=0}
  show();save()
 }
@@ -130,8 +142,11 @@ const views={
  (m?tile('Загрузить запись · '+(m.day?'день '+m.day:'буря'),turnNameOf(m)+' · '+m.people[2].name,()=>show('confirm',{title:'Загрузить запись?',text:'Текущий автопрогресс заменится ручной записью.',fn:()=>resume(m)})):'')+settings()+
  B('Уменьшить движение · '+(prefs.reduce?'да':'нет'),()=>{prefs.reduce=!prefs.reduce;save('prefs');show('menu',{scroll:true})})+
  B('Метки предметов · '+(prefs.pins?'видны':'скрыты'),()=>{prefs.pins=!prefs.pins;save('prefs');show('menu',{scroll:true})})+
- (playing?B('Как играть',()=>show('guide'))+B('Новая семья',()=>askStart(false))+B('К заставке',()=>{save();playing=false;show()}):'')+muted('Только на этом устройстве и в этом браузере. Вне сети работают все игровые действия. Ссылки на Библию требуют интернета.'),'Игра и звук')},
+ (playing?B('Что делать дальше?',()=>show('lessons'))+B('Летопись',()=>show('log'))+B('Новая семья',()=>askStart(false))+B('К заставке',()=>{save();playing=false;show()}):'')+muted('Только на этом устройстве и в этом браузере. Вне сети работают все игровые действия. Ссылки на Библию требуют интернета.'),'Игра и звук')},
  guide:()=>panel('Как играть',[
+ 'В «Целях» есть прогноз и условия следующего этапа. Слева от лагеря расположены чертежи, разведка и совет. Знак вопроса открывает уроки.',
+ 'Для стройки откройте «Дела», затем «Улучшения». Нажмите на свободный участок, выберите мастера и запустите смену. Чтобы перенести или разобрать постройку, коснитесь её на карте.',
+ 'Перед бурей на десятый день сравните защиту всех домов с целью. Не забывайте про соседей. Два вечера подряд без половины дневных порций, со средним здоровьем ниже 31, напряжением от 90 или прочностью до 6% завершат «Испытание».',
  'Перемещайте лагерь пальцем, масштабируйте двумя пальцами или кнопками. Приблизьте шатёр, чтобы увидеть его изнутри.',
  'Утром соберите манну и распланируйте дела. В полдень назначьте оставшиеся поручения. До ужина разлейте воду. Выберите событие в нижней подсказке.',
  'Чтобы начать работу, нажмите «К полудню» или «К ужину». Время чтения не ограничено. Ускорение меняет скорость работы и ходьбы.',
@@ -143,7 +158,7 @@ const views={
  allies:()=>panel('У кого есть ткань?',tile('Попросить Хаглу','Обещать помощь с обжигом до вечера третьего дня.',()=>choose(3,1))+tile('Предложить Ори обмен','Отдать две охапки шерсти за отрез.',()=>choose(3,2))+B('К другим решениям',()=>show('storm'),'bare'),'Соседи'),
  after:()=>panel(nightChoices[G.choice],'<p>'+(F().firstMemory||memories[G.choice])+'</p>'+B('Встретить рассвет',inspectAfter,'gold'),'Буря стихает',false,false),
  event:()=>{if(!G.pending.length)return show();let s=stories[G.pending[0]]();panel(s.title,'<p>'+s.body+'</p>'+s.choices.map((a,i)=>tile(a.title,[desc(a.cost),a.hint].filter(Boolean).join(' · '),()=>{decide(i);show();toast(G.log[0].t)},'',!enough(a.cost))).join(''),'День '+day()+' · голоса стана')},
- today:()=>panel(day()?'День '+day()+' · '+turnName():'Первая ночь',!day()?muted('Осмотрите шатёр, сундук и соседей. Поговорите с родными.'):forecastView()+muted(day()===1?'Соберите манну и распределите воду. В списке дел назначьте помощников. Нажмите «К полудню», чтобы они приступили к работе.':isRest()?'Сегодня отдыхаем в шатре. Время побыть с близкими.':day()===6?'Соберите двойную порцию и приготовьте её вечером.':day()===8?'Проверьте запасы воды и верёвок. После ночлега выступаем.':'Начните с ближайших нужд семьи.')+
+ today:()=>panel(day()?'День '+day()+' · '+turnName():'Первая ночь',!day()?muted('Осмотрите шатёр, сундук и соседей. Поговорите с родными.'):forecastView()+muted(headlines[day()]+' '+(day()===1?'Соберите манну и распределите воду. В списке дел назначьте помощников. Нажмите «К полудню», чтобы они приступили к работе.':isRest()?'Сегодня отдыхаем в шатре. Время побыть с близкими.':day()===6?'Соберите двойную порцию и приготовьте её вечером.':day()===8?'Проверьте запасы воды и верёвок. После ночлега выступаем.':'Начните с ближайших нужд семьи.'))+
  (G.pending.length?B(stories[G.pending[0]]().title,()=>show('event'),'brand'):'')+
  (G.stage==='camp'&&!can('manna')?B('Собрать манну',()=>show('manna'),'gold'):'')+B('Как играть',()=>show('guide'),'bare'),chapter.camps[G.site?1:0]),
  log:()=>panel('Семейная летопись',B(ic('book')+'Открыть в Писании',()=>show('bible'),'brand')+(F().promise?line('Обещание Хагле · до вечера 3-го дня. '+(F().late?'Срок прошёл. Можно вернуться с извинением.':'')):'')+

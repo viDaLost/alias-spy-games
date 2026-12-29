@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 const read=f=>fs.readFileSync(f,'utf8');
-const parts=['camp','stories','world','ui','activities','journey','runtime'];
+const parts=['camp','stories','strategy','chains','world','ui','activities','journey','village','develop','lessons','runtime'];
 const data=(name,mime)=>'data:'+mime+';base64,'+fs.readFileSync('assets/'+name).toString('base64');
 const html=read('src/index.html').replace('/*JS*/',()=>parts.map(x=>read('src/'+x+'.js')).join('\n')).replace('/*CSS*/',()=>read('src/style.css'));
 fs.mkdirSync('build',{recursive:true});

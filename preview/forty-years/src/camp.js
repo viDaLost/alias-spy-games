@@ -43,27 +43,28 @@ function newCamp(seed){
  tent:49,herd:78,site:0,flags:{},log:[],queue:[],auto:{},time:0,gifts:0,loss:0,water:[0,0],seen:[],pending:[],due:[],events:[],tasks:0,night:0,animation:0,locked:false};
 }
 let G=newCamp(1);
-const N=()=>G.people.length,F=()=>G.flags,R=()=>G.res,day=()=>G.day,weather=()=>G.weather[day()],isRest=()=>day()===7,cap=()=>R().pots*5+4,need=()=>[N()+Number(weather()==='Жара'),Math.ceil(R().goats/2)+Number(weather()==='Жара'&&!F().shade)],target=()=>N()*(day()===6?2:1);
+const N=()=>G.people.length,F=()=>G.flags,R=()=>G.res,day=()=>G.day,weather=()=>G.weather[day()],isRest=()=>day()===7,cap=()=>waterCap(),need=()=>needs(),target=()=>N()*(day()===6?2:1);
 function note(t){G.log.unshift({d:day(),t})}
 function remember(i,t){let p=G.people[i];p.mem.unshift(t);p.mem.length=Math.min(8,p.mem.length)}
-function relation(i,n,t){let a=G.neighbors[i];a.trust=clamp(a.trust+n,-6,8);a.mem.unshift(t);note(a.name+' • '+t)}
+function relation(i,n,t){let a=G.neighbors[i];a.trust=clamp(a.trust+n,-6,8);a.mem.unshift(t);onRelation(i,n,t);note(a.name+' • '+t)}
 function enough(c){return Object.entries(c).every(([k,n])=>R()[k]>=n)}
 function add(c,m=1){for(let [k,n] of Object.entries(c))R()[k]=Math.max(0,R()[k]+n*m);R().water=Math.min(cap(),R().water)}
 const desc=c=>Object.entries(c).filter(([k,n])=>n).map(([k,n])=>labels[k]+' × '+n).join(' · ');
 function has(job){return G.queue.some(j=>j.job===job)}
-function eligible(i,job){let p=G.people[i];if(!p)return false;if(i===2&&has('teach')||G.queue.some(j=>j.i===i)||p.used>=2)return false;
+function eligible(i,job){let p=G.people[i];if(!p||!vacant(i))return false;if(i===2&&has('teach')||G.queue.some(j=>j.i===i)||p.used>=2)return false;
  if(job==='rest')return true;
  if((p.health<40||p.fatigue>81||p.age>60||p.age<14&&!F().taught)&&p.used>=1)return false;
- if(p.age<14&&(['fix','tools','teach','pot','pen','track','seal','visit','care'].includes(job)||job==='rope'&&!F().taught))return false;
+ if(p.age<14&&(['fix','tools','teach','pot','pen','track','seal','visit','care','build','scout','mentor','guard','duty'].includes(job)||job==='rope'&&!F().taught))return false;
  return true}
 function worker(job){return G.people.map((p,i)=>i).filter(i=>eligible(i,job)).sort((i,j)=>(G.people[j].skills[job]||0)-(G.people[i].skills[job]||0)||G.people[i].fatigue-G.people[j].fatigue)[0]}
 function result(job,i){let out={...jobs[job][3]},sk=G.people[i]?.skills[job]||0;
  if(job==='water')out.water=Math.min(cap()-R().water,9+(sk>=2?3:0)-(G.site===2?2:0));
  if(job==='fuel'&&G.people[i]?.trait===1)out.wood++;if(['fuel','wool','rope'].includes(job)&&sk>=2)out[Object.keys(out)[0]]++;
- return out}
-function cost(job,data={}){return data.cost||jobs[job][2]}
+ return bonus(job,i,out)}
+function cost(job,data={}){return data.cost||(job==='weave'&&power('loom')?{wool:2}:jobs[job][2])}
 function can(job,data={}){
  if(G.stage!=='camp'||isRest()||G.phase>1)return 'Сегодня время отдыха';
+ if(restrict(job))return restrict(job);
  if(!enough(cost(job,data)))return 'Нужно • '+desc(cost(job,data));
  if(has(job)&&!['rest','fuel','wool','care','rope'].includes(job))return 'Уже назначено';
  if(job==='manna'&&(G.phase||F().collected))return 'Манна растаяла';
@@ -77,12 +78,13 @@ function can(job,data={}){
  return ''}
 function order(job,i,data={}){
  if(can(job,data)||!eligible(i,job)||i===2&&has('teach'))return false;
- let c={...cost(job,data)};add(c,-1);G.queue.push({job,i,data,c});return true}
-function cancel(i){let j=G.queue.splice(i,1)[0];if(j)add(j.c)}
+ if(data.helpers?.some(k=>k===i||!eligible(k,job==='mentor'?'feed':job))||heavy(job)&&reserved()+1+(data.helpers?.length||0)>budget())return false;
+ let c={...cost(job,data)};grant('assign');add(c,-1);G.queue.push({job,i,data,c});return true}
+function cancel(i){let j=G.queue.splice(i,1)[0];if(j){add(j.c);grant('cancel')}}
 function teach(){if(F().taught)return;F().taught=true;G.people[2].skills.rope=3;G.people[2].bond++;remember(2,'Научилась держать натяжение и вязать петлю.');note(G.people[2].name+' теперь сама вяжет завязки.')}
 function finishJobs(){
  for(let {job,i,data} of G.queue){let p=G.people[i],out=result(job,i);add(out);p.used++;G.tasks++;
- p.fatigue=clamp(p.fatigue+(job==='rest'?-38:13+Number(weather()==='Жара')*5+(p.age>60?3:0)+(G.site===2&&['water','feed'].includes(job)?6:0)));
+ p.fatigue=clamp(p.fatigue+shiftCost(job,i));
  if(p.trait===0)p.fatigue=clamp(p.fatigue-3);
  p.skills[job]=(p.skills[job]||0)+(p.trait===2?2:1);
  if(i===2&&job==='manna'&&p.bond>=5)p.mood=clamp(p.mood+4);
@@ -99,19 +101,19 @@ function finishJobs(){
  case 'visit':relation(data.n,1,'Вместе справились с работой.');if(data.n===1&&F().promise)repay();break;
  case 'manna':add({manna:data.amount});F().collected=true;note('В корзине '+data.amount+' гом. манны. Норма на '+(day()===6?'два дня':'день')+' — '+target()+'.');break;
  }
- if(p.skills[job]===2)remember(i,'Освоено дело «'+jobs[job][0]+'».');
+ afterOrder({job,i,data,c:cost(job,data)});if(p.skills[job]===2)remember(i,'Освоено дело «'+jobs[job][0]+'».');
  }
- G.queue=[];G.phase++;G.stage='camp';G.animation=0;
- if(G.phase===2)G.stage='evening';
+ finishShift();G.queue=[];G.phase++;G.stage='camp';G.animation=0;
+ if(G.phase===2)G.stage=day()===10?'gale':'evening';
 }
 function repay(){F().promise=false;F().kept=true;relation(1,2,'Обещание исполнено. Хагла снова доверяет нам.')}
 function defer(id,d){if(!G.due.some(e=>e.id===id))G.due.push({id,d})}
 function storm(c,deal){
- if(G.choice!==-1)return;G.choice=c;G.stage='rescue';G.animation=0;
+ if(G.choice!==-1)return;grant('decision');G.choice=c;G.stage='rescue';G.animation=0;
  let memory=c===3&&deal===2?'За две охапки шерсти Ори нашёл кусок парусины.':memories[c];note(nightChoices[c]+'. '+memory);remember(2,memory);F().firstMemory=memory;
  if(c===0){add({cloth:-1});F().blue=true;G.tent=42;relation(0,2,'Синяя ткань удержала ветер.')}
  if(c===1){G.people.forEach(p=>p.fatigue+=19);F().guests=true;relation(0,2,'Вспоминает ночь под общей крышей.')}
- if(c===2){add({rope:-1,tools:-1});G.tent=84;G.people.slice(0,2).forEach(p=>p.fatigue+=27);F().patch=true;relation(0,1,'Держали стойки плечом к плечу.')}
+ if(c===2){F().joint=true;add({rope:-1,tools:-1});G.tent=84;G.people.slice(0,2).forEach(p=>p.fatigue+=27);F().patch=true;relation(0,1,'Держали стойки плечом к плечу.')}
  if(c===3){let n=deal||1;F().helper=n;G.neighbors[n].stock.cloth--;if(n===1){F().promise=true;note('Хагле обещали помочь с обжигом до вечера третьего дня.')}else {add({wool:-2});G.neighbors[2].stock.wool=2;note('Отдали Ори две охапки шерсти за ткань.')}relation(0,1,'Вместе нашли полотно.')}
  if(c===4){add({cloth:-1});G.tent=98;F().patch=true;relation(0,-1,'Разговор не состоялся. Яир связал полотно собственным поясом.')}
  defer('wind'+c,3);defer('clasp',5);defer('lesson',2);defer('road',6);
@@ -125,7 +127,7 @@ function startDay(d){
  if(d===5&&G.neighbors[1].trust<0&&!F().promise)defer('kiln',5);
  if(d===9&&G.neighbors[2].trust>0)defer('trailgift',9);
  if(d===7)note('Суббота. В корзине со вчера осталось '+R().manna+' гом. На земле сегодня манны нет.');
- if(d===9){F().shade=false;G.cam={x:0,y:0,z:1};note('Первая заря в Дофке. '+(G.site===1?'Ветер бьёт прямо в полог.':'Путь к воде теперь длиннее.'))}
+ if(d===9){F().shade=false;G.cam={x:0,y:0,z:1};note('Первая заря в Дофке. '+(G.site===1?'Ветер бьёт прямо в полог.':G.site===2?'Путь к воде теперь длиннее.':'Мы рядом с обозом.'))}
  G.neighbors.forEach(a=>{a.stock.water=Math.min(12,a.stock.water+1);a.stock[a.gives]=Math.min(6,a.stock[a.gives]+Number(d%2===0))});
  G.pending=G.due.filter(v=>v.d===d).map(v=>v.id);G.due=G.due.filter(v=>v.d!==d);
  let r=rng(G.seed+d*11351);
@@ -137,8 +139,10 @@ function startDay(d){
  if(d===7)G.pending.unshift('quiet');
  if(d===8)G.pending.unshift('packday');
  if(d===10)G.pending.push('last');
+ morning();startChains(d);
  if(!isRest())for(let [job,i] of Object.entries(G.auto)){if(job==='manna'&&d===6)continue;
  if(!order(job,i,job==='manna'?{amount:N()}:{}))note('Без поручения • '+jobs[job][0]+'. Проверьте занятость и материалы.')}
+ if(typeof save==='function')save('dawn');
 }
 function forecast(){
  let a=need(),missing=Math.max(0,N()-R().manna-R().food),thirst=Math.max(0,a[0]-G.water[0]),animals=Math.max(0,a[1]-G.water[1]);
@@ -148,8 +152,8 @@ function evening(){
  if(day()===6&&F().prepared){R().manna=Math.min(N(),R().manna);note('Отложили к субботе '+R().manna+' гом. приготовленной манны.')}
  else if(R().manna){if(day()!==7&&day()!==6)note('К утру в остатке манны завелись черви. Пришлось выбросить '+R().manna+' гом.');else note('Остаток разделили за вечерней трапезой.');R().manna=0}
  if(F().leak)add({water:-2});
- let wear=(isRest()?0:4)+(weather()==='Ветер'?13:0)+(G.site===1?6:0);G.tent=clamp(G.tent-wear);
- G.herd=clamp(G.herd-(isRest()?0:6)-animals*9-(F().lost?8:0)-(weather()==='Ветер'&&!F().shade?8:0));
+ let wear=(isRest()?0:4)+(weather()==='Ветер'?13:0)+(G.site===1?6:0);G.tent=clamp(G.tent-Math.max(0,wear-3*power('poles')-(weather()==='Ветер'?7*power('fence'):0)));
+ G.herd=clamp(G.herd-(isRest()?0:Math.max(0,6-4*power('rack')))-animals*9-(F().lost?8:0)-(weather()==='Ветер'&&!sheltered()?8:0));
  if(G.herd>=68&&F().fed){add({food:1});note('Козье молоко сберегло одну лепёшку.')}
  if(G.herd<17&&R().goats>(F().lost?2:1)){R().goats--;G.herd=42;note('Ослабевшую козу передали пастухам. Стадо стало меньше.')}
  G.loss+=missing+thirst;
@@ -163,7 +167,7 @@ function evening(){
  
  
  
- G.phase=3;G.stage='night';G.night=0;G.water=[0,0];G.cam={x:0,y:0,z:1};
+ G.phase=3;G.stage='night';G.night=0;G.water=[0,0];G.cam={x:0,y:0,z:1};duskStrategy({missing,thirst,animals});
 }
 function ending(){
  return F().taught?'Узел на ладони':G.gifts>=2||G.choice===1||F().kept?'Место для гостя':F().found?'Знакомый след':'Дом на ветру'}

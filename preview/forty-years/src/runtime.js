@@ -20,15 +20,15 @@ let lastAmbient=0,frames=0,measured=0,mark=0;
 function tick(now){
  let dt=Math.min(.09,(now-lastTime)/1000);lastTime=now;
  if(playing&&!paused&&!document.hidden&&(!page||['night','end','after','storm','evening'].includes(page))){
- G.time+=dt*speed;let anim=['rescue','walk','work'].includes(G.stage);
- if(anim&&!page){G.animation+=dt*speed/({work:5.2,rescue:5,walk:8}[G.stage]);if(G.animation>=1)complete()}
+ G.time+=dt*speed;let anim=['rescue','walk','work','gale'].includes(G.stage);
+ if(anim&&!page){G.animation+=dt*speed/({gale:7,work:6.5,rescue:5,walk:8}[G.stage]);if(G.animation>=1)complete()}
  if(G.time>lastAmbient||lastAmbient>G.time+10){lastAmbient=G.time+1.6+Math.random()*4;levels();sfx(anim?G.stage==='work'&&G.animation>.5?'work':'step':G.phase>=2?Math.random()<.54?'crackle':'cloth':Math.random()>.8?'goat':Math.random()<.46?'chat':'step')}
- if(!prefs.reduce||anim)draw();
+ if(day()&&['camp','work','evening','night','gale'].includes(G.stage))simulate(dt*speed);if(!prefs.reduce||anim||frames%8===0)draw();if(anim&&!page){let bar=$('.prompt .meter div');if(bar)bar.style.width=G.animation*100+'%'}
  frames++;if(now-mark>2000){measured=frames*1000/(now-mark);mark=now;frames=0}
  }else{mark=now;frames=0}
  requestAnimationFrame(tick)
 }
 addEventListener('pagehide',()=>save());document.addEventListener('visibilitychange',()=>{if(document.hidden){save();song.pause();sound?.suspend()}else if(sound&&playing)initSound()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&playing)show(page?'':'menu');if(e.code==='Space'&&playing&&!page&&e.target===document.body){paused=true;show('pause')}});
-resize();show();requestAnimationFrame(tick);
+freshStrategy(false);resize();show();requestAnimationFrame(tick);
 
