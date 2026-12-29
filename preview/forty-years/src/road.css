@@ -1,0 +1,55 @@
+.roadHud{position:absolute;inset:0;pointer-events:none;--panel:#16152be8;--edge:#fedb9269;--cream:#ffedc7;background:linear-gradient(180deg,#0a0a2390,transparent 28%,transparent 72%,#0a0a2363);font-size:15px;line-height:1.26}
+.roadHud [hidden]{display:none!important}.roadHud button{color:var(--cream);background:var(--panel);border:1px solid var(--edge);text-align:center;box-shadow:inset 0 1px 0 #fff1bd19,0 3px 6px #10092032;border-radius:12px;touch-action:none;pointer-events:auto;font-weight:600;user-select:none;-webkit-touch-callout:none}
+.roadHud svg{width:20px;height:20px;vertical-align:middle;flex-shrink:0}
+.trailHead{display:flex;position:absolute;justify-content:space-between;align-items:flex-start;top:var(--t);left:var(--x);right:var(--r);gap:10px}
+.trailHead .sunClock{padding:9px 14px;min-width:132px;flex-direction:column;gap:6px;min-height:48px}
+.timeLine{height:3px;background:#58485d;display:block;width:100%}.timeLine i{height:100%;display:block;transform-origin:left;background:linear-gradient(to right,#dc6434,#ffce66)}
+.rtools,.bag,.ridePad,.rBottom{display:flex;align-items:center;gap:8px}.rtools button{min-width:44px;font-size:19px}
+.bag{margin-right:auto;gap:0;pointer-events:auto;background:#11132ad9;border-radius:12px;border:1px solid var(--edge);padding:0 6px}
+.bag button,.bag span{min-height:45px;padding:8px 11px;background:transparent;box-shadow:none;border:0;gap:6px;font-size:17px;font-variant-numeric:tabular-nums;display:flex;align-items:center}
+.bag button:first-child svg{color:#8ce4ff;fill:#337abd}.bag svg{color:#f9bd64}
+#frontInfo{position:absolute;top:calc(var(--t) + 60px);left:var(--x);display:flex;gap:5px}
+#frontInfo span{display:flex;align-items:center;gap:3px;border-radius:10px;background:#151229cb;color:#c7efeb;font-size:14px;padding:7px 10px;font-weight:600}
+#frontInfo span.exposed{color:#ffce85}#frontInfo svg{width:16px;height:16px}
+#compass{position:absolute;top:calc(var(--t) + 61px);left:50%;transform:translateX(-50%);padding:9px 17px;border-radius:21px;border-color:#ffc66c99;background:#151124c9;gap:7px;min-height:39px;max-width:51vw}
+#compass svg{color:#ffce69}#compass i{color:#fac981;white-space:nowrap;font-size:13px;font-style:normal}
+#rnote{position:absolute;bottom:calc(var(--b) + 84px);text-align:center;padding:8px 16px;left:50%;width:max-content;max-width:78vw;transform:translateX(-50%);background:linear-gradient(90deg,transparent,#191026cc 12%,#191026cc 88%,transparent);text-shadow:1px 2px #1a1025;color:#ffefcd;font-size:clamp(16px,2.4vh,24px);font-family:Georgia,serif}
+.ridePad,.rBottom{position:absolute;bottom:var(--b);gap:12px}.ridePad{left:var(--x)}.rBottom{right:var(--r);gap:9px}
+.roadHud .rideKey{border-radius:50%;background:#151226af;border:2px solid #fff0bc96;width:70px;height:70px;padding:0;box-shadow:inset 0 0 0 4px #150f264d,inset 0 0 0 5px #ffe7b427}
+.rideKey svg{width:32px;height:32px}.rideKey:active{background:#945234bc}
+#raction{min-width:160px;min-height:64px;display:flex;flex-direction:column;padding:10px 19px;font-size:17px;gap:4px;max-width:45vw;border-radius:15px}
+#raction.available{background:linear-gradient(#ffdc84,#f4a949);border:1px solid #fff0b9;box-shadow:0 4px 0 #813f2e,inset 0 0 0 3px #fff0af40;color:#351c25}
+#raction b{display:flex;align-items:center;gap:8px}
+.payments{display:flex;align-items:center;gap:5px}.payments i{width:22px;height:21px;border-radius:50%;border:1px solid #83533399;background:#dc8538;display:grid;place-items:center}
+.payments .settled{color:#d9f8d3;background:#165e64}.payments .due{background:#fff4b6}.payments svg{width:15px;height:15px}
+#rnext{min-width:46px;font-size:21px}
+#skipDay{position:absolute;right:var(--r);top:calc(var(--t) + 56px);font-size:14px;min-height:39px}
+#rprompt{position:absolute;right:var(--r);bottom:calc(var(--b) + 84px);background:#181326de;padding:5px 10px;border-radius:10px;max-width:30vw;text-align:center;color:#ffdb95;font-size:13px}
+.roadHud.preface .bag,.roadHud.preface .ridePad,.roadHud.preface .rBottom,.roadHud.preface #compass{display:none}
+.voices{font:19px/1.35 Georgia,serif;color:#ffdb93}
+@media(min-height:600px) and (min-width:940px){.ridePad{left:max(5vw,var(--x))}.rBottom,#rprompt{right:max(5vw,var(--r))}.ridePad,.rBottom{bottom:max(4vh,var(--b))}#rprompt{bottom:calc(4vh + 82px)}}
+@media(max-height:500px){
+ .roadHud{font-size:13px}.trailHead{gap:7px}.trailHead .sunClock{min-width:107px;min-height:40px;padding:6px 11px;gap:5px}.bag button,.bag span{padding:5px 8px;min-height:39px;font-size:14px}
+ .bag svg,.roadHud button svg{width:17px;height:17px}.rtools{gap:5px}.rtools button{min-width:39px;min-height:40px;padding:6px}
+ #frontInfo{top:calc(var(--t) + 45px);gap:3px}#frontInfo span{padding:5px;font-size:12px}#frontInfo svg{width:12px;height:13px}
+ #compass{top:calc(var(--t) + 46px);padding:6px 11px;font-size:13px;min-height:32px;max-width:47vw}
+ #skipDay{top:calc(var(--t) + 46px);font-size:12px;padding:5px 9px;min-height:34px}
+ .ridePad{gap:7px}.roadHud .rideKey{width:57px;height:57px}.roadHud .rideKey svg{width:26px;height:26px}
+ #raction{min-width:128px;padding:6px 12px;min-height:53px;font-size:14px;max-width:34vw}
+ #rnote{bottom:calc(var(--b) + 11px);font:15px/1.25 Georgia,serif;max-width:41vw;padding:6px 12px}
+ .preface #rnote{bottom:8%;max-width:78vw}#rprompt{bottom:calc(var(--b) + 64px);font-size:12px}
+ .rBottom{gap:5px}#rnext{min-width:42px;padding:5px}
+}
+@media(orientation:portrait){
+ .roadHud{font-size:14px}.trailHead{gap:4px;flex-wrap:wrap}.bag{order:3;gap:0;padding:0 2px}.bag button,.bag span{padding:4px 7px;font-size:14px;min-height:38px}.bag svg{width:17px}
+ .trailHead .sunClock{min-width:108px;padding:7px 10px}.rtools{margin-left:auto}
+ #skipDay{top:calc(var(--t) + 54px);max-width:28vw;font-size:12px;min-height:39px;padding:5px 7px;gap:3px}#skipDay svg{width:14px}
+ #frontInfo{top:calc(var(--t) + 100px)}#frontInfo span{padding:4px 7px}
+ #compass{top:calc(var(--t) + 143px);max-width:91vw;width:max-content;font-size:14px;min-height:40px}
+ .ridePad{gap:5px}.roadHud .rideKey{width:53px;height:53px}
+ #raction{font-size:14px;min-width:100px;padding:9px;min-height:55px;max-width:45vw}#raction b{gap:5px}#raction b svg{width:15px}
+ .rBottom{gap:4px}#rnext{min-width:38px;padding:4px}#rprompt{max-width:90vw;bottom:calc(var(--b) + 70px)}
+ #rnote{bottom:calc(var(--b) + 109px);max-width:95vw;font-size:16px}
+}
+@media(max-width:366px){.bag button{padding:4px}.roadHud .rideKey{width:47px;height:47px}.roadHud .rideKey svg{width:24px}#rnext{min-width:33px}#raction{padding:7px;max-width:42vw;font-size:13px}#compass{top:calc(var(--t) + 136px);font-size:13px}#rnote{font-size:14px}}
+

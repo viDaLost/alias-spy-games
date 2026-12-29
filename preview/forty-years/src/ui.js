@@ -1,5 +1,5 @@
 const $=q=>document.querySelector(q),hud=$('#hud'),overlay=$('#overlay'),song=$('#song');
-let page='',temp={},timer,actions={},counter=0,playing=false,paused=false,speed=1,lastStage='',autoKey='forty.trail.v1.',sound=null,wind=null,noise=null;
+let page='',temp={},timer,actions={},counter=0,playing=false,paused=false,speed=1,lastStage='',autoKey='forty.ridge.v1.',sound=null,wind=null,noise=null;
 const icons={
  book:'M12 6Q6 2 2 5V20Q7 17 12 20Q17 17 22 20V5Q18 2 12 6V20',
  home:'M2 19L12 5 22 19H2M12 5V2M9 19L12 13 15 19M5 10L2 17M19 10L22 17',
@@ -38,13 +38,13 @@ function previewList(){overlay.innerHTML='<div class="landing"><div class="book"
 function landing(){
  if(location.pathname==='/menu'){previewList();return}
  let a=fetchLocal('auto'),m=fetchLocal('manual');playing=false;hud.innerHTML='';overlay.innerHTML='<div class="landing"><div class="book"><div class="kicker">'+ic('book')+'Библейские игры</div><h1>Сорок лет<br><em>в пустыне</em></h1><div class="chapter">Когда поднимается ветер</div><div class="launch">'+
- B(ic('play')+(a?(a.stage==='end'?'Эпилог':'Продолжить'):'Начать историю'),()=>a?resume(a):startTale(),'gold')+
- (a?B('Новая семья',()=>askStart(false),'ghost'):B('Свободная стратегия',()=>show('modes'),'ghost'))+'</div>'+
+ B(ic('play')+(a?(a.stage==='end'?'Эпилог':'Продолжить'):'Начать путь'),()=>a?resume(a):startRoad(),'gold')+
+ (a?B('Новая семья',()=>show('restartRoad'),'ghost'):B('Другие режимы',()=>show('otherModes'),'ghost'))+'</div>'+
  (a?'<small>Автосохранение · '+(a.day?'день '+a.day:'первая ночь')+'</small>':'')+
- '<div class="turn">Для обзора лагеря поверните телефон</div></div><div class="edge"><span class="preview">Библейские игры · Preview 3</span>'+I('menu','Настройки и сохранения',()=>show('menu'),'plate')+'</div></div>';
+ '<div class="turn">Для обзора лагеря поверните телефон</div></div><div class="edge"><span class="preview">Библейские игры · Preview 4</span>'+I('menu','Настройки и сохранения',()=>show('menu'),'plate')+'</div></div>';
 }
 function start(seed,hard=false,skip=false){G=newCamp(seed||Math.floor(Math.random()*4294967294)+1);freshStrategy(hard);G.lesson.on=!skip;resume(G)}
-function resume(s){G=JSON.parse(JSON.stringify(s));paused=false;playing=true;lightPhase=-1;dissolve=null;sceneKey='';resize();show();save();if(!prefs.reduce&&G.stage==='storm')sfx('cloth')}
+function resume(s){lastRoadPhase='';roadFade=null;page='';G=JSON.parse(JSON.stringify(s));paused=false;playing=true;lightPhase=-1;dissolve=null;sceneKey='';resize();show();save();if(!prefs.reduce&&G.stage==='storm')sfx('cloth')}
 function askStart(same){if(!same)return show('restartTale');show('confirm',{title:'Прожить эти дни иначе?',text:'Автосохранение будет заменено. Ручная запись останется.',fn:()=>G.tale?startTale(G.seed):start(G.seed,G.hard,!G.lesson.on)})}
 function turnName(){return ['Утро','Полдень','Вечер','Ночь'][G.phase]}
 function status(){
@@ -102,6 +102,14 @@ function inspect(id){
  show(id)
 }
 function show(k='',x={}){
+ if(onRoad()){
+  clearRide();bindings();temp=x;page=k;overlay.innerHTML='';hud.innerHTML='';drawRider();
+  if(!page&&['final','failed'].includes(ridge().mode)){page='campTalk';temp={id:ridge().mode}}
+  if(!page&&ridge().mode==='road'&&ridge().pending){page='campTalk';temp={id:ridge().pending}}
+  if(page){if(views[page])views[page]();else{page='';roadBar()}}
+  else roadBar();
+  return
+ }
  if(playing&&k==='goals'&&day())grant('forecast');
  clearTimeout(timer);$('#toast').style.opacity=0;
  let sy=x.scroll?$('.body')?.scrollTop:0;
@@ -149,7 +157,7 @@ const views={
  (m?tile('Загрузить запись · '+(m.day?'день '+m.day:'буря'),turnNameOf(m)+' · '+m.people[2].name,()=>show('confirm',{title:'Загрузить запись?',text:'Текущий автопрогресс заменится ручной записью.',fn:()=>resume(m)})):'')+settings()+
  B('Уменьшить движение · '+(prefs.reduce?'да':'нет'),()=>{prefs.reduce=!prefs.reduce;save('prefs');show('menu',{scroll:true})})+
  B('Метки предметов · '+(prefs.pins?'видны':'скрыты'),()=>{prefs.pins=!prefs.pins;save('prefs');show('menu',{scroll:true})})+
- (playing?(G.tale?B('Как играть в историю',()=>show('taleHelp')):B('Что делать дальше?',()=>show('lessons')))+B('Летопись',()=>show('log'))+B('Новая семья',()=>askStart(false))+B('К заставке',()=>{save();playing=false;show()}):'')+muted('Только на этом устройстве и в этом браузере. Вне сети работают все игровые действия. Ссылки на Библию требуют интернета.'),'Игра и звук')},
+ (playing?(G.ride?B('Как управлять всадником',()=>roadDialog('tips')):G.tale?B('Как играть в историю',()=>show('taleHelp')):B('Что делать дальше?',()=>show('lessons')))+B('Летопись',()=>show('log'))+B('Новая семья',()=>show('restartRoad'))+B('К заставке',()=>{save();playing=false;show()}):'')+muted('Только на этом устройстве и в этом браузере. Вне сети работают все игровые действия. Ссылки на Библию требуют интернета.'),'Игра и звук')},
  guide:()=>panel('Как играть',[
  'В «Целях» есть прогноз и условия следующего этапа. Слева от лагеря расположены чертежи, разведка и совет. Знак вопроса открывает уроки.',
  'Для стройки откройте «Дела», затем «Улучшения». Нажмите на свободный участок, выберите мастера и запустите смену. Чтобы перенести или разобрать постройку, коснитесь её на карте.',

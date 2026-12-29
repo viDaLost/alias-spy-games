@@ -193,6 +193,7 @@ function paintBench(x,y){
 
 function motion(p,a,b,u){return [a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u]}
 function draw(){
+ if(onRoad())return drawRider();
  if(!W)return;
  if(playing&&lightPhase!==-1&&lightPhase!==G.phase&&!prefs.reduce&&day()&&G.stage!=='pack'){
  dissolve={tint:['#ffc28b','#fff5d8','#df7242','#39376b'][lightPhase],time:G.time}
@@ -276,21 +277,27 @@ function draw(){
  }
 }
 function resize(){
+ if(onRoad()){
+  let scale=Math.min(innerWidth/298,innerHeight/232);
+  W=canvas.width=round(innerWidth/scale);H=canvas.height=round(innerHeight/scale);
+  if(W>910){W=canvas.width=910;H=canvas.height=round(910*innerHeight/innerWidth)}
+  sceneKey='';drawRider();if(!page)roadBar();return
+ }
  let ratio=innerWidth/innerHeight;let k=ratio<1?Math.max(innerWidth/354,innerHeight/560):Math.max(innerWidth/720,Math.min(innerWidth/565,innerHeight/300));
  W=canvas.width=round(innerWidth/k);H=canvas.height=round(innerHeight/k);sceneKey='';if(Math.abs(G.cam.x)>140||Math.abs(G.cam.y)>30)adjust(G.cam.z);else draw();if(playing&&!page){bindings();drawHUD()}
 }
 function adjust(z,x=G.cam.x,y=G.cam.y){G.cam.z=clamp(z,.8,3.8);G.cam.x=clamp(x,-Math.max(0,535-W/G.cam.z/2),Math.max(0,535-W/G.cam.z/2));G.cam.x=clamp(G.cam.x,-225,225);G.cam.y=clamp(y,-Math.max(0,Math.min(90,350-H/G.cam.z/2)),Math.max(0,Math.min(120,400-H/G.cam.z/2)));draw();if(playing&&!page){bindings();drawHUD()}}
 let touches=new Map(),gesture=null;
-canvas.addEventListener('pointerdown',e=>{if(inTale()&&$('.arena'))return;canvas.setPointerCapture(e.pointerId);touches.set(e.pointerId,e);gesture={x:e.clientX,y:e.clientY,moved:false};if(touches.size===2)gesture.span=span()});
+canvas.addEventListener('pointerdown',e=>{if(onRoad()||inTale()&&$('.arena'))return;canvas.setPointerCapture(e.pointerId);touches.set(e.pointerId,e);gesture={x:e.clientX,y:e.clientY,moved:false};if(touches.size===2)gesture.span=span()});
 function span(){let [a,b]=[...touches.values()];return Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)}
 canvas.addEventListener('pointermove',e=>{if(!touches.has(e.pointerId)||!gesture)return;touches.set(e.pointerId,e);if(touches.size===2){let z=span();adjust(G.cam.z*z/(gesture.span||z));gesture.span=z;gesture.moved=true;return}
  let x=e.clientX,y=e.clientY,a=gesture.x-x,b=gesture.y-y;
  if(gesture.moved||Math.hypot(a,b)>5){adjust(G.cam.z,G.cam.x+a*W/innerWidth/zoom,G.cam.y+b*H/innerHeight/zoom);gesture={x,y,moved:true}}
 });
 canvas.addEventListener('pointercancel',e=>{touches.clear();gesture=null});
-canvas.addEventListener('pointerup',e=>{touches.delete(e.pointerId);if(!gesture||gesture.moved||touches.size)return;gesture=null;
+canvas.addEventListener('pointerup',e=>{if(onRoad())return;touches.delete(e.pointerId);if(!gesture||gesture.moved||touches.size)return;gesture=null;
  let x=(e.clientX/innerWidth-.5)*W/zoom+G.cam.x,y=(e.clientY/innerHeight-.5)*H/zoom+G.cam.y;
  for(let [id,X,Y,w,h] of [...active].reverse())if(Math.abs(x-X)<w&&Math.abs(y-Y)<h){inspect(id);return}});
-canvas.addEventListener('wheel',e=>{e.preventDefault();if(inTale()&&$('.arena'))return;adjust(G.cam.z-e.deltaY*.0015)},{passive:false});
+canvas.addEventListener('wheel',e=>{e.preventDefault();if(onRoad()||inTale()&&$('.arena'))return;adjust(G.cam.z-e.deltaY*.0015)},{passive:false});
 window.addEventListener('resize',resize);
 

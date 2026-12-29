@@ -13,7 +13,7 @@ const clickQA=(q,k=0)=>{
  if(Object.values(R()).some(n=>n<0||!Number.isFinite(n)))throw Error('resource boundary')
 }
 async function testTrail(){
- if(!location.hash){localStorage.removeItem(autoKey+'auto');Math.random=rng(391018+caseNo*2477);show();clickQA('.launch button')}
+ if(!location.hash){localStorage.removeItem(autoKey+'auto');Math.random=rng(391018+caseNo*2477);show();clickQA('.launch button',1);clickQA('.tile',1)}
  else {show();clickQA('.launch button');if(!S()||(caseNo===3?S().grabbed.length!==2:!G.queue.some(q=>q.job==='build')))throw Error('save during harvest')}
  for(let n=0;n<185;n++){
  if(n%7===0)await new Promise(r=>setTimeout(r,5));

@@ -23,7 +23,7 @@ async function playUI(){
  async function orderIt(k){await press(k);await press('В план')}
  const resumeFlag=qs.has('resume');
  if(!resumeFlag){
- localStorage.removeItem(autoKey+'auto');show();await press('Свободная стратегия','.launch button');
+ localStorage.removeItem(autoKey+'auto');show();await press('Другие режимы','.launch button');await press('Свободная стратегия');
  if(routeId===4)await press('Обучение включено');await press(routeId===2?'Испытание':'Семейная история');verify(G.lesson.on!==(routeId===4),'onboard');
  if(!routeId){await press('Шатёр');await press('Открыть сундук');await press('К Яиру')}else await press('Решить');verify(document.querySelectorAll('.panel .tile:enabled').length===5,'night choices');await press(nightChoices[routeId]);
  if(routeId===3)await press('Попросить Хаглу');

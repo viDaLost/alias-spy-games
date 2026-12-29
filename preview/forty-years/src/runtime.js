@@ -19,6 +19,16 @@ function sfx(k){
 let lastAmbient=0,frames=0,measured=0,mark=0;
 function tick(now){
  let dt=Math.min(.09,(now-lastTime)/1000);lastTime=now;
+ if(onRoad()){
+ if(!page&&!document.hidden){
+ G.time+=dt;
+ rideStep(dt);
+ if(onRoad())drawRider();
+ if(G.time>lastAmbient||lastAmbient>G.time+10){lastAmbient=G.time+3+Math.random()*5;levels();sfx(night?'crackle':'cloth')}
+ frames++;if(now-mark>2000){measured=frames*1000/(now-mark);mark=now;frames=0}
+ }
+ requestAnimationFrame(tick);return
+ }
  if(playing&&!paused&&!document.hidden&&(!page||['night','end','after','storm','evening'].includes(page))){
  G.time+=dt*speed;let anim=['rescue','walk','work','gale'].includes(G.stage);
  if(anim&&!page){G.animation+=dt*speed/((inTale()?{gale:4.7,work:2.9,rescue:3.3,walk:5.2}:{gale:7,work:6.5,rescue:5,walk:8})[G.stage]);if(G.animation>=1)complete()}
@@ -29,6 +39,6 @@ function tick(now){
  requestAnimationFrame(tick)
 }
 addEventListener('pagehide',()=>save());document.addEventListener('visibilitychange',()=>{if(document.hidden){save();song.pause();sound?.suspend()}else if(sound&&playing)initSound()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&playing)show(page?'':'menu');if(e.code==='Space'&&playing&&!page&&e.target===document.body){paused=true;show('pause')}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&playing)show(page?'':'menu');if(!onRoad()&&e.code==='Space'&&playing&&!page&&e.target===document.body){paused=true;show('pause')}});
 freshStrategy(false);resize();show();requestAnimationFrame(tick);
 
