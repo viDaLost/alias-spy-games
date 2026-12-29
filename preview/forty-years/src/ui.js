@@ -1,5 +1,5 @@
 const $=q=>document.querySelector(q),hud=$('#hud'),overlay=$('#overlay'),song=$('#song');
-let page='',temp={},timer,actions={},counter=0,playing=false,paused=false,speed=1,lastStage='',autoKey='forty.strategy.v1.',sound=null,wind=null,noise=null;
+let page='',temp={},timer,actions={},counter=0,playing=false,paused=false,speed=1,lastStage='',autoKey='forty.trail.v1.',sound=null,wind=null,noise=null;
 const icons={
  book:'M12 6Q6 2 2 5V20Q7 17 12 20Q17 17 22 20V5Q18 2 12 6V20',
  home:'M2 19L12 5 22 19H2M12 5V2M9 19L12 13 15 19M5 10L2 17M19 10L22 17',
@@ -38,14 +38,14 @@ function previewList(){overlay.innerHTML='<div class="landing"><div class="book"
 function landing(){
  if(location.pathname==='/menu'){previewList();return}
  let a=fetchLocal('auto'),m=fetchLocal('manual');playing=false;hud.innerHTML='';overlay.innerHTML='<div class="landing"><div class="book"><div class="kicker">'+ic('book')+'Библейские игры</div><h1>Сорок лет<br><em>в пустыне</em></h1><div class="chapter">Когда поднимается ветер</div><div class="launch">'+
- B(ic('play')+(a?(a.stage==='end'?'Эпилог':'Продолжить'):'Начать'),()=>a?resume(a):show('modes'),'gold')+
- (a?B('Новая семья',()=>askStart(false),'ghost'):'')+'</div>'+
+ B(ic('play')+(a?(a.stage==='end'?'Эпилог':'Продолжить'):'Начать историю'),()=>a?resume(a):startTale(),'gold')+
+ (a?B('Новая семья',()=>askStart(false),'ghost'):B('Свободная стратегия',()=>show('modes'),'ghost'))+'</div>'+
  (a?'<small>Автосохранение · '+(a.day?'день '+a.day:'первая ночь')+'</small>':'')+
- '<div class="turn">Для обзора лагеря поверните телефон</div></div><div class="edge"><span class="preview">Стратегия · Preview 2</span>'+I('menu','Настройки и сохранения',()=>show('menu'),'plate')+'</div></div>';
+ '<div class="turn">Для обзора лагеря поверните телефон</div></div><div class="edge"><span class="preview">Библейские игры · Preview 3</span>'+I('menu','Настройки и сохранения',()=>show('menu'),'plate')+'</div></div>';
 }
 function start(seed,hard=false,skip=false){G=newCamp(seed||Math.floor(Math.random()*4294967294)+1);freshStrategy(hard);G.lesson.on=!skip;resume(G)}
 function resume(s){G=JSON.parse(JSON.stringify(s));paused=false;playing=true;lightPhase=-1;dissolve=null;sceneKey='';resize();show();save();if(!prefs.reduce&&G.stage==='storm')sfx('cloth')}
-function askStart(same){show('confirm',{title:same?'Прожить эти дни иначе?':'Начать с новой семьёй?',text:'Автосохранение будет заменено. Ручная запись останется.',fn:()=>same?start(G.seed,G.hard,!G.lesson.on):show('modes')})}
+function askStart(same){if(!same)return show('restartTale');show('confirm',{title:'Прожить эти дни иначе?',text:'Автосохранение будет заменено. Ручная запись останется.',fn:()=>G.tale?startTale(G.seed):start(G.seed,G.hard,!G.lesson.on)})}
 function turnName(){return ['Утро','Полдень','Вечер','Ночь'][G.phase]}
 function status(){
  let f=forecast(),r=R();
@@ -62,6 +62,7 @@ function status(){
  return msg
 }
 function drawHUD(){
+ if(inTale()){if(!page&&!paused&&!G.findings.length)return storyScreen();hud.innerHTML='';return}
  let storm=G.stage==='storm',busy=['work','walk','rescue','gale'].includes(G.stage),msg=nextHint(status()),stage=G.stage;
  let top='<div class="top">'+B(ic(G.phase===3?'moon':'sun')+sub(storm||stage==='rescue'?'Первая ночь':'День '+day()+' / 10 · '+turnName(),chapter.camps[G.site?1:0]+' · '+(!day()?'Буря':isRest()?'Суббота':weather())),()=>busy?show('guide'):show('today'),'day plate')+
  '<div class="stats plate">'+[['water',R().water,'water','Вода'],['manna',R().manna,'manna','Манна'],['chest',R().food,'chest','Лепёшки'],['home',G.tent+'%','home','Прочность']].map(([k,n,p,l])=>B(ic(k)+n,()=>inspect(p),'',false,'aria-label="'+l+' '+n+'"')).join('')+'</div><div class="topright">'+
@@ -77,6 +78,11 @@ function drawHUD(){
  let dy={home:-60,n0:-53,n1:-39,n2:-38,manna:-6,chest:-20,goat:-21,fire:-22,water:-23,work:-29}[id];
  let name={home:'Шатёр',fire:'Очаг',goat:'Стадо',chest:'Сундук',work:'Ремесло',water:'Вода',manna:'Сбор манны'}[id]||'Соседи';
  let px=50+(x-G.cam.x)*zoom*100/W,py=50+(y+dy-G.cam.y)*zoom*100/H;
+ if(innerWidth<innerHeight&&['goat','work'].includes(id)&&(px<8||px>92||py>73||py<40)){
+  let left=id==='goat';
+  pins+=B(ic(id)+name,()=>inspect(id),'pin edgePin '+(msg[2]===id?'pick':''),false,'aria-label="'+name+'" style="'+(left?'left:var(--x)':'right:var(--r)')+';bottom:max(144px,26%);"');
+  continue
+ }
  if(px<3||px>95||py<14||py>83)continue;
  pins+=B(ic(id[0]==='n'?'people':id),()=>inspect(id),'pin '+(msg[2]===id||storm&&id==='n0'&&msg[2]==='storm'?'pick':''),false,'aria-label="'+name+'" style="left:'+px+'%;top:'+py+'%"')
  }}
@@ -84,6 +90,7 @@ function drawHUD(){
 }
 function inspect(id){
  if(!playing)return;
+ if(inTale())return;
  if(['work','gale'].includes(G.stage)&&/^[pv][0-9]$/.test(id)){if(id[0]==='p')show('person',{i:+id[1]});else show('resident',{id});return}
  if(!['storm','camp'].includes(G.stage))return toast('Идёт работа. Можно завершить её сразу.');
  if(id[0]==='@')return show('project',{id:id.slice(1)});
@@ -101,12 +108,12 @@ function show(k='',x={}){
  if(['builders','place'].includes(page)&&!['place','builders'].includes(k)&&temp.back)G.cam=temp.back;
  if(playing&&G.stage==='storm'&&k==='home')grant('look');
  if(playing&&G.stage==='storm'&&k==='chest')grant('chest');
- if(playing&&day()){progress();if(G.rank<3&&['neighbor','neighbors'].includes(k)&&!(k==='neighbor'&&x.i===1&&F().promise)){x={};k='meet'}}
+ if(playing&&day()){progress();if(G.tale&&['tasks','scout','tree','mentor','assign','water','manna','home','goat','neighbor','neighbors','council','lessons','meet','work'].includes(k)){x={};k='takeOver'}if(G.rank<3&&['neighbor','neighbors'].includes(k)&&!(k==='neighbor'&&x.i===1&&F().promise)){x={};k='meet'}}
  bindings();page=k;temp=x;overlay.innerHTML='';
  if(!playing){landing();if(!k)return}
  else{
  draw();drawHUD();
- if(!k&&paused)page='pause';
+ if(!k&&paused)page='pause';if(!page&&inTale()&&!G.findings.length)return;
  if(!page&&G.findings.length)page='finding';if(!page&&['failed','evening','night','pack','route','site','end','after'].includes(G.stage))page=G.stage;
  if(!page){if(F().newRank&&G.stage==='camp'){toast('Открыт этап • '+phases[F().newRank]+' · загляните в цели');delete F().newRank}return}
  }
@@ -128,7 +135,7 @@ function complete(){
  else if(G.stage==='work'){let results=G.queue.map(j=>G.people[j.i].name+' · '+jobs[j.job][0]);finishJobs();if(results.length)toast('Завершено поручений · '+results.length)}
  else if(G.stage==='gale'){solveGale();G.stage='evening';G.animation=0}
  else if(G.stage==='walk'){G.stage='site';G.animation=0}
- show();save()
+ if(inTale())storyComplete();show();save()
 }
 function inspectAfter(){startDay(1);show('today')}
 function settings(){
@@ -142,7 +149,7 @@ const views={
  (m?tile('Загрузить запись · '+(m.day?'день '+m.day:'буря'),turnNameOf(m)+' · '+m.people[2].name,()=>show('confirm',{title:'Загрузить запись?',text:'Текущий автопрогресс заменится ручной записью.',fn:()=>resume(m)})):'')+settings()+
  B('Уменьшить движение · '+(prefs.reduce?'да':'нет'),()=>{prefs.reduce=!prefs.reduce;save('prefs');show('menu',{scroll:true})})+
  B('Метки предметов · '+(prefs.pins?'видны':'скрыты'),()=>{prefs.pins=!prefs.pins;save('prefs');show('menu',{scroll:true})})+
- (playing?B('Что делать дальше?',()=>show('lessons'))+B('Летопись',()=>show('log'))+B('Новая семья',()=>askStart(false))+B('К заставке',()=>{save();playing=false;show()}):'')+muted('Только на этом устройстве и в этом браузере. Вне сети работают все игровые действия. Ссылки на Библию требуют интернета.'),'Игра и звук')},
+ (playing?(G.tale?B('Как играть в историю',()=>show('taleHelp')):B('Что делать дальше?',()=>show('lessons')))+B('Летопись',()=>show('log'))+B('Новая семья',()=>askStart(false))+B('К заставке',()=>{save();playing=false;show()}):'')+muted('Только на этом устройстве и в этом браузере. Вне сети работают все игровые действия. Ссылки на Библию требуют интернета.'),'Игра и звук')},
  guide:()=>panel('Как играть',[
  'В «Целях» есть прогноз и условия следующего этапа. Слева от лагеря расположены чертежи, разведка и совет. Знак вопроса открывает уроки.',
  'Для стройки откройте «Дела», затем «Улучшения». Нажмите на свободный участок, выберите мастера и запустите смену. Чтобы перенести или разобрать постройку, коснитесь её на карте.',

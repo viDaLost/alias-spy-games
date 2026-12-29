@@ -122,6 +122,7 @@ function startDay(d){
  G.day=d;G.phase=0;G.stage='camp';G.animation=0;G.water=[0,0];G.people.forEach(p=>p.used=0);
  Object.assign(F(),{collected:false,fed:false,cooked:false,prepared:false,visited:false,asked:false,met:false,chores:0});
  if(d===2){F().leak=true;note('Под бурдюком тёмное пятно. До починки ночью теряем 2 воды.')}
+ if(d===3&&G.tale?.returned){add({water:G.tale.returned});note('Хагла вернула воду.');G.tale.returned=0}
  if(d===3){F().lost=true;note('Не хватает козлёнка. Следы начинаются у ограды.')}
  if(d===4&&G.neighbors[0].trust>=2)defer('nirsvisit',4)
  if(d===5&&G.neighbors[1].trust<0&&!F().promise)defer('kiln',5);
@@ -142,7 +143,7 @@ function startDay(d){
  morning();startChains(d);
  if(!isRest())for(let [job,i] of Object.entries(G.auto)){if(job==='manna'&&d===6)continue;
  if(!order(job,i,job==='manna'?{amount:N()}:{}))note('Без поручения • '+jobs[job][0]+'. Проверьте занятость и материалы.')}
- if(typeof save==='function')save('dawn');
+ if(typeof save==='function'&&!G.tale)save('dawn');
 }
 function forecast(){
  let a=need(),missing=Math.max(0,N()-R().manna-R().food),thirst=Math.max(0,a[0]-G.water[0]),animals=Math.max(0,a[1]-G.water[1]);

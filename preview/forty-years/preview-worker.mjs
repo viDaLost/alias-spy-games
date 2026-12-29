@@ -1,4 +1,4 @@
-// Deploy only to the isolated forty-years-strategy-preview Worker, with build/index.html as a text module named page.html.
+// Deploy only to the isolated forty-years-story-preview Worker, with build/index.html as a text module named page.html.
 import page from "./page.html";
 export default {
   fetch(request) {

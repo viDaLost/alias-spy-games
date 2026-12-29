@@ -3,16 +3,18 @@ const policies=[
  ['hours','Распорядок','Удлинить смену','Четвёртая тяжёлая работа, усталость +8 и напряжение +4 за смену.','Перерыв в тени','Только две тяжёлые работы. Усталость ниже на 6, напряжение ниже на 2.'],
  ['dinner','Хлеб','Общая трапеза','Каждое утро отдаём лепёшку, если есть. Согласие +3, напряжение −4.','Дорожная мука','Сохраняем хлеб. Соседи просят одну связанную верёвку для дороги. Согласие +2.']
 ];
+function familyVote(k,a,i){
+ let s=G.social;
+ G.plan[k]=a;F().session=G.clock;
+ if(k==='water'){if(a>0){add({water:-3});s.pool+=3;change(2,-3,'Внесли воду')}else{let q=Math.min(2,s.pool,cap()-R().water);add({water:q});s.pool-=q;change(-1,2,'Каждый носит сам')}}
+ if(k==='dinner'&&a<0){add({rope:-1});change(2,0,'Верёвка для обоза')}
+ note('Решение семей • '+policies[i][a>0?2:4]);progress();grant('vote')
+ }
 function council(){
  let s=G.social,act=G.stage==='camp'&&!isRest(),n=G.neighbors,busy=F().session===G.clock;
  let report=(t,v,d)=>line(sub(t+' · '+v,d)+meter(v));
  let canMeet=G.rank>=4&&act;
- function vote(k,a,i){
- G.plan[k]=a;F().session=G.clock;
- if(k==='water'){if(a>0){add({water:-3});s.pool+=3;change(2,-3,'Внесли воду')}else{let q=Math.min(2,s.pool,cap()-R().water);add({water:q});s.pool-=q;change(-1,2,'Каждый носит сам')}}
- if(k==='dinner'&&a<0){add({rope:-1});change(2,0,'Верёвка для обоза')}
- note('Решение семей • '+policies[i][a>0?2:4]);progress();grant('vote');show('council',{scroll:true})
- }
+ const vote=(k,a,i)=>{familyVote(k,a,i);show('council',{scroll:true})};
  panel('Совет семей',line('Общий запас · '+s.pool+' мер. При нехватке к вечеру его разделят между шатрами.')+
  (canMeet?((busy?muted('Следующее решение после смены.'):muted('Один вопрос за смену. Решение действует до пересмотра.'))+
  policies.map(([k,t,u,a,v,b],i)=>'<b>'+t+'</b>'+grid([1,-1].map(z=>tile((G.plan[k]===z?'✓ ':'')+(z===1?u:v),z===1?a:b,()=>vote(k,z,i),G.plan[k]===z?'selected':'',busy||G.plan[k]===z||k==='water'&&z===1&&R().water<3||k==='dinner'&&z<0&&!R().rope||k==='hours'&&z<0&&(reserved()+(G.trip?.crew.length||0)+(G.building?.crew.length||0)>2))).join(''))).join('')+grid(offer('duty')+offer('guard'))+B('Общие проекты',()=>show('tree'),'brand')):muted(G.rank<4?'Участвовать можно с четвёртой ступени. '+gates[3]:'Сегодня совет отдыхает.'))+

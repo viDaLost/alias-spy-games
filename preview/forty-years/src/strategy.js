@@ -195,8 +195,8 @@ function hazardPower(){
  let fence=hasPlan('fence'),base=G.site===2?16:G.site===3?10:0;
  return base+power('fence')*12+(closeTo('fence')?6:0)+(fence&&fence.rot===G.seed%2?6:0)+20*power('poles')+(closeTo('poles')?6:0)+power('watch')*10+(F().anchor?10:0)+(F().joint?4:0)
 }
-function defence(){return Math.round(G.tent*.55)+hazardPower()+Math.round(G.herd*.12)+(F().taught?6:0)+(G.social.pool>=3?4:0)}
-function neighbourGuard(n){return 20+Math.floor(n.health*.24)+Math.max(-8,n.trust*3)+G.social.defence+14*power('awning')+10*power('watch')+(G.site===3?10:0)+Math.floor(G.social.accord/8)-Math.floor(G.social.stress/6)+Math.min(10,G.social.pool)}
+function defence(){return (F().lastHands?.[0]||0)*12+Math.round(G.tent*.55)+hazardPower()+Math.round(G.herd*.12)+(F().taught?6:0)+(G.social.pool>=3?4:0)}
+function neighbourGuard(n){return (F().lastHands?.[1+G.neighbors.indexOf(n)]||0)*12+20+Math.floor(n.health*.24)+Math.max(-8,n.trust*3)+G.social.defence+14*power('awning')+10*power('watch')+(G.site===3?10:0)+Math.floor(G.social.accord/8)-Math.floor(G.social.stress/6)+Math.min(10,G.social.pool)}
 function riskLevel(){return G.hard?78:65}
 function solveGale(){
  if(F().stormResult)return;

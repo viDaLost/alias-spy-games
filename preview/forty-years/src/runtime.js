@@ -21,9 +21,9 @@ function tick(now){
  let dt=Math.min(.09,(now-lastTime)/1000);lastTime=now;
  if(playing&&!paused&&!document.hidden&&(!page||['night','end','after','storm','evening'].includes(page))){
  G.time+=dt*speed;let anim=['rescue','walk','work','gale'].includes(G.stage);
- if(anim&&!page){G.animation+=dt*speed/({gale:7,work:6.5,rescue:5,walk:8}[G.stage]);if(G.animation>=1)complete()}
+ if(anim&&!page){G.animation+=dt*speed/((inTale()?{gale:4.7,work:2.9,rescue:3.3,walk:5.2}:{gale:7,work:6.5,rescue:5,walk:8})[G.stage]);if(G.animation>=1)complete()}
  if(G.time>lastAmbient||lastAmbient>G.time+10){lastAmbient=G.time+1.6+Math.random()*4;levels();sfx(anim?G.stage==='work'&&G.animation>.5?'work':'step':G.phase>=2?Math.random()<.54?'crackle':'cloth':Math.random()>.8?'goat':Math.random()<.46?'chat':'step')}
- if(day()&&['camp','work','evening','night','gale'].includes(G.stage))simulate(dt*speed);if(!prefs.reduce||anim||frames%8===0)draw();if(anim&&!page){let bar=$('.prompt .meter div');if(bar)bar.style.width=G.animation*100+'%'}
+ if(day()&&['camp','work','evening','night','gale'].includes(G.stage))simulate(dt*speed);if(!prefs.reduce||anim||frames%8===0){draw();if(inTale()&&!page)paintStory()}if(anim&&!page){let bar=$('.prompt .meter div');if(bar)bar.style.width=G.animation*100+'%'}
  frames++;if(now-mark>2000){measured=frames*1000/(now-mark);mark=now;frames=0}
  }else{mark=now;frames=0}
  requestAnimationFrame(tick)
