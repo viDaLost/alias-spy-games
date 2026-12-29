@@ -1,0 +1,8 @@
+import fs from 'node:fs';
+const read=f=>fs.readFileSync(f,'utf8');
+const parts=['camp','stories','world','ui','activities','journey','runtime'];
+const data=(name,mime)=>'data:'+mime+';base64,'+fs.readFileSync('assets/'+name).toString('base64');
+const html=read('src/index.html').replace('/*JS*/',()=>parts.map(x=>read('src/'+x+'.js')).join('\n')).replace('/*CSS*/',()=>read('src/style.css'));
+fs.mkdirSync('build',{recursive:true});
+fs.writeFileSync('build/index.html',html.replace('@@SONG@@',data('dawn.mp3','audio/mpeg')).replace('@@COVER@@',data('cover.webp','image/webp')));
+
