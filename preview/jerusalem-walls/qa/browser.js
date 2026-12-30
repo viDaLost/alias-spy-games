@@ -15,7 +15,7 @@
  if(!G.parade&&!G.task&&G.r.aim==null&&(q.verb!=='Идёт доставка'||!at(q.x))){
  $('do').click();ops++
  }
- for(let stepNo=0;stepNo<10&&!G.story;stepNo++)step(.04);
+ for(let stepNo=0;stepNo<24&&!G.story;stepNo++)step(1/60);
  if(n%55===0||G.parade)paint(ctx,W,H);
  let job=projects()[0];
  if(job&&job.job.loaded&&!memos.includes(G.jobs)){
@@ -28,7 +28,7 @@
  mark=performance.now();report();setTimeout(batch,4)
  }catch(e){fail(e.message)}
  }
- music=false;begin();named(/Пропустить/);
+ music=false;begin();openTab('help');named(/Выключить обучение/);
  check(!G.coach,'skip');
  openTab('help');named(/Включить обучение/);check(G.coach,'replay');
  batch()

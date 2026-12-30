@@ -1,11 +1,12 @@
 function play(style=0,frame=()=>{}){
  fresh();G.story=0;
  if(style===1)Object.keys(G.stock).forEach(k=>G.stock[k]=0);
- let clicked=0,t=0,last='',start=0,flags={},history=[],phase='',lastsave=0;
+ let slice=0,clicked=0,t=0,last='',start=0,flags={},history=[],phase='',lastsave=0;
  const pass=n=>{for(let j=0;j<n;j++){
  if(G.story){G.story=0}
  if(G.hints.length)G.hints.shift();
- step(.04);frame();
+ for(let n=0;n<Math.floor((slice+1)*12/5)-Math.floor(slice*12/5);n++)step(1/60);
+ slice++;frame();
  if(t-lastsave>11){restore(G);lastsave=t}
  t+=.04;
  if(Object.values(G.stock).some(n=>!Number.isFinite(n)||n<0)||!Number.isFinite(G.r.x))throw Error('invalid '+t+JSON.stringify([G.stock,G.r,history.slice(-6)]))

@@ -34,6 +34,7 @@ function resident(a){
  let icon=makeSprite(art,'person'+a.i+a.role,52,52,()=>roadPerson({...a,x:24,dir:1,moving:false,act:'idle',pack:''},{age:a.age,role:a.i%2?'Мать':'Отец',color:a.color},48,true)).toDataURL();
  let msg='<img alt="" src="'+icon+'">'+head(roles[a.role]+' • '+a.age+' лет')+line(a.goal+'<br>До цели '+Math.ceil(Math.abs(a.x-a.to)/10)+' м · Опыт '+a.skill+' · Усталость '+round(a.fatigue)+'%')+line('Дом • '+zones[a.home][0]+'. '+(a.feed?'Сегодня сыт.':'Нужны вода и хлеб. Трудится медленнее.'))+
  button('Поехать к жителю',action(()=>go(a.x)));
+ if(a.task&&!a.task.hewing&&!a.task.returning&&(a.task.build||a.task.phase<2))msg+=button(a.task.build?'Передать стройку другому':'Отменить поручение',action(()=>{cancelOrder(a);notify(a.task?.returning?'Груз вернётся на склад вместе с работником':'Поручение снято')}));
  let f=G.people.filter(b=>townProfile(b).kin===a.kin&&b!==a);
  let friends=Object.entries(a.links).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([i,n])=>G.people[i].name+' ×'+n);
  msg+=head(traits[a.trait])+line('Близкие • '+f.map(b=>b.name).join(', ')+(friends.length?'<br>Встречи и работа вместе • '+friends.join(', '):''));
@@ -56,14 +57,14 @@ function selectPlot(s){
 }
 function openTab(key){
  handlers=[];menu=key;
- let q=command(),tabs={city:'Дворы',folk:'Люди',map:'Карта',store:'Запасы',...(G.era?{wall:'Стена'}:{}),...(G.level>=5?{watch:'Дозор'}:{}),book:'История',help:'Обучение'};
+ let q=command(),tabs={city:'Дворы',folk:'Люди',map:'Карта',store:'Запасы',...(G.era?{wall:'Стена'}:{}),...(G.level>=4?{watch:'Дозор'}:{}),book:'История',help:'Обучение'};
  let nav=tabs[key]?'<nav>'+Object.entries(tabs).map(([k,t])=>button(t,()=>openTab(k),k===key?'selected':'')).join('')+'</nav>':'';
  let txt='',title=tabs[key]||'Иерусалим';
  if(key==='intro'){
  title='Возвращение • Зоровавель';
  txt='<p class="note">У западных ворот вас ждёт семья, вернувшаяся из плена. Сопроводите её в город, устройте жильё и разделите первый хлеб.</p>'+
  line('Затем помогите положить основание храма. Спустя поколения вы вернётесь сюда с Неемией, чтобы восстановить 12 участков стены.')+
- tile('1. Найти семью','Коснитесь верхней цели для поездки. Вручную — зажмите ‹ или ›. У костра нажмите «За мной».',action(()=>{G.intro=false;go(-1330)}))+
+ tile('1. Найти семью','Коснитесь верхней цели для поездки. Вручную — зажмите ‹ или ›. У костра люди пойдут за вами сами.',action(()=>{G.intro=false;go(-1330)}))+
  button('Начать с подсказками',action(()=>{G.intro=false}),'gold')+button('Пропустить обучение',action(()=>{G.intro=false;G.coach=false;G.hints=[]}))
  }else if(key==='near'){
  title='Рядом со всадником';
@@ -141,9 +142,9 @@ function openTab(key){
  }else if(key==='help'){
  title='Как продолжить';
  txt=head(q.title)+line(q.verb+' • '+q.hint)+button('Показать на дороге',action(()=>{if(q.x!=null)go(q.x)}),'gold')+
- button(G.coach?'Выключить обучение':'Включить обучение',action(()=>{G.coach=!G.coach;G.hints=G.coach?[G.seen.at(-1)]:[]}))+
+ button(G.coach?'Выключить обучение':'Включить обучение',action(()=>{G.coach=!G.coach;G.hideStep=false;G.hints=G.coach?[G.seen.at(-1)]:[]}))+
  line('Касание дороги — поездка. Стрелки или A/D — движение. Пробел или E — цель. «···» — выбор рядом. Нажмите на жителя, чтобы увидеть его дело. Касание часов меняет скорость.')+
- G.seen.map(i=>tile(learning[i][0],learning[i][1],action(()=>{G.coach=true;G.hints=[i]}))).join('')
+ G.seen.map(i=>tile(learning[i][0],learning[i][1],action(()=>{G.coach=true;G.hideStep=false;G.hints=[i]}))).join('')
  }else if(key==='settings'){
  title='Управление и звук';txt=settingsMenu()
  }else if(key==='reset'){

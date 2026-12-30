@@ -32,17 +32,24 @@ function saleGoal(){
 function familyGoal(){
  let e=G.esc;
  if(e){
- if(e.wait||Math.abs(e.x-G.r.x)>180)return order(e.x,'Семья отстала','За мной',()=>{e.wait=false;e.gather=true;go(e.base)},'Подождите людей у дороги','people');
- return order(e.base,'Проводите семью к воротам','Собраться',()=>{e.gather=true;e.wait=false},'Следите за расстоянием до семьи','people')
+ if(e.wait||Math.abs(e.x-G.r.x)>180&&!e.enter)return order(e.x,'Семья отстала','За мной',()=>{e.wait=false;e.gather=true;go(e.base)},'Подождите людей у дороги','people');
+ return order(e.base,'За вами идут четверо','Встретить у ворот',()=>{e.enter=true;e.gather=true;e.wait=false},'Семья сама войдёт в город','people')
  }
  let s=nearest(G.r.x,G.country.filter(b=>b.t==='family'&&!b.done&&unlocked(b)));
  if(!s)return null;
  if(s.id===7&&G.stock.wood<2)return supplies('wood');
  if(s.id===9&&G.stock.water<2)return supplies('water');
- return order(s.x,s.name,s.id===7?'Починить и повести':s.id===9?'Напоить и повести':'За мной',()=>escort(s),s.id===7?'Дерево ×2':s.id===9?'Вода ×2':'Возвращение бесплатно','people')
+ return order(s.x,G.families?s.name:'Верните семью в город',s.id===7?'Починить и повести':s.id===9?'Напоить и повести':G.families?'За мной':'Встретить семью',()=>escort(s),s.id===7?'Дерево ×2':s.id===9?'Вода ×2':'Возвращение бесплатно','people')
 }
 function command(){
  let r=G.r,a=G.alert;
+ if(a?.first){
+ if(a.retreat)return order(a.x,a.won?'Отряд отступает':'Опасность миновала','К воротам',()=>go(a.x),a.won?'Все в безопасности':'Проверьте запасы','shield');
+ if(!at(a.x,98))return order(a.x,'Отряд у ворот Долины','К воротам',()=>openTab('watch'),'Подойдите к воротам','shield');
+ let i=[1,4,0,2,3,6].find(readySignal);
+ if(i!=null&&protection()<a.need)return order(null,'Защитите город · '+protection()+' / '+a.need,signals[i][0],()=>signal(i),['Мастера встанут в дозор','Преградите путь отряду','','','Верните семьи домой'][i]||'Усильте защиту','shield');
+ return order(null,'Дозор на месте','Подать сигнал',()=>{cue('horn',a.x);a.warned=true},'Предупредите отряд','shield')
+ }
  if(G.task)return order(G.task.x,'Работа • '+Math.ceil(G.task.t)+' с','Работаем…',null,'Скоро сумки будут полны','wheat');
  if(G.haul)return order(haulSite().x,'Доставить на площадку','Разгрузка',null,'Груз сойдёт у места работ','box');
  if(G.pack)return order(homeBase(r.x),'Доставьте груз на склад','Разгрузить',()=>{deliver(G.pack);G.pack=null},textCost(G.pack),'box');
@@ -64,22 +71,38 @@ function command(){
  G.manual=null
  }
  if(!G.era){
+ if(!site('house').l)return jobGoal(site('house'));
+ if(!G.salvaged)return order(-1025,'Разберите завал у ворот','Собрать камень',()=>harvest(G.country[12]),'9 камней и 2 балки → на склад','box');
+ if(!G.hammer){
+ if(G.hewer!=null){
+ let p=G.people[G.hewer];return order(p.task?.phase===1?-964:siteX(1),p.name+' • '+p.goal,'Работа каменщика',()=>{if(p.task?.phase===1&&at(p.x))p.task.work+=.75},'Груз поступит на склад после доставки','hammer')
+ }
+ if(G.stock.wood<1)return supplies('wood');
+ if(G.stock.rock<4)return supplies('rock');
+ let helper=G.people.find(a=>a.role==='free'&&!a.task&&!a.tutor&&!a.student);
+ if(!helper)return order(null,'Нужен помощник','Освободить жителя',()=>openTab('folk'),'Временно снимите одного с работы','people');
+ return order(siteX(1),'Инструмент для мастера','Выдать зубило',issueChisel,helper.name+' • 4 камня и дерево','hammer')
+ }
+ if(!G.shared){
+ if(G.stock.bread<2)return supplies('bread');
+ return order(site('house').x,'Общий стол во дворе','Разделить хлеб',share,'Два хлеба на всю семью','wheat')
+ }
+ return jobGoal(site('temple'))
+ }
+ if(count()&&!G.provisioned&&(!a||a.retreat)){
  for(let t of ['house','mill','bake']){
  let s=site(t);if(!s.l)return jobGoal(s);
  if(t==='house'&&!G.harvested)return supplies('grain');
  if(t==='mill'&&!G.milled)return supplies('flour')
  }
- if(!G.shared||!G.baked){
- if(G.stock.bread<2||!G.baked)return supplies('bread');
- return order(site('house').x,'Хлеб для вернувшихся','Поделиться',share,'Два хлеба на общий стол','wheat')
- }
+ if(!G.baked)return supplies('bread');
  if(!G.sold)return saleGoal();
- if(!G.hired){
+ if(!G.farmer&&!held('farm')){
  if(G.stock.coin<3)return saleGoal();
  let p=G.people.find(a=>a.role==='free');
- if(p)return order(p.home===1?siteX(1):siteX(10),'Дайте работу • '+p.name,'Нанять земледельца',()=>hire(p,'farm'),'3 монеты • другие занятия в книге','people')
+ if(p)return order(p.home===1?siteX(1):siteX(10),'Дайте работу • '+p.name,'Оснастить земледельца',()=>{if(hire(p,'farm'))G.farmer=true},'3 монеты • другие занятия в книге','people')
  }
- return jobGoal(site('temple'))
+ G.provisioned=true
  }
  if(G.free)return order(null,'Иерусалим • свободный город','Открыть книгу',()=>openTab('city'),'Новые семьи, мастерские и дозоры','book');
  if(a&&!a.retreat&&protection()<a.need){
@@ -87,7 +110,7 @@ function command(){
  if(i===undefined&&!at(a.x,100))return order(a.x,'Дозор • '+protection()+' / '+a.need,'К пролому',()=>openTab('watch'),'Поспешите к знаку трубы','shield');
  if(i!=null)return order(null,'Дозор • '+protection()+' / '+a.need,signals[i][0],()=>signal(i),textCost(signals[i][1])||'Подготовьтесь к тревоге','shield')
  }
- if(!count()&&!best('cut'))return jobGoal(site('cut'));
+ if(!count()&&!G.walls[0].job)return jobGoal(G.walls[0]);
  if(G.level>=4&&G.families<2)return familyGoal();
  if(G.level>=5&&!held('guard')&&!G.trainedGuard){
  let p=G.people.find(a=>a.role==='free');

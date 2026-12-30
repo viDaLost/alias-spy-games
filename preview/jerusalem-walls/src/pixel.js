@@ -2,13 +2,21 @@ const round=Math.round, sin=Math.sin,cos=Math.cos,PI=Math.PI;
 function rect(x,y,w,h,k){c.fillStyle=k;c.fillRect(round(x),round(y),round(w),round(h))}
 function el(x,y,w,h,k){c.fillStyle=k;c.beginPath();c.ellipse(round(x),round(y),w,h,0,0,PI*2);c.fill()}
 function poly(k,...p){c.fillStyle=k;c.beginPath();for(let i=0;i<p.length;i+=2)c.lineTo(round(p[i]),round(p[i+1]));c.closePath();c.fill()}
-function seg(x,y,X,Y,k,width=1){let l=Math.ceil(Math.max(Math.abs(x-X),Math.abs(y-Y)));c.fillStyle=k;for(let i=0;i<=l;i++){let f=i/(l||1);c.fillRect(round(x+(X-x)*f),round(y+(Y-y)*f),width,width)}}
+function seg(x,y,X,Y,k,width=1){
+ if(x===X||y===Y){
+ let a=round(x),b=round(y),u=round(X),v=round(Y);
+ c.fillStyle=k;c.fillRect(Math.min(a,u),Math.min(b,v),Math.abs(u-a)+width,Math.abs(v-b)+width);return
+ }
+ let l=Math.ceil(Math.max(Math.abs(x-X),Math.abs(y-Y)));c.fillStyle=k;for(let i=0;i<=l;i++){let f=i/(l||1);c.fillRect(round(x+(X-x)*f),round(y+(Y-y)*f),width,width)}}
 function glow(x,y,r,color){let u=c.createRadialGradient(x,y,0,x,y,r);u.addColorStop(0,color);u.addColorStop(1,color.slice(0,7)+'00');rect(x-r,y-r,2*r,2*r,u)}
 function makeSprite(cache,key,w,h,f){
  let frame=cache.get(key);
  if(frame)return frame;
  const old=c;frame=document.createElement('canvas');frame.width=w;frame.height=h;c=frame.getContext('2d',{willReadFrequently:true});c.imageSmoothingEnabled=false;
  try{f()}finally{c=old}
+ if(cache===art&&cache.size>=176){
+ let n=24;for(let k of cache.keys()){if(k.startsWith('sky'))continue;cache.delete(k);if(!--n)break}
+ }
  cache.set(key,frame);return frame
 }
 let c,T=0,night=false,W,H,Y,light=1,sun=0,twilight=0;

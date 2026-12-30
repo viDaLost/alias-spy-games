@@ -4,109 +4,172 @@ function cue(name,x,vol=1,channel=2){if(emitSound)emitSound(name,x,vol,channel)}
 function pavement(x){
  return Math.abs(x)>1360?'soil':gates.some(i=>Math.abs(siteX(i)-x)<34)?'board':'stone'
 }
+// Distances in road pixels. Transfer and recovery use separate articulated keys.
+const walking=[[0,0],[.055,.9],[.16,2.6],[.32,4.7],[.49,5.4],[.65,4.8],[.8,3.8],[.94,1.5],[1,0]];
+const trotting=[[0,0],[.016,1.4],[.06,3.5],[.15,5.1],[.28,7],[.46,7.6],[.66,6.4],[.80,5],[.91,3],[.99,1],[1,0]];
+function keyPose(clip,t){
+ let n=clip.length-1,p=clamp(t,0,.999999)*n,j=p|0,u=p-j;
+ let a=clip[j],b=clip[j+1];return [a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u]
+}
 function gait(r,ds,dt){
- let v=Math.abs(r.v),q=clamp((v-61)/57,0,1);
- let old=r.cycle||0;
- r.length=42+17*q;r.cycle=(old+ds/r.length)%1;
- r.weight=clamp((r.weight||0)+(ds>.001?dt*8:-dt*5),0,1);
- r.trot=(r.trot??q)+(q-(r.trot??q))*(1-Math.exp(-11*dt));
- if(!r.feet)r.feet=[];
+ let v=dt>0?ds/dt:Math.abs(r.v),q=clamp((v-72)/41,0,1);
+ r.trot=(r.trot??q)+(q-(r.trot??q))*(1-Math.exp(-dt*9));
+ r.clip=r.turn>0?'turn':!ds?'rest':r.braking?'brake':r.trot>.5?'trot':'walk';
+ r.length=52+12*r.trot;r.cycle=((r.cycle||0)+ds/r.length)%1;
+ r.weight=clamp((r.weight||0)+(ds>.0001?dt*6:-dt*4.7),0,1);
+ r.feet??=[];
  for(let i=0;i<4;i++){
- let fore=i%2,near=i<2,stance=.57-.16*r.trot;
- let phase=(r.cycle+(near?0:.5)+(fore?.75-r.trot*.245:0))%1;
- let leg=r.feet[i],L=r.length*stance;
- let offset=(near?2:-2);
- if(!leg||leg.dir!==r.dir)leg=r.feet[i]={dx:(.5-Math.min(phase/stance,1))*L*r.weight+offset*(1-r.weight),dir:r.dir,phase,air:phase>=stance};
- if(!ds&&r.weight===0){leg.dx=offset;leg.lift=0;leg.pivot=null;leg.air=true;continue}
- if(phase<stance){
- if(leg.air){
- leg.dx=L*.5-phase*r.length;leg.air=false;
- if(v>4&&Number.isFinite(r.x))cue(pavement(r.x),r.x,fore?.82:.61)
- }else leg.dx-=ds;
- leg.lift=0
- }else{
- if(!leg.air||leg.pivot==null){leg.pivot=leg.dx;leg.air=true}
- let t=(phase-stance)/(1-stance);
- leg.dx=leg.pivot+(L*.5-leg.pivot)*t*t*(3-2*t);
- leg.lift=sin(PI*t)*(4.2+r.trot*2.7)*r.weight
+ let front=i%2,side=i<2?0:.5;
+ // Diagonal pairs converge for a trot. A planted foot only moves on release.
+ let t=(r.cycle+side+(front?.75-.25*r.trot:0))%1;
+ let stance=.49-.099*r.trot,end=r.length*stance*.5,neutral=i<2?2:-2,f=r.feet[i];
+ // End support once either phase or the anatomical reach limit is met.
+ if(!f||f.dir!==r.dir)f=r.feet[i]={dx:neutral,lift:0,air:t>=stance,dir:r.dir,phase:t};
+ if(!ds&&dt){
+ f.anchor=null;
+ if(!r.weight){f.dx=neutral;f.lift=0;f.air=false;f.pivot=null;f.sleep=true}
+ else{
+ f.dx+=(neutral-f.dx)*Math.min(1,dt*11);f.lift=Math.max(0,f.lift-36*dt)
  }
- if(!ds)leg.dx+=(offset-leg.dx)*(1-r.weight);
- leg.phase=phase
+ continue
+ }
+ if(f.sleep){f.sleep=false;f.air=t>=stance;f.pivot=null;f.anchor=null;f.short=null}
+ if(f.phase-t>.5)f.short=null;
+ let predicted=Number.isFinite(f.anchor)?(f.anchor-r.x)*r.dir:f.dx-ds;
+ if(!f.air&&t<stance&&predicted < -13.15)f.short=t;
+ if(f.short!=null)stance=Math.min(stance,f.short);
+ if(t<stance){
+ if(f.air||!dt){
+ f.dx=end-t*r.length;f.air=false;f.anchor=r.x+r.dir*f.dx;
+ if(v>4&&dt&&Number.isFinite(r.x))cue(pavement(r.x),r.x,front?.83:.62)
+ }else if(Number.isFinite(f.anchor))f.dx=(f.anchor-r.x)*r.dir;
+ else f.dx-=ds;
+ f.lift=0;f.pivot=null;
+ }else{
+ if(!f.air||f.pivot==null){f.pivot=dt?f.dx:-end;f.air=true;f.anchor=null;if(dt&&f.short==null&&t<stance+.08)f.short=stance}
+ let v=(t-stance)/(1-stance),a=keyPose(walking,v),b=keyPose(trotting,v);
+ f.dx=f.pivot+(end-f.pivot)*(a[0]+r.trot*(b[0]-a[0]));f.lift=(a[1]+r.trot*(b[1]-a[1]))*r.weight
+ }
+ f.phase=t;
  }
 }
 function hoof(r,fore,near){
- let leg=r.feet?.[(near?0:2)+(fore?1:0)],dx=leg?.dx??(near?2:-2),lift=leg?.lift||0;
- let x=(fore?14:-15)+dx,y=-2-lift;
- // Carpus folds forward, the hock points back behind the stifle.
- let kneeX=fore?13+dx*.44+lift*1.03:-17+dx*.53-lift*.54;
- return {x,y,kneeX,ky:-11-lift*.69,plant:!leg?.air}
+ let f=r.feet?.[(near?0:2)+(fore?1:0)],dx=f?.dx??(near?2:-2),h=f?.lift||0;
+ let x=(fore?15:-16)+dx, y=-2-h, fold=clamp(h/7,0,1);
+ // Elbow behind the foreleg, carpus forward. Stifle forward, hock behind.
+ let joint=fore?15+dx*.53+fold*6:-18+dx*.55-fold*4;
+ return {x,y,joint,mid:-12-h*.66,fold,plant:!f?.air}
 }
 function donkey(r,x,y){
- let speed=Math.abs(r.v),q=r.trot||0,w=r.weight||0,phi=(r.cycle||0)*PI*2;
- let lift=round(w*(.9+q*.5)*(1-cos(phi*2))),nod=round(w*sin(phi*2+.45)*1.25+(1-w)*sin(T*1.6));
- let fur='#96665b',deep='#593b46',glint='#edb476',skin='#c86a3f',teal=G.era?'#247884':'#993846',hem=G.era?'#73d3ba':'#f18b58';
- shadow(x,y,29,3);poly('#2817334a',x-12,y,x+12,y,x+sun*34+12,y+6,x+sun*34-12,y+6);
+ let q=r.trot||0,w=r.weight||0,t=(r.cycle||0)*2*PI,stop=r.clip==='brake';
+ let lift=round(w*(.58+q*.5)*(1-cos(t*2+.16))+(1-w)*sin(T*1.65)*.64);
+ let nod=round(w*sin(t*2-.45)*1.48+(1-w)*sin(T*1.45)+(stop?1:0));
+ let robe=G.era?'#14808a':'#ae3343',trim=G.era?'#83e3cf':'#f78849',shade=G.era?'#113e5d':'#61213b';
+ let coat='#958379',under='#624958',edge='#e9bb86',silver='#f5dfb1',hide='#66352e';
+ shadow(x,y,31,3);poly('#2817334a',x-11,y,x+13,y,x+sun*38+13,y+6,x+sun*38-11,y+6);
  local(x,y,()=>{
- if(r.turn>0)c.transform(1-.24*sin(PI*r.turn/.18),0,.05*sin(PI*r.turn/.18),1,0,0);
- if(w>.45)for(let j=0;j<6;j++){let a=((r.cycle||0)*2+j/6)%1;el(-14-a*23,-2-a*7,1+2*a,1+a,night?'#ffcd8834':'#ffd59560')}
- function limb(fore,near){
- let {x,y,kneeX:k,ky}=hoof(r,fore,near),body=near?fur:deep,ank=near?'#cf9162':'#926352',h=-22-lift;
- if(fore){
- seg(10,h,10,h+5,body,5);seg(11,h+4,k-2,ky-2,body,4);
- seg(14,h+3,k+1,ky,near?glint:fur,1)
- }else{
- let st=-10+(x+15)*.37;
- seg(-17,h,st-3,h+6,body,6);seg(st-2,h+6,k-2,ky-2,body,4);
- seg(st+1,h+6,k,ky,near?'#c9865e':fur,1)
+ if(r.turn>.075&&r.turn<.184&&!G.task){turnFrame(r,robe,trim,shade,nod);return}
+ if(w>.45&&!prefs.reduce)for(let j=0;j<7;j++){
+ let a=((r.cycle||0)*2+j/7)%1;
+ rect(-15-a*26,-2-a*9+sin(j)*2,2+a*3,1+a*2,night?'#ffcd8834':'#ffd59560')
  }
- seg(k-1,ky,x-2,y-3,body,3);seg(k,ky+2,x-1,y-3,ank);
- rect(x-2,y-3,3,3,ank);rect(x-2,y,5,2,ink);rect(x-1,y-1,3,1,deep)
+ function leg(front,near){
+ let {x,y,joint:k,mid:m,fold}=hoof(r,front,near),dark=near?'#433347':'#2c2337',skin=near?'#ac8c75':'#624958',bone=near?'#ecd1a3':'#936d61';
+ let shoulder=front?13:-16,elbow=front?11+fold: -10+fold*3,h=-26-lift,ey=-18-lift-fold;
+ function rod(a,b,u,v,d,k){seg(a-(d>>1),b-(d>>1),u-(d>>1),v-(d>>1),k,d)}
+ rod(shoulder,h,elbow,ey,front?7:9,dark);rod(elbow,ey,k,m,5,dark);
+ rod(k,m,x-1,y-2,4,dark);
+ rod(shoulder,h,elbow,ey,front?5:7,skin);rod(elbow,ey,k,m,3,skin);
+ rod(k,m,x-1,y-2,2,bone);
+ rect(k-1,m-1,3,3,skin);rect(x-2,y-3,3,3,bone);
+ rect(x-2,y,5,2,ink);rect(x-1,y-1,3,1,dark);if(near)rect(x+1,y-1,1,1,edge)
  }
- limb(false,false);limb(true,false);
- let tail=sin(T*3)*2+sin(T*1.3)**11*5;
- seg(-18,-24-lift,-24,-17+tail,deep,2);seg(-24,-17+tail,-25-tail,-10,deep,2);seg(-26-tail,-12,-27-tail,-7,ink,3);
+ leg(false,false);leg(true,false);
+ let flick=round(4*sin(T*2.7)+sin(T*2)**15*5);
+ seg(-19,-29-lift,-25-flick,-20,ink,2);seg(-25-flick,-20,-25-flick,-13,ink,2);
+ seg(-25-flick,-16,-28-flick,-9,under,4);seg(-26-flick,-15,-28-flick,-11,ink,2);
  local(0,-lift,()=>{
- el(0,-22,20,9,ink);el(-1,-23,19,8+(1-w)*sin(T*2)*.7,fur);el(0,-19,14,5,'#d59d72');rect(-14,-29,26,3,'#b97956');
- el(-13,-23,8,8,fur);el(-14,-26,6,4,'#af7458');rect(-17,-30,6,1,glint);rect(-19,-28,3,1,glint);
- el(12,-22,7,8,fur);
- poly(deep,7,-24,18,-39+nod,26,-33+nod,18,-17,12,-16);
- poly(fur,10,-23,20,-38+nod,24,-33+nod,17,-20,12,-18);
- for(let i=0;i<6;i++)rect(10+i*1.4,-28-i*1.8+nod,3,3,ink);
+ poly(ink,-23,-24,-21,-31,-14,-35,7,-34,19,-31,21,-23,14,-17,-10,-16,-20,-18);
+ poly(coat,-22,-25,-20,-30,-14,-34,9,-33,19,-30,18,-22,13,-18,-12,-17,-20,-20);
+ poly(under,-21,-25,-14,-23,10,-23,18,-26,14,-18,-11,-17,-19,-19);
+ poly(silver,-14,-22,13,-22,10,-18,-8,-17);
+ rect(-17,-33,9,2,edge);rect(-20,-31,4,2,'#caab8d');
+ poly(ink,6,-29,16,-44+nod,26,-37+nod,20,-21,14,-19);
+ poly(coat,9,-29,18,-43+nod,24,-36+nod,19,-22,14,-22);
+ for(let i=0;i<8;i++){let b=-31-i*1.66+nod;rect(7+i,b,4,4,ink);rect(7+i,b,2,1,under)}
  local(0,nod,()=>{
- let ear=round(sin(T*2.7)*1.2+sin(T*3.4)**13*2-q*3);
- seg(21,-35,23+ear,-48,deep,3);rect(23+ear,-49,2,5,glint);
- seg(19,-35,13+ear,-47,ink,4);seg(20,-36,15+ear,-45,'#d77b59',2);rect(13+ear,-47,2,1,glint);
- poly(ink,17,-37,24,-39,36,-29,34,-23,24,-25,17,-31);
- poly('#b07457',18,-36,24,-38,35,-29,33,-24,24,-27,18,-31);
- seg(24,-38,32,-31,glint);rect(24,-34,3,3,ink);rect(25,-34,1,1,linen);
- rect(30,-29,6,5,'#ead2a1');rect(34,-28,2,2,ink);rect(31,-24,4,1,deep);
- seg(20,-36,28,-27,red,2);seg(28,-26,31,-31,amber,2);rect(26,-29,2,2,honey);
- seg(28,-26,19,-23,ink);seg(19,-23,10,-33-nod,ink)
+ let ear=round(sin(T*2.1)*1.5+sin(T*4)**19*2-q*2);
+ poly(ink,19,-40,20+ear,-55,23+ear,-54,24,-41);
+ seg(21,-43,21+ear,-52,'#ba8365',2);
+ poly(ink,17,-39,10+ear,-53,14+ear,-52,21,-40);
+ seg(17,-42,13+ear,-50,'#c38468',2);
+ poly(ink,15,-42,23,-45,29,-41,38,-33,38,-28,34,-26,23,-29,16,-34);
+ poly(coat,16,-41,23,-44,28,-40,36,-32,34,-28,24,-30,17,-35);
+ poly(under,17,-37,22,-36,31,-31,30,-28,23,-30,17,-34);
+ poly(silver,29,-32,34,-35,37,-32,37,-28,33,-27,28,-29);
+ seg(24,-43,31,-37,edge);rect(34,-32,2,2,ink);rect(32,-29,4,1,under);
+ rect(23,-40,4,3,ink);if(sin(T*2.9)<.986)rect(24,-40,1,1,linen);
+ seg(18,-42,25,-31,hide,2);seg(26,-31,32,-37,red,2);rect(24,-32,3,3,honey);
+ seg(26,-30,20,-28,ink);seg(20,-28,10,-38-nod,ink)
  })
  });
- limb(false,true);limb(true,true);
+ leg(false,true);leg(true,true);
  local(0,-lift,()=>{
- rect(-14,-31,24,13,'#542444');rect(-13,-30,22,10,red);
- for(let i=0;i<6;i++){rect(-13+i*4,-25,2,2,honey);rect(-12+i*4,-20,1,3,amber)}
- rect(-13,-27,22,1,amber);rect(-13,-22,22,1,amber);
- let a=sin(T*4)*2+w*cos(phi*2)*1.4,reach=q*5;
- if(!G.task){poly(ink,-8,-45,0,-40,-7,-27,-21-reach,-26+a,-14,-34);
- poly(teal,-7,-44,-1,-39,-9,-28,-20-reach,-27+a,-14,-34);seg(-7,-41,-16-reach,-29+a,hem,2)}
- rect(-17,-29,9,9,oak);rect(-17,-29,9,2,amber);rect(-14,-26,2,3,honey);
- if(G.pack||G.haul||G.delivery!=null){rect(-22,-34,12,10,'#753528');for(let i=0;i<4;i++)rect(-22,-33+i*2,12,1,amber);rect(-17,-35,2,11,linen)}
+ rect(-16,-35,27,15,shade);rect(-15,-34,25,11,robe);
+ rect(-15,-26,25,1,honey);rect(-15,-23,25,1,amber);
+ for(let j=0;j<6;j++){rect(-14+j*4,-30,2,2,honey);rect(-14+j*4,-21,1,3,amber)}
+ rect(-12,-37,21,5,ink);rect(-9,-36,14,2,'#b3633a');
+ rect(-22,-33,11,11,hide);rect(-21,-32,9,4,'#af5c38');rect(-17,-30,2,4,honey);
+ if(G.pack||G.haul||G.delivery!=null){
+ for(let j=0;j<3;j++){rect(-25+j*5,-40-j%2*4,7,10,'#8e685a');rect(-24+j*5,-39-j%2*4,5,5,'#c5b194')}
+ for(let j=0;j<4;j++)rect(-25,-33+j*3,16,2,amber);rect(-19,-35,2,12,hide)
+ }
  if(G.task)return;
- seg(-3,-31,4,-26,'#182c43',6);seg(4,-25,2,-18,teal,5);rect(2,-17,9,3,ink);rect(2,-17,5,1,amber);
- local(q*1.5+(r.lean||0),round(q*w*sin(phi*2-.45)*1.1),()=>{
- poly(ink,-7,-44,3,-45,6,-29,-10,-29);
- poly(teal,-6,-43,2,-44,5,-30,-8,-30);rect(-5,-41,2,10,hem);rect(-6,-34,11,3,oak);rect(-1,-34,3,2,amber);
- seg(-1,-42,3,-36,ink,5);seg(-1,-42,3,-36,teal,4);rect(4,-37,3,4,linen);seg(7,-35,11,-34,skin,3);
- rect(-6,-53,12,11,ink);rect(-2,-51,9,8,skin);rect(2,-51,5,6,'#f1a657');rect(6,-47,2,2,'#ee9450');rect(3,-49,3,1,deep);
- if(sin(T*2.4)<.99)rect(5,-48,1,2,ink);rect(-1,-45,8,4,'#402334');rect(2,-42,4,3,'#33213a');rect(4,-44,3,1,'#ad5d47');
- rect(-7,-54,14,4,'#d98a46');rect(-5,-57,10,4,linen);rect(-7,-54,14,2,honey);rect(-7,-51,14,2,teal);rect(-7,-49,4,10,amber);rect(-7,-49,2,8,linen);
- seg(-5,-48,-14-reach,-44+a,honey,2);seg(-14-reach,-44+a,-19-reach,-45+a,linen);
- if(night){seg(11,-33,11,-28,ink);rect(8,-29,7,9,ink);rect(9,-28,5,6,'#fc802f');rect(10,-27,3,4,linen);glow(12,-24,30,'#ff9b2b67')}
+ // Saddle and legs share the body's vertical frame. Upper torso lags behind.
+ seg(-4,-36,5,-30,ink,6);seg(5,-30,3,-19,shade,5);
+ rect(3,-21,5,5,hide);rect(3,-17,10,3,ink);rect(7,-18,4,1,amber);
+ local(round(q*1.6+(r.lean||0)),round(-sin(t*2-.4)*w*.77),()=>{
+ let wind=round(5*w+sin(T*3.1)),wave=round(sin(T*4.4)*2+cos(t*2)*w);
+ poly(ink,-7,-51,-2,-44,-10,-32,-24-wind,-32+wave,-16,-39);
+ poly(robe,-6,-50,-2,-44,-10,-33,-22-wind,-33+wave,-14,-39);
+ seg(-7,-47,-18-wind,-34+wave,trim,2);
+ poly(ink,-8,-49,3,-51,7,-35,-10,-35);
+ poly(robe,-7,-48,2,-50,5,-36,-8,-36);rect(-5,-46,3,9,shade);
+ rect(-7,-40,13,3,hide);rect(1,-40,3,2,amber);
+ seg(-2,-48,4,-42,shade,5);seg(-2,-48,4,-42,trim,3);rect(5,-43,3,5,linen);seg(8,-41,11,-39,'#d98952',3);
+ rect(-7,-59,13,12,ink);rect(-3,-59,9,9,'#bf603e');rect(1,-58,6,6,'#f1ab69');
+ rect(6,-54,2,2,'#f4af66');rect(2,-56,5,1,ink);rect(4,-55,2,2,ink);
+ poly('#382033',-4,-54,0,-54,3,-51,8,-51,7,-47,3,-44,-4,-48);
+ rect(4,-50,3,1,'#ae6944');rect(-1,-51,1,4,under);
+ poly(ink,-9,-57,-8,-63,-3,-66,4,-65,8,-61,8,-57);
+ rect(-7,-63,12,5,honey);rect(-5,-65,8,2,linen);rect(-8,-61,16,2,linen);
+ rect(-8,-59,16,2,robe);rect(-9,-58,5,11,amber);rect(-8,-58,2,9,linen);
+ seg(-7,-54,-16-wind,-49+wave,honey,2);seg(-16-wind,-49+wave,-21-wind,-50+wave,linen);
+ if(night){seg(11,-38,11,-31,ink);rect(8,-32,7,9,ink);rect(9,-31,5,6,'#fc802f');rect(10,-30,3,4,linen);glow(12,-27,30,'#ff9b2b65')}
  })
  })
  },r.dir)
 }
 
+
+// Short frontal passing pose between the two profiles.
+function turnFrame(r,robe,trim,shade,bob){
+ let side=r.turn>.135?-1:1;
+ el(0,-25,15,12,ink);el(0,-26,14,11,'#8e736a');
+ for(let s of [-1,1]){
+ let up=s===side?3:0;
+ seg(9*s,-21,s*12,-3-up,'#574453',4);rect(s*12,-3-up,5,3,ink);
+ seg(6*s,-22,5*s,-12-up,'#c59876',4);seg(5*s,-12-up,6*s,-4-up,'#e5bf8d',3);
+ rect(6*s,-4-up,4,3,ink);rect(12*s-2,-34,5,15,shade);rect(12*s-2,-21,6,3,ink)
+ }
+ rect(-10,-50,20,16,ink);rect(-9,-49,18,14,robe);rect(-8,-43,16,2,trim);
+ rect(-6,-60,13,14,ink);rect(-5,-58,11,7,'#e29456');rect(-3,-55,2,2,ink);rect(3,-55,2,2,ink);
+ rect(-7,-63,14,6,honey);rect(-5,-65,9,3,linen);rect(-8,-59,16,2,robe);
+ local(side*3,bob,()=>{
+ for(let s of [-1,1]){seg(4*s,-41,s*10,-52,ink,4);seg(5*s,-41,s*10,-50,'#c48762',2)}
+ el(0,-33,10,12,ink);el(0,-34,9,10,'#96827b');
+ rect(-7,-36,3,3,ink);rect(5,-36,3,3,ink);rect(-7,-30,15,2,robe);rect(-6,-28,13,7,'#f3d9ac');
+ rect(-4,-26,2,2,ink);rect(3,-26,2,2,ink);
+ if(night)torch(13,-28)
+ })
+}

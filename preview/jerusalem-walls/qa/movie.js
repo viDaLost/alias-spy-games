@@ -8,7 +8,7 @@ emitSound=(...args)=>{
  if(s)queue.push({...s,time:G.time})
 };
 function audioCut(tag,first){
- let len=mixRate/25;
+ let len=mixRate/(motion?60:25);
  if(lastTag!==tag||G.time-lastClip>.1){
  mixed.fill(0);cue('wind',G.r.x,.7,1);
  if(G.alert)cue('horn',G.r.x,.8,2)
@@ -22,19 +22,37 @@ function audioCut(tag,first){
  queue=[];pushAudio(mixed.slice(0,len*2));mixed.copyWithin(0,len*2);mixed.fill(0,-len*2);
  lastClip=G.time;lastTag=tag
 }
-play(0,()=>{
+if(motion){
+ fresh();doOrder(command());
+ for(let i=0;i<60*18;i++){
+ if(i>=612)drive=i<704?1:i<731?0:i<848?-1:i<942?1:i<1010?-1:0;
+ step(1/60);
+ let r=G.r,clip=({turn:'Поворот',walk:'Шаг',trot:'Рысь',brake:'Торможение',rest:'Покой'})[r.clip];
+ audioCut('Дорога',!i);paint(ctx,W,H);
+ c.fillStyle='#141327de';c.fillRect(0,H-26,W,26);
+ c.font='bold 12px DejaVu Sans';c.fillStyle='#ffde9a';c.textAlign='left';
+ c.fillText('Кадр '+String(i+1).padStart(4,'0')+'   ·   '+(i/60).toFixed(2)+' с    ·    '+clip,12,H-9);
+ c.textAlign='right';c.fillStyle='#fff5cb';
+ c.fillText('v  '+round(r.actual)+' пикс/с    ·    путь  '+round(r.distance)+' пикс',W-12,H-9);
+ push(ctx.getImageData(0,0,W,H).data)
+ }
+}else play(0,()=>{
  let r=G.r,n=count(),site=projects()[0],j=site?.job,d=G.nightTrip;
  let tag=G.parade&&G.parade>5?'Два праздничных шествия':
  G.esc&&G.families===0?'Возвращение семей':
  G.time<1.6?'Зоровавель • Западная дорога':
  !G.era&&j&&site.t==='house'?'Первый двор':
- !G.era&&G.task?.type==='field'?'Урожай у стен':
- !G.era&&G.pack&&G.pack.grain?'Зерно на склад':
+ G.recovering?'Разбор завала':
+ G.hewer!=null&&G.people[G.hewer].task?.phase===1?'Мастер и зубило':
+ G.hewer!=null&&G.people[G.hewer].task?.phase===2?'Блоки на склад':
+ G.task?.type==='field'?'Урожай у стен':
+ G.pack&&G.pack.grain?'Зерно на склад':
  !G.era&&j&&site.t==='temple'?'Основание храма':
  d===0&&Math.abs(r.v)>60?'Неемия • Ночной объезд':
  d===2||d===3?'У царского водоёма':
  G.era&&G.task?.type==='cut'?'Каменотёсный двор':
  n===0&&site?.wall&&j?.delivered?'Кладка у ворот Долины':
+ G.alert?.first?(G.alert.retreat?'Отряд уходит':'Тревога у ворот'):
  n===1&&at(-1080,180)?'Западный проезд':
  n===1&&at(2020,152)?'Виноградники':
  G.alert&&Math.abs(G.alert.x-r.x)<210?'Дозор на стене':

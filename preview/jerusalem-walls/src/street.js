@@ -42,6 +42,11 @@ function horizon(camera){
  }
  });
  c.globalAlpha=.21+.29*twilight;band(0,Y*.35,W,Y*.64,'#ffd7af00','#ffd699','#f97760');c.globalAlpha=1;
+ // Hillside chunks scroll behind the street. Quantise the origin once for all adjoining tiles.
+ let world=round(camera*.293)-Math.floor(W/2);
+ for(let i=Math.floor(world/256);i<=Math.floor((world+W)/256);i++){
+ draw(terraceChunk(i),256*i-world,Y-151)
+ }
  layer(3,.34,g=>{
  for(let j=0;j<3;j++)for(let x=-15;x<width;x+=14+g()*20){
  let y=Y-24+sin(x*.017)*13+j*10,h=14+g()*25,w=20+g()*32;
@@ -123,7 +128,22 @@ function wallArt(i,p,gate,level){
  for(let x=62;x<150;x+=30){arch(x,y-45,9,20,'#5b3343');rect(x-2,y-61,3,12,oak)}}
  }else{
  for(let k=0;k<50;k++)pebble(g()*208,y+g()*5,3+g()*12,1);
- if(gate){seg(71,y-61,91,y-7,ink,6);seg(126,y-22,176,y-41,ink,5);rect(70,y-65,6,9,oak)}
+ if(gate){
+ // A fractured lintel and two surviving shoulders mark the old carriage opening.
+ for(let d of [-1,1]){
+ let side=(i%2?d:-d),high=side>0?75:52,base=d<0?41:138;
+ masonry(base,y-high,37,high,g);masonry(base+(d<0?26:0),y-high,11,high,g,1);
+ stone(base-3,y-high,43,5,g);stone(base+5,y-high-7,22,7,g);
+ rect(base+16,y-high+10,5,16,'#512c3e');rect(base+17,y-high+11,2,12,'#271b31');
+ for(let k=0;k<(side>0?6:2);k++){
+ let a=k*.175,b=a+.16;
+ poly(k%2?'#faca89':'#d18a58',108+d*42*cos(a),y-44-42*sin(a),108+d*30*cos(a),y-44-30*sin(a),108+d*30*cos(b),y-44-30*sin(b),108+d*42*cos(b),y-44-42*sin(b))
+ }
+ for(let k=0;k<8;k++){let dx=base+g()*30;stone(dx,y-5-g()*6,9+g()*8,6,g,k%3)}
+ }
+ seg(71,y-61,94,y-7,ink,7);seg(72,y-61,95,y-7,'#975032',4);seg(73,y-61,96,y-7,'#e7954e');seg(116,y-10,174,y-40,ink,6);seg(116,y-10,174,y-40,'#b0603c',3);rect(70,y-65,6,9,oak);
+ for(let k=0;k<4;k++)seg(74,y-52+k*3,84,y-55+k*3,k%2?linen:'#9c754c')
+ }
  }
  if(p>=3&&p<8){for(let j=0;j<5;j++){let x=22+43*j;timber(x,46,4,101);if(j<4)for(let n=0;n<2;n++){seg(x,49+n*43,x+43,90+n*43,oak,3);seg(x,49+n*43,x+43,90+n*43,amber)}}
  for(let j=0;j<3;j++)timber(17,52+j*41,186,5)}
@@ -164,15 +184,16 @@ function atmosphere(){
  if(light<1){c.globalAlpha=(1-light)*.71;band(0,0,W,H,'#080c3000','#122456','#07153d','#070f32');c.globalAlpha=1}
  if(twilight){c.globalAlpha=twilight*.28;band(0,Y*.15,W,Y,'#ff553400','#ff8838','#8e2346');c.globalAlpha=1}
 }
-let mirror;
+let mirror,mirrorContext;
 function waterLine(camera){
  let y=Y+31,h=H-y;if(h<2)return;
  band(0,y,W,h,'#33213d','#214864','#20203b');
  let mh=Math.min(y,h*2+4);
  if(!mirror||mirror.width!==W||mirror.height!==mh){
- mirror=document.createElement('canvas');mirror.width=W;mirror.height=mh
+ mirror=document.createElement('canvas');mirror.width=W;mirror.height=mh;
+ mirrorContext=mirror.getContext('2d',{alpha:false,willReadFrequently:true})
  }
- mirror.getContext('2d',{alpha:false,willReadFrequently:true}).drawImage(c.canvas,0,y-mh,W,mh,0,0,W,mh);
+ mirrorContext.drawImage(c.canvas,0,y-mh,W,mh,0,0,W,mh);
  c.save();c.globalAlpha=.48;
  for(let j=0;j<Math.min(h,(y-4)/2);j+=2){
  let d=round(sin(j*.41+T*1.7)*j*.12+sin(j*3.1+T*2)*2);
@@ -180,4 +201,39 @@ function waterLine(camera){
  }
  c.restore();
  for(let i=0;i<99;i++){let x=(i*341-camera*.8+3710+sin(i+T)*7)%W;rect(x,y+(i*19)%h,3+i%11,1,i%3?'#1e163b7b':'#f9d6976f')}
+}
+
+function terraceChunk(i){
+ return makeSprite(art,'ridge:'+i,256,154,()=>{
+ let g=rng(1865+i*13077),u=i*256;
+ const top=x=>round(78+18*sin((u+x)*.0103)+7*cos((u+x)*.021));
+ for(let row=0;row<5;row++){
+ for(let x=0;x<256;x+=2){
+ let y=top(x)+row*10+round(4*sin((u+x)*.013+row));
+ rect(x,y,2,45,['#b57970','#bb7461','#9d645c','#895052','#744054'][row]);
+ rect(x,y,2,2,g()<.42?'#ffc981':'#ef9e69');rect(x,y+3,2,2,'#854958');
+ if(g()<.31)rect(x,y+6,3,1,'#774050')
+ }
+ for(let x=3;x<255;x+=6+g()*6){
+ let y=top(x)+row*10+round(4*sin((u+x)*.013+row));
+ let k=g()*5;rect(x,y-k,1,k+3,'#6f4751');rect(x-2,y-k,6,3,'#775054');rect(x-1,y-k-1,4,2,row%2?'#bf8e57':'#9a804f')
+ }
+ }
+ // Limestone houses cut into the same slope. Small breaks between clusters.
+ for(let k=0;k<3;k++){
+ let x=8+80*k+round(g()*27),y=top(x)+3;
+ if(g()<.66){
+ for(let t=0;t<3;t++){
+ let a=x+t*12,h=10+round(g()*19);
+ rect(a,y-h,20,h+5,'#995360');rect(a,y-h,13,h+3,'#ed9965');rect(a-1,y-h,22,2,'#ffd991');
+ rect(a+3,y-h+5,3,6,'#904757');rect(a+8,y-h+5,2,4,'#a45757');
+ if(t===1){rect(a+2,y-h-5,16,6,'#c07961');rect(a+1,y-h-5,18,1,'#ffc980')}
+ }
+ }
+ for(let t=0;t<2;t++){
+ let h=16+round(g()*25),b=x+42+t*6;
+ for(let j=0;j<h;j++){let w=round(sin(j/h*PI)*2+g());rect(b-w,y-h+j,w*2+1,1,'#593f50');rect(b-w,y-h+j,1,1,'#a76656')}
+ }
+ }
+ })
 }

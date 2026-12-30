@@ -57,10 +57,10 @@ function architecture(s,ghost=false){
 }
 function countryArt(s){
  const x=s.x,t=s.t;
- if(t==='family'&&s.done)return;
+ if(t==='family'&&s.done||t==='rubble'&&G.salvaged)return;
  let b=makeSprite(art,'outside'+s.id,222,158,()=>{
  let g=rng(129754+s.id);
- if(t==='rubble'||t==='quarry'||t==='clay'||t==='spring'){
+ if(t==='rubble'){for(let i=0;i<20;i++)pebble(76+g()*70,150-g()*12,5+g()*12,1);timber(63,143,72,5)}else if(t==='quarry'||t==='clay'||t==='spring'){
  for(let i=0;i<17;i++){
  let xx=5+i*12,h=35+g()*63+(i>4&&i<12?-30:0);
  poly('#844040',xx-16,150,xx,150-h,xx+10,150-h,xx+32,150);rect(xx,150-h,11,h,'#b56947');rect(xx,149-h,11,3,'#ecad68');
@@ -103,27 +103,63 @@ function noteAt(text,x,y){
  c.save();c.font='bold 10px sans-serif';c.textAlign='center';let width=c.measureText(text).width+14;
  rect(x-width/2,y-13,width,17,'#171330e8');rect(x-width/2,y-13,width,1,amber);c.fillStyle=linen;c.fillText(text,x,y-1);c.restore()
 }
-function onStreet(a){return !(G.nightTrip>=0&&!a.moving)&&!(a.goal==='Ночной отдых'&&!a.moving&&a.i%3)}
+function onStreet(a){return !(a.goal==='Укрывается дома'&&!a.moving)&&!(G.nightTrip>=0&&!a.moving)&&!(a.goal==='Ночной отдых'&&!a.moving&&a.i%3)}
+// Keep presentation state outside of game saves, including interpolation of stance feet.
+const previous=new WeakMap();
+let fraction=1;
+function remember(o){
+ let p=previous.get(o);if(!p)previous.set(o,p={feet:[]});
+ p.x=o.x;p.cam=o.cam;p.dir=o.dir;
+ if(o.feet)for(let i=0;i<4;i++){let f=p.feet[i]??={};f.dx=o.feet[i].dx;f.lift=o.feet[i].lift}
+}
+function atFrame(o,k='x'){
+ let a=previous.get(o)?.[k];return fraction>=1||!Number.isFinite(a)||Math.abs(o[k]-a)>10?o[k]:a+(o[k]-a)*fraction
+}
+function frameMount(r){
+ let p=previous.get(r);
+ if(!p||fraction>=1||p.dir!==r.dir||!r.feet||!p.feet[3])return r;
+ return {...r,feet:r.feet.map((f,i)=>({...f,dx:p.feet[i].dx+(f.dx-p.feet[i].dx)*fraction,lift:p.feet[i].lift+(f.lift-p.feet[i].lift)*fraction}))}
+}
 function drawCrowd(left,right){
  let people=G.people.filter(a=>a.x>=left-70&&a.x<=right+70&&onStreet(a));
  let e=G.esc;
  for(let s of G.country.filter(s=>s.t==='family'&&unlocked(s)&&!s.done&&s.x>left-70&&s.x<right+70&&s.id!==e?.id)){
- for(let i=0;i<3;i++)people.push({i:i+5,x:s.x+[-27,24,44][i],dir:i?-1:1,act:i===1?'listen':'sit',age:[47,34,8][i],color:paints[6-i]})
+ for(let i=0;i<4;i++)people.push({i:G.people.length+i,x:s.x+[40,17,-20,-47][i],dir:i?-1:1,act:i===1?'listen':'sit',age:[47,34,8,66][i],color:paints[6-i]})
  }
- if(e)for(let i=0;i<4;i++)people.push({...e,i:i+5,x:e.x-22*i*e.dir,age:[47,34,8,66][i],act:'listen',color:paints[6-i]});
+ if(e)for(let i=0;i<4;i++)people.push({...e.members?.[i],i:G.people.length+i,x:e.members?.[i]?atFrame(e.members[i]):e.x-22*i*e.dir,age:[47,34,8,66][i],act:'listen',color:paints[6-i]});
  let lanes=[-1e4,-1e4,-1e4],labels=[];
  for(let a of people.sort((a,b)=>a.x-b.x)){
  let close=Math.abs(a.x-G.r.x)<42;
  let row=(a.row??(close?2:0));if(a.x-lanes[row]<=19||close&&row===0)row=lanes.findIndex((k,i)=>a.x-k>19&&(!close||i>0));if(row<0)row=lanes.indexOf(Math.min(...lanes));
  a.row=row;
  lanes[row]=a.x;let y=Y+6-row*8;
- citizen(a,a.x,y);
- if(a.until>G.time&&!(a.after>G.time)&&labels.every(x=>Math.abs(a.x-x)>112)&&Math.abs(a.x-G.r.x)>43){labels.push(a.x);noteAt(a.words,a.x,y-48)}
+ citizen(a,atFrame(a),y);
+ if(!G.alert&&a.until>G.time&&!(a.after>G.time)&&labels.every(x=>Math.abs(a.x-x)>112)&&Math.abs(a.x-G.r.x)>43){labels.push(a.x);noteAt(a.words,a.x,y-48)}
  }
  if(G.alert){
- let a=G.alert,t=a.retreat?1-a.time/6:a.time/a.span;
- let x=a.x+a.side*(92+t*286);
- for(let j=0;j<4;j++)citizen({i:j+4,color:['#622d45','#573849','#49334c','#85424c'][j],age:31,dir:a.retreat?a.side:-a.side,stride:T*40,moving:true},x+j*a.side*26,Y+2)
+ let a=G.alert,u=raidDistance(a),stride=a.retreat?(u-a.withdraw):((a.first?163:315)-u),heading=a.retreat?a.side:-a.side;
+ let x=a.x+a.side*u;
+ if(x>left-190&&x<right+190){
+ for(let j=3;j>=0;j--){
+ let px=x+a.side*j*27,py=Y+7-j%2*7;
+ let moving=a.retreat||u>73;
+ let z=moving?round(sin(stride*.39+j)):0;
+ citizen({i:8+j,color:['#962832','#653151','#923942','#733446'][j],age:31,dir:heading,stride:stride+j*9,moving,act:'brace'},px,py);
+ local(px,py+z,()=>{
+ rect(-7,-38,13,5,'#711932');rect(-5,-39,8,2,'#ed5641');rect(-7,-35,14,2,'#ffa458');
+ for(let k=0;k<8;k++)rect(-6-k,-34+k+sin(k*.59+T*7+j)*1.5,2,4,'#c42837');
+ if(j===1){
+ timber(-9,-70,3,68);rect(-9,-70,3,2,honey);
+ for(let k=0;k<30;k++){let yy=-67+sin(k*.29+T*4)*2;
+ rect(-8-k,yy,1,16-k%3,k%8===0?'#971630':'#d92f39');rect(-8-k,yy+1,1,1,'#ffb554');if(k>6&&k<18)rect(-8-k,yy+3+Math.abs(k-12),1,2,honey)}
+ }else{seg(12,-4,9,-45,oak,2);rect(9,-45,2,3,amber)}
+ el(8,-16,10,12,ink);el(8,-16,9,11,'#cc814c');el(8,-16,7,9,'#932539');
+ poly('#ffbf64',3,-16,8,-22,13,-16,8,-10);el(8,-16,3,4,'#492139');rect(7,-18,2,2,honey);
+ if(moving){let f=(T*1.7+j*.13)%1;el(-10-f*16,-3-f*9,2+f*7,1+f*3,'#ffbb6b49')}
+ },heading)
+ }
+ noteAt(a.retreat?'Отступают':'Чужой отряд',clamp(x,left+48,right-48),Y-84)
+ }
  }
 }
 function festival(cam){
@@ -136,7 +172,7 @@ function festival(cam){
 }
 function paint(ctx,w,h){
  c=ctx;W=w;H=h;Y=round(H*(H>W?.625:.717));T=G.time+(G.parade||0);
- let camera=round(G.parade?22:G.r.cam),left=camera-Math.floor(W/2),right=left+W;
+ let camera=round(G.parade?22:atFrame(G.r,'cam')),left=camera-Math.floor(W/2),right=left+W;
  c.imageSmoothingEnabled=false;
  horizon(camera);streetGround(left);
  local(-left,0,()=>{
@@ -147,6 +183,18 @@ function paint(ctx,w,h){
  architecture(s,!!G.plan&&G.plan.id===s.id)
  }
  for(let s of G.country.filter(visible))if(unlocked(s))countryArt(s);
+ for(let s of G.walls)if(gates.includes(s.id)&&!s.l&&visible(s)){
+ let x=s.x+(s.id%2?46:-50),top=Y-89;
+ timber(x,top-15,3,32);
+ for(let k=0;k<26;k++){
+ let y=top-13+round(2*sin(k*.24+T*3.1)+k*.18),len=18-k*.3+(k%7===1?4:0);
+ rect(x-k,y,1,len,k%6?'#973842':'#c05139');rect(x-k,y+2,1,1,'#fdac54');if(k%3)rect(x-k,y+len-2,1,2+sin(k*3+T*6)*2,red)
+ }
+ }
+ if(!G.era&&G.salvaged&&left<-935&&right>-996){
+ let p=-951;timber(p-20,Y-12,44,5);for(let i of [-16,13])timber(p+i,Y-9,5,10);
+ for(let k=0;k<3;k++){rect(p-10+k*13,Y-19,12,8,'#be8770');rect(p-10+k*13,Y-19,12,2,linen)}
+ }
  if(G.level>=4&&left<-2220)poorYard(-2310);
  for(let s of G.plots.filter(visible))if(s.l){
  for(let side of [-1,1]){
@@ -180,13 +228,13 @@ function paint(ctx,w,h){
  laneDetails(left,right);
  if(G.parade){festival(camera);return}
  let a=G.alert;if(a){
- if(a.actions.includes(1)){for(let j=-4;j<=4;j++)timber(a.x+j*7,Y-55,7,55)}
+ if(a.actions.includes(1)&&!a.retreat&&G.walls.some(w=>w.l&&Math.abs(w.x-a.x)<110&&w.open<.1)){timber(a.x-26,Y-37,52,5);for(let dx of [-17,14])rect(a.x+dx,Y-39,4,9,ink)}
  if(a.actions.includes(2))for(let j of [-1,1])torch(a.x+j*50,Y-88);
  if(a.actions.includes(3))for(let j=-3;j<=3;j++)timber(a.x+j*10,Y-18,7,18)
  }
  for(let i of [1,3,6,9,10])if(G.plots[i].l&&Math.abs(G.plots[i].x-camera)<W*.65)smallLife(G.plots[i].x-58,Y+8,i);
  if(G.level>=4&&left<-2030)smallLife(-2160,Y+8,4);
- drawCrowd(left,right);donkey(G.r,G.r.x,Y+14);streetLight(left,right);
+ drawCrowd(left,right);donkey(frameMount(G.r),atFrame(G.r),Y+14);streetLight(left,right);
  if(G.task){let x=G.r.x+G.r.dir*41,y=Y+7;
  citizen({i:0,age:39,workType:G.task.type,color:G.era?sea:red,dir:G.r.dir,stride:0,moving:false,act:['cut','saw','quarry'].includes(G.task.type)?'hammer':['well','spring'].includes(G.task.type)?'pour':['bake','mill','kiln'].includes(G.task.type)?'weave':'bend'},x,y)}
  if(G.task||G.haul){let y=Y-54;rect(G.r.x-18,y,35,4,ink);rect(G.r.x-17,y+1,G.task?33*(1-G.task.t/1.55):33,2,honey)}

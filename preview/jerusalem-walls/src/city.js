@@ -29,12 +29,12 @@ function fresh(coach=true){
  r:{x:-1162,cam:-1162,v:0,dir:-1,aim:null,held:0},pack:null,people:[],families:0,esc:null,task:null,focus:-1,plan:'',auto:false,nightTrip:-1,
  plots:['','house','mill','bake','market','temple','cut','saw','kiln','well','',''].map((t,i)=>({x:siteX(i)+(t?22:0),id:i,t,l:['market','well'].includes(t)?1:0})),
  walls:zones.map((z,id)=>({x:siteX(id),wall:true,id,l:0})),country:rural.map(([x,t,name,stage],id)=>({x,t,name,stage,id,l:1})),guarded:0,scare:0,alert:null,nextAlarm:0,carriage:0,commission:0,route:0,stories:[],jobs:0,speed:1};
- add({coin:5,wood:12,rock:12,water:10,bread:5,straw:2});
+ G.opening=1;add({coin:5,wood:12,rock:8,water:10,bread:8,straw:2});
  personIn(-900,'build',1);personIn(-807,'carry',1);
  learn(0);notify('Найдите семью за воротами Долины',true)
 }
 function restore(v){
- G=JSON.parse(JSON.stringify(v));drive=0;dirty=true
+ G=JSON.parse(JSON.stringify(v));drive=0;dirty=true;normaliseRoad();
 }
 const maxLevel=s=>s.wall?2:s.t==='temple'?1:s.t==='bake'?4:3;
 function priceOf(s,t=s.t){
@@ -42,8 +42,9 @@ function priceOf(s,t=s.t){
  return s.wall?zones[s.id][4]:forms[t][2]
 }
 function available(s,t=s.t){
+ if(!G.era&&t==='house'&&s.id!==1&&!best('house'))return false;
  if(!s.t&&!s.wall&&G.plots.includes(s)&&G.level<2)return false;
- if(t==='temple'&&!(G.hired&&G.shared&&G.sold&&G.baked&&G.harvested&&G.milled))return false;
+ if(t==='temple'&&!(G.hammer&&G.shared&&G.salvaged))return false;
  return (s.wall||G.plots.includes(s))&&!s.job&&s.l<maxLevel(s)&&G.nightTrip<0&&!G.parade&&(s.wall?G.era&&G.level>=3:t&&G.level>=forms[t][1]&&(t!=='house'||G.families))
 }
 function commit(s,t=s.t){
@@ -55,57 +56,98 @@ function commit(s,t=s.t){
  G.plan='';G.jobs++;notify(titleOf(s)+' • припасы выделены',true);return true
 }
 function finish(s){
+ let worker=G.people[s.job?.worker];
+ if(worker?.task?.build&&worker.task.site===s.id&&worker.task.wall===!!s.wall){worker.task=null;worker.pack='';worker.transfer=null}
  delete s.job;s.l++;
  if(s.wall){G.focus=-1;if(s.l===1)notify(zones[s.id][0]+' • '+zones[s.id][2],true);else notify('Дозор усилен • '+titleOf(s),true)}
  else notify(titleOf(s)+' • ступень '+s.l,true);
  progress()
 }
 function progress(){
- if(!G.era&&G.level===1&&best('house')){G.level=2;learn(2)}
- if(G.level===2&&G.shared)learn(3);
+ if(!G.era&&G.level===1&&best('house')){G.level=2;learn(10)}
+ if(G.level===2&&G.shared&&G.hammer)learn(11);
  if(!G.era&&best('temple')){
  if(G.delivery!=null)unloadWagon(true);
  G.era=1;G.nightTrip=0;G.hour=22;G.level=3;G.story=1;G.day=1;
- G.r.aim=null;G.r.v=0;learn(4);
+ normaliseRoad(true);learn(4);
  G.people.forEach((a,i)=>{a.name=names[(i+7)%names.length];a.words='';a.until=0});
  notify('Спустя поколения • Неемия в Иерусалиме',true)
  }
  if(G.nightTrip>=0)return;
- if(count()>=1&&G.level===3){G.level=4;learn(6)}
- if(count()>=3&&G.level===4){G.level=5;learn(7);raiseAlarm()}
+ if(count()>=1&&G.level===3){G.level=4;G.hour=19.65;raiseAlarm(true)}
+ if(count()>=3&&G.level===4){G.level=5;learn(7);G.nextAlarm=G.time+10}
  if(count()>=6&&G.level===5){G.level=6;learn(8)}
  if(count()===12&&G.level===6){G.level=7;learn(9);G.alert=null;G.auto=false}
 }
 function inspect(){
  if(G.nightTrip<0)return;
- G.story=2+G.nightTrip;
- G.nightTrip++;G.r.aim=null;G.r.v=0;dirty=true;
+ G.story=0;notify(['Проезд открыт. Впереди сгоревшие ворота.','Створки выгорели. К водоёму ведёт лощина.','Дальше не проехать. Возвращаемся.','У ворот собрались мастера.'][G.nightTrip],true);
+ G.nightTrip++;normaliseRoad(true);dirty=true;
  if(G.nightTrip===4){
- G.nightTrip=-1;G.hour=6.9;learn(5);notify('Семьи договорились восстанавливать стену вместе',true)
+ G.nightTrip=-1;normaliseRoad(true);G.hour=6.9;learn(5);notify('Семьи договорились восстанавливать стену вместе',true)
  }
 }
 function go(x){
- G.r.aim=clamp(x,roadMin,roadMax);dirty=true
+ G.r.aim=Number.isFinite(x)?clamp(x,roadMin,limitRoad()):null;if(G.r.aim!=null&&at(G.r.aim,.3))G.r.aim=null;dirty=true
 }
 function escort(s){
  if(G.delivery!=null||s.t!=='family'||s.done||!unlocked(s)||G.esc||G.nightTrip>=0)return;
  if(s.id===7&&!paid({wood:2}))return notify('Для повозки нужны 2 дерева');
  if(s.id===9&&!paid({water:2}))return notify('Семья просит 2 меры воды');
- G.esc={id:s.id,x:s.x,wait:false,dir:s.x<0?1:-1,base:s.x<0?siteX(0):siteX(11),v:0,stride:0};
- notify('Держитесь рядом. Семья пойдёт следом.')
+ let dir=s.x<0?1:-1;
+ G.esc={id:s.id,x:s.x,wait:false,dir,base:s.x<0?siteX(0):siteX(11),v:0,stride:0,
+ members:[40,17,-20,-47].map((dx,i)=>({x:s.x+dx,v:0,dir,stride:i*8}))};
+ G.manual=null;G.hints=[];
+ if(!G.families&&!drive&&(G.r.aim==null||Math.abs(G.r.aim-s.x)<50)){G.r.aim=null;G.r.v=0;G.esc.depart=G.time+1.35}
+ else if(!G.families&&drive<0)G.esc.manualArrival=true
+ notify('Мы с вами!  •  Четверо идут в город',true);cue('pay',s.x,.9,3)
 }
 function follow(dt){
- let e=G.esc;if(!e)return;let r=G.r,d=r.x-e.x;
- let speed=e.gather?112:e.id===7?76:92;
- if(e.gather&&Math.abs(d)<48)e.gather=false;
- let dest=e.wait||Math.abs(d)>182&&!e.gather?e.x:r.x-Math.sign(d)*Math.min(32,Math.abs(d));
- walk(e,dest,speed,dt);
- if(!e.wait&&Math.abs(e.x-e.base)<55&&at(e.base,80)){
+ let r=G.r;
+ if(!G.esc&&!G.families&&!G.pack&&!G.task&&at(G.country[4].x,32))escort(G.country[4]);
+ let e=G.esc;if(!e)return;
+ if(e.manualArrival&&!drive){e.manualArrival=false;if(at(G.country[e.id].x,80)&&r.aim==null)e.depart=G.time+.65}
+ if(e.depart&&(drive||e.wait||r.aim!=null))e.depart=0;
+ if(e.depart&&G.time>=e.depart){e.depart=0;go(e.base)}
+ let sign=G.country[e.id].x<0?1:-1;
+ if((r.x-e.base)*sign>=-10)e.enter=true;
+ if(e.wait)e.enter=false;
+ let dest=e.enter?e.base:r.x-sign*39,d=dest-e.x;
+ if(e.gather&&Math.abs(d)<20)e.gather=false;
+ let speed=e.gather||Math.abs(d)>102?115:e.id===7?75:89;
+ walk(e,e.wait?e.x:dest,speed,dt);
+ e.members??=Array.from({length:4},(_,i)=>({x:e.x-22*i*sign,v:0,dir:sign,stride:i*8}));
+ for(let i=0;i<4;i++){
+ let a=e.members[i];
+ walk(a,e.wait?a.x:clamp(e.x-sign*21*i,roadMin,roadMax),speed+6+i*2,dt)
+ }
+ if(!e.wait&&e.enter&&e.members.every(m=>Math.abs(m.x-e.base)<80)){
  G.country[e.id].done=true;G.families++;
  let home=G.families===1?1:e.x<0?3:10;
- for(let j=0;j<4;j++)personIn(e.x-(j-1)*21,j<2?'free':j===2?'child':'elder',home);
- G.esc=null;notify('У ворот встретили семью. Два жителя ищут дело.',true);learn(1)
+ for(let j=0;j<4;j++){
+ let m=e.members[j];personIn(m.x,j<2?'free':j===2?'child':'elder',home);
+ Object.assign(G.people.at(-1),{age:[47,34,8,66][j],color:paints[6-j],dir:m.dir,stride:m.stride,v:m.v,arriving:true})
  }
+ G.esc=null;G.hints=[];notify('Все четверо у ворот. Им нужен дом.',true);learn(1);
+ if(G.families===1&&!drive&&Math.abs(r.x-e.base)<90)go(G.plots[1].x)
+ }
+}
+function limitRoad(){return G.nightTrip===3?siteX(2):roadMax}
+function cameraLimits(w=W||550){
+ let hi=limitRoad(),border=clamp(w/2-92,0,Math.max(0,(hi-roadMin)/2-1));
+ return [roadMin+border,hi-border]
+}
+function normaliseRoad(reset=false){
+ let r=G.r,hi=limitRoad(),before=r.x;
+ r.x=clamp(Number.isFinite(r.x)?r.x:siteX(0),roadMin,hi);
+ if(!Number.isFinite(r.v)||r.x!==before||r.x===hi&&r.v>0||r.x===roadMin&&r.v<0)r.v=0;
+ if(!Number.isFinite(r.aim)||r.aim>hi||r.aim<roadMin||Math.abs(r.x-r.aim)<.2||reset)r.aim=null;
+ if(reset){r.v=0;r.held=0;r.turn=0;drive=0}
+ delete r.track;delete G.track;
+ let [l,h]=cameraLimits();
+ if(!Number.isFinite(r.cam)||Math.abs(r.x-r.cam)>Math.max(1,(W||550)/2-40)||reset){r.cam=r.x;r.lead=r.camV=0}
+ r.cam=clamp(r.cam,l,h);
+ if(!Number.isFinite(r.camV))r.camV=0
 }
 function walk(a,x,speed,dt){
  let d=x-a.x;a.to=x;
@@ -116,31 +158,37 @@ function walk(a,x,speed,dt){
  return Math.abs(a.x-x)<2
 }
 function ride(dt){
- let r=G.r,was=r.x,before=r.v;
- if(!Number.isFinite(r.cam))r.cam=r.x;
+ let r=G.r,before=r.v;
+ let hi=limitRoad();if(!Number.isFinite(r.cam)||r.x>hi||r.x<roadMin||r.aim!=null&&(!Number.isFinite(r.aim)||r.aim>hi||r.aim<roadMin))normaliseRoad();
+ let was=r.x;
+ if(r.x>=hi&&r.v>0||r.x<=roadMin&&r.v<0)r.v=0;
  if(drive)r.aim=null;
  let gap=r.aim==null?0:r.aim-r.x,sign=drive||Math.sign(gap);
- if(r.aim!=null&&Math.abs(gap)<1.9){r.aim=null;r.v=0;sign=drive;dirty=true}
- if(sign>0&&r.x>=roadMax||sign<0&&r.x<=roadMin)sign=0;
+ if(r.aim!=null&&Math.abs(gap)<.12){r.x=r.aim;r.aim=null;r.v=0;sign=drive;dirty=true}
+ if(sign>0&&r.x>=hi||sign<0&&r.x<=roadMin){sign=0;r.aim=null}
  r.held=sign?r.held+dt:0;
- let velocity=sign*(r.aim!=null?121:56+65*clamp((r.held-.36)/.47,0,1));
+ let velocity=sign*(r.aim!=null?119:66+53*clamp((r.held-.36)/.47,0,1));
  if(r.aim!=null)velocity=sign*Math.min(Math.abs(velocity),Math.sqrt(674*Math.abs(gap)));
  let e=G.esc;
- if(e&&!e.wait&&sign*(r.x-e.x)>55&&Math.abs(r.x-e.x)<180)velocity=sign*(e.id===7?69:84);
+ if(e&&!e.enter&&!e.wait&&sign===Math.sign(e.base-G.country[e.id].x)&&sign*(r.x-e.x)>40)velocity=sign*Math.min(Math.abs(velocity),e.id===7?69:94);
  if(G.nightTrip===3&&velocity>0&&r.x>=siteX(2)){r.aim=null;velocity=0}
  let braking=velocity*r.v<=0||Math.abs(velocity)<Math.abs(r.v);
+ r.braking=braking&&Math.abs(r.v)>14;
  let rate=braking?445:280;
  r.v+=clamp(velocity-r.v,-dt*rate,dt*rate);
  r.lean=(r.lean||0)*Math.exp(-dt*9)+(r.v-before)*r.dir*.024;
- r.x=clamp(r.x+r.v*dt,roadMin,roadMax);
+ r.x=clamp(r.x+r.v*dt,roadMin,hi);
  r.turn=Math.max(0,(r.turn||0)-dt);
- if(Math.abs(r.v)>1&&r.dir!==Math.sign(r.v)){r.dir=Math.sign(r.v);r.turn=.18;r.held=0}
+ if(Math.abs(r.v)>1&&r.dir!==Math.sign(r.v)){r.dir=Math.sign(r.v);r.turn=.203;r.held=0}
  if(r.aim!=null&&(r.aim-r.x)*gap<=0){r.x=r.aim;r.aim=null;r.v=0;dirty=true}
- if(r.x===roadMax||r.x===roadMin){r.v=0;if(was!==r.x)notify('Тропа кончается. Поверните к городу.')}
- gait(r,Math.abs(r.x-was),dt);
- let width=W||550,span=clamp(width*.29,0,Math.min(540,Math.max(0,width/2-81)));
- let left=roadMin+span,right=roadMax-span;
- let lead=clamp(r.v*.38,-width*.145,width*.145);
+ if(r.x===hi||r.x===roadMin){r.v=0;r.aim=null;r.held=0;if(was!==r.x)notify('Тропа кончается. Поверните к городу.')}
+ let travel=Math.abs(r.x-was);r.actual=dt?(r.x-was)/dt:0;r.distance=(r.distance||0)+travel;
+ if(travel>0&&Number.isFinite(r.stamina)&&Math.abs(r.actual)>85)r.stamina=Math.max(0,r.stamina-travel*.045);
+ gait(r,travel,dt);
+ let width=W||550,[left,right]=cameraLimits(width);
+ let lead=clamp(r.actual*.36,-width*.145,width*.145);
+ if(G.alert&&at(G.alert.x,92)&&width<455)lead+=G.alert.side*Math.min(width*.235,85);
+ if(!G.families&&!G.esc&&at(G.country[4].x,200)&&width<405)lead-=Math.min(width*.19,60);
  r.lead=(r.lead||0)+(lead-(r.lead||0))*(1-Math.exp(-dt*5));
  // Analytic critically damped spring, independent of display refresh rate.
  let goal=clamp(r.x+r.lead,left,right),error=r.cam-goal;
@@ -165,14 +213,15 @@ function product(s,cart=0){
  return out
 }
 function deliver(load){
+ if(G.recovering){G.salvaged=true;G.recovering=false}
  if(load.grain)G.harvested=true;if(load.flour)G.milled=true;if(load.grape)G.vintage=true;add(load);notify('На складе • '+textCost(load));
  if(load.raisin&&built(8))sell('raisin',Math.min(2,load.raisin));
- if(load.bread)G.baked=true
+ if(load.bread){G.baked=true;learn(3)}
 }
 function harvest(s){
  if(G.delivery!=null||G.pack||G.task||!s.l||s.stage&&!unlocked(s)||G.nightTrip>=0)return;
  let recipe=recipes[s.t];if(!recipe||!paid(recipe[1]))return notify('Нужно • '+textCost(recipe?.[1]));
- G.task={x:s.x,t:1.55,load:product(s,best('store')),type:s.t};G.r.v=0;G.r.aim=null;notify(recipe[3]+'…')
+ G.task={x:s.x,t:1.55,load:product(s,best('store')),type:s.t};if(s.t==='rubble'&&!G.salvaged){G.task.load={rock:9,beam:2};G.recovering=true}G.r.v=0;G.r.aim=null;notify(recipe[3]+'…')
 }
 const unit=k=>price[k]+Number(!!built(4))+Math.max(0,best('market')-1);
 function sell(k,n){
@@ -205,7 +254,7 @@ function helpBuild(s){
 }
 function haulSite(){return G.haul&&(G.haul.wall?G.walls:G.plots)[G.haul.id]}
 function bestWorker(s){
- return nearest(s.x,G.people.filter(a=>!a.task&&!a.student&&!a.tutor&&!(G.alert&&!G.alert.retreat&&G.alert.actions.includes(0)&&a.role==='build')&&['build','chief','guard','carry','cart'].includes(a.role)&&!(a.role==='guard'&&G.alert)))
+ return nearest(s.x,G.people.filter(a=>!a.task&&!(a.hold>G.time)&&!a.student&&!a.tutor&&!(G.alert&&!G.alert.retreat&&G.alert.actions.includes(0)&&a.role==='build')&&['build','chief','guard','carry','cart'].includes(a.role)&&!(a.role==='guard'&&G.alert)))
 }
 function commission(){
  if(G.level<6||!G.auto||!held('chief')||projects().length>=2)return;
@@ -271,4 +320,27 @@ function lesson(a,speed,dt){
  if(a.practice>4)endLesson(a,b,false)
  }
  }else{a.goal='Наставник • '+b.name;a.act='pass';a.dir=-1;walk(a,tx+12,speed,dt)}
+}
+
+
+function issueChisel(){
+ if(G.hammer||G.hewer!=null||G.era||!G.salvaged||!paid({rock:4,wood:1}))return;
+ let a=G.people.find(a=>a.role==='free'&&!a.task&&!a.tutor&&!a.student);
+ if(!a){add({rock:4,wood:1});return notify('Освободите жителя у двора')}
+ G.hewer=a.i;a.task={hewing:true,phase:0,work:0,input:{rock:4,wood:1},out:{block:4},from:siteX(1),x:-964};
+ a.equip=null;a.role='cut';a.goal='Идёт за зубилом';G.hired=true;G.hints=[];
+ notify(a.name+' берёт зубило и камень со склада',true)
+}
+function hew(a,dt,speed){
+ let t=a.task,phase=t.phase,x=[t.from,t.x,t.from][phase];
+ a.goal=['Забирает камень и зубило','Тешет камни для двора','Несёт блоки на склад'][phase];a.act=phase===1?'hammer':'pass';
+ if(!walk(a,x,speed,dt))return;
+ t.work+=dt;
+ if(phase===1){a.dir=1;a.pack='';if(t.work<3.2)return}
+ if(t.work<(phase===0?.52:.48))return;
+ if(phase===2){
+ a.pack='';add(t.out);a.task=null;a.skill++;G.hewer=null;G.hammer=true;
+ notify(a.name+' доставил четыре блока. Теперь можно помочь у храма.',true);say(a,'Камни готовы');return
+ }
+ t.phase++;t.work=0;a.pack=phase===0?'stone':'block'
 }

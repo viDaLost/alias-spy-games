@@ -1,4 +1,4 @@
-const canvas=$('world'),ctx=canvas.getContext('2d',{alpha:false,willReadFrequently:true}),storage='jerusalem.walls.v1.',song=$('song');
+const canvas=$('world'),ctx=canvas.getContext('2d',{alpha:false,willReadFrequently:true}),storage='jerusalem.gates.v3.',song=$('song');
 let music=true,sound,painted=0,lastPaint=0,lastSave=0,lastTap=0,lastHint=-1,hintTime=0,hot='',lastHorn=0;
 function loadGame(k='auto'){
  try{let s=JSON.parse(localStorage.getItem(storage+k));return s?.id===1&&s.r&&s.walls?.length===12?s:null}catch{return null}
@@ -48,7 +48,7 @@ function setZoom(v){zoom=clamp(v,.8,1.32);resize();saveSettings()}
 function soundFx(){cue('tap',G.r.x,.75,3)}
 function resize(){
  let a=innerWidth/innerHeight;H=round(clamp(a<1?486:610/a,257,505)/zoom);W=round(H*a);$('game').dataset.mode=mode;canvas.width=W;canvas.height=H;
- for(let k of art.keys())if(k.startsWith('sky'))art.delete(k);if(art.size>220)art.clear();cacheY=0;dirty=true
+ for(let k of art.keys())if(k.startsWith('sky'))art.delete(k);if(art.size>220)art.clear();cacheY=0;dirty=true;if(G)normaliseRoad()
 }
 const icon=k=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+({
  coin:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7l4 5-4 5-4-5z',bread:'M3 16C-1 5 20 1 22 12v5L4 19zM7 8l3 5M13 6l3 5',
@@ -65,10 +65,10 @@ function cover(){
  handlers=[];$('cover').innerHTML='<div class="kicker">Библейские игры</div><h1>Иерусалим</h1><h2>Камень за камнем</h2><div class="row">'+(old?button('Продолжить',()=>begin(old),'gold'):'')+button(old?'Начать заново':'Начать путь',()=>{if(old){begin(old);openTab('reset')}else begin()},old?'':'gold')+'</div>';
 }
 function begin(s){
- closeBook();running=true;lastHint=-1;hot='';lastHorn=0;
- if(s)restore(s);else{fresh();G.intro=true}
+ closeBook();running=true;fraction=1;lag=0;mark=performance.now();lastHint=-1;hot='';lastHorn=0;
+ if(s)restore(s);else{fresh();G.intro=false}
  $('cover').hidden=true;$('game').hidden=false;setMusic(music);persist();
- if(G.intro)openTab('intro');else if(G.story)storytelling();
+ if(G.story)storytelling();
  render()
 }
 function html(id,v){let a=$(id);if(a.memo!==v){a.innerHTML=v;a.memo=v}}
@@ -80,7 +80,7 @@ function updateHud(){
  html('book',icon('book')+'Город '+G.level);
  html('stock',['coin','bread','water','people','wall'].map(k=>'<span>'+icon(k)+(k==='people'?G.people.length:k==='wall'?count()+'/12':G.stock[k])+'</span>').join(''));
  html('compass',icon(q.icon)+q.title+(near?'':'<span>'+dir+' '+dist+' м</span>'));
- let top=going?'Остановиться':near?q.verb:dir+' Поехать';
+ let top=going?'Остановиться':near?q.verb:!G.families&&!G.esc?'К семье ←':dir+' Поехать';
  if(mode===1)top=going?'↓ Остановиться':near?'↓ '+top:'↓ К цели';if(mode===3)top='E · '+top;
  html('do',top+'<small>'+(going?'В пути':near?q.hint:q.verb)+'</small>');
  $('do').disabled=!!G.task;
@@ -91,19 +91,23 @@ function updateHud(){
  let i=G.hints[0],showHint=G.coach&&i!=null;
  if(i!==lastHint){hintTime=G.time;lastHint=i}
  if(showHint&&G.time-hintTime>12){G.hints.shift();showHint=false}
- $('hint').hidden=true;$('game').classList.toggle('coaching',showHint);
+ $('game').classList.toggle('coaching',showHint);
  let msg=G.time<G.until?G.tip:'';
- if(showHint){
+ let lesson=firstHint(q);
+ $('hint').hidden=!(lesson&&G.coach&&!G.hideStep||showHint&&!lesson);
+ if(lesson&&G.coach&&!G.hideStep){
+ html('hint','<strong>'+lesson[0]+' · ×</strong>'+lesson[1]);msg='';showHint=true
+ }else if(showHint&&!lesson){
  let [name,body]=learning[i];
- if(i===0)body=G.esc?'Езжайте к воротам. Команды для семьи — в «···».':at(-1330)?'Нажмите «За мной». Никто не платит за вход в город.':'Коснитесь цели, чтобы ехать. Или зажмите ‹ слева.';
+ if(i===0)body=G.esc?'Езжайте к воротам. Команды для семьи — в «···».':at(-1330)?'Семья сама последует за вами.':'Коснитесь цели, чтобы ехать. Или зажмите ‹ слева.';
  if(!i&&mode&&!at(-1330)&&!G.esc)body=tips[mode];
  if(i===1)body='Внесите материалы. Пока мастер в пути, расчистите место. Затем помогите с кладкой.';
- if(i===2)body='Соберите зерно и проедьте мимо склада. Сами смелите муку и испеките хлеб.';
+ if(i===2)body='Езжайте к полю. Разгрузите зерно у склада, постройте мельницу и пекарню.';
  if(i===5)body='Выберите участок в книге. Цель приведёт к нужному сырью и мастерской.';
- html('hint','<strong>'+name+' · ×</strong>'+body);$('hint').hidden=false;msg=''
+ html('hint','<strong>'+name+' · ×</strong>'+body);msg=''
  }
  if(!msg&&!showHint&&G.coach&&G.esc)msg=G.esc.wait?'Семья ждёт. Откройте «···».':'Семья идёт следом · '+Math.ceil(Math.abs(G.esc.x-r.x)/10)+' м';
- if(!msg&&!showHint&&!going&&!r.v&&!G.esc&&G.nightTrip<0&&G.level>=2&&!G.task){
+ if(!lesson&&!msg&&!showHint&&!going&&!r.v&&!G.esc&&G.nightTrip<0&&G.level>=2&&!G.task){
  let opt=localOptions()[0];
  if(opt&&(!near||q.verb!==opt[0]))msg=(mode===3?'Q':mode===1?'↑':'···')+'   '+opt[0]+' • '+opt[1]
  }
@@ -114,28 +118,35 @@ function render(){
  paint(ctx,W,H);
  if(running)updateHud()
 }
-let lastNative=0;
+let lastNative=0,lag=0;
+const quantum=1/60;
 function tick(){
  requestAnimationFrame(tick);lastNative=performance.now();advance(lastNative)
 }
 // Some embedded WebViews throttle RAF even while a game is visible.
 function recoverFrames(){
- let now=performance.now(),due=running&&!menu&&!document.hidden&&now-lastNative>96;
+ let now=performance.now(),due=running&&!menu&&!document.hidden&&now-lastNative>240;
  setTimeout(recoverFrames,due?16:82);
  if(due&&now-mark>13)advance(now)
 }
 function advance(now){
  if(now-mark<5)return;
  let elapsed=clamp((now-mark)*.001,0,.24);mark=now;
- if(document.hidden)return;
+ if(document.hidden){lag=0;return}
  if(menu){if(dirty){paint(ctx,W,H);dirty=false}return}
  if(!running){
  if(now-lastPaint<40)return;
  G.time=now*.001;G.r.cam=-247+sin(G.time*.16)*72;paint(ctx,W,H);lastPaint=now;return
  }
- let dt=elapsed*G.speed;
- while(dt>0&&!menu){let d=Math.min(dt,.033);step(d);dt-=d;
- if(G.story){$('game').hidden=false;persist();storytelling();break}}
+ // RAF and the visible-WebView wakeup both consume this single elapsed-time budget.
+ lag=Math.min(.48,lag+elapsed*G.speed);
+ while(lag>=quantum&&!menu){
+ remember(G.r);for(let p of G.people)remember(p);
+ if(G.esc?.members)for(let p of G.esc.members)remember(p);
+ step(quantum);lag-=quantum;
+ if(G.story){lag=0;$('game').hidden=false;persist();storytelling();break}
+ }
+ fraction=menu?1:lag/quantum;
  paint(ctx,W,H);painted++;
  if(dirty||now-lastPaint>95){updateHud();lastPaint=now}
  if(now-lastSave>2300){persist();lastSave=now}
@@ -153,7 +164,7 @@ document.addEventListener('click',e=>{
  if(id==='do'&&mode!==3)execute();
  if(id==='compass')execute(false);
  if(id==='clock'){G.speed=G.speed===1?2:G.speed===2?3:1;dirty=true}
- if(id==='hint'){G.hints.shift();dirty=true}
+ if(id==='hint'){G.hints.shift();G.hideStep=true;dirty=true}
  if(id==='menu')openTab('pause');
  if(id==='near')openTab('near');
  if(id==='stock')openTab('store');
@@ -187,7 +198,7 @@ document.addEventListener('pointermove',e=>{
  if(mode===1&&!pinch&&Math.abs(dx)>15&&Math.abs(dx)>Math.abs(dy)){s.ride=true;drive=Math.sign(dx);G.r.aim=null}else if(s.ride&&Math.abs(dx)<9)drive=0;
 });
 for(let evt of ['pointerup','pointercancel','lostpointercapture'])document.addEventListener(evt,e=>{
- if(e.pointerId===pointer){if(!menu&&evt==='pointerup'&&performance.now()-lastTap<140)go(G.r.x+drive*43);drive=0;pointer=-1}
+ if(e.pointerId===pointer){if(drive&&!menu&&evt==='pointerup'&&performance.now()-lastTap<140)go(G.r.x+drive*43);drive=0;pointer=-1}
  let t=touches.get(e.pointerId);if(!t)return;
  touches.delete(e.pointerId);
  if(pinch){if(!touches.size)pinch=null;return}
@@ -195,8 +206,9 @@ for(let evt of ['pointerup','pointercancel','lostpointercapture'])document.addEv
  if(evt!=='pointerup'||menu||G.parade)return;
  let dx=e.clientX-t.ox,dy=e.clientY-t.oy;
  if(mode===1&&Math.abs(dy)>29&&Math.abs(dx)<Math.abs(dy)){if(dy>0)execute();else openTab('near');return}
- let x=G.r.cam+(e.clientX/innerWidth-.5)*W,y=e.clientY/innerHeight*H;
- let a=nearest(x,G.people.filter(onStreet));
+ let rect=canvas.getBoundingClientRect(),x=clamp(Math.round(atFrame(G.r,'cam'))-Math.floor(W/2)+(e.clientX-rect.left)*W/rect.width,roadMin,limitRoad()),y=(e.clientY-rect.top)*H/rect.height;
+ if(mode!==2&&!G.families&&!G.esc&&Math.abs(x-G.country[4].x)<82){go(G.country[4].x);return}
+ let a=nearest(x,G.people.filter(onStreet).filter(a=>Math.abs(y-(Y+6-(a.row||0)*8)+17)<24));
  if(y>Y-43&&y<Y+7&&a&&Math.abs(a.x-x)<12&&Math.abs(x-G.r.x)>13){resident(a);return}
  if(mode===2)return;
  if(at(x,23)&&y>Y-72&&y<Y+30)openTab('near');else go(x)
@@ -215,7 +227,29 @@ document.addEventListener('keyup',e=>{if(['ArrowRight','KeyD','ArrowLeft','KeyA'
 window.addEventListener('resize',resize);
 window.addEventListener('blur',()=>{drive=0;touches.clear();pointer=-1;pinch=null;persist()});
 window.addEventListener('pagehide',()=>persist());
-document.addEventListener('visibilitychange',()=>{drive=0;persist();if(document.hidden)song.pause();else if(running)setMusic(music)});
+document.addEventListener('visibilitychange',()=>{mark=performance.now();lag=0;drive=0;persist();if(document.hidden)song.pause();else if(running)setMusic(music)});
 resize();cover();requestAnimationFrame(tick);recoverFrames()
 
 
+
+function firstHint(q){
+ let h;
+ if(G.alert?.first){
+ let a=G.alert;
+ return a.retreat?['Ворота Долины',a.won?'Отряд уходит. Теперь городу понадобится хлеб.':'Отряд ушёл с припасами. Пополните запасы.']:['Труба дозора','Слева приближается отряд. Закройте ворота, укройте людей и созовите стражу.']
+ }
+ if(G.alert||G.manual||G.free||G.delivery!=null)return;
+ if(!G.era){
+ if(!G.esc&&!G.families&&G.r.aim!=null)h=['1 / 5 · Костёр слева','Едем к костру. Семья пойдёт следом сама.'];
+ else if(!G.esc&&!G.families)h=['1 / 5 · Зоровавель',mode===1?'Смахните вниз, чтобы встретить семью.':mode===3?'Нажмите E, чтобы встретить семью.':'Нажмите «К семье». Люди у костра пойдут с вами бесплатно.'];
+ else if(G.esc)h=['1 / 5 · Все четверо с вами',G.esc.wait?'Семья ждёт. Нажмите «За мной».':G.r.aim!=null||G.esc.depart?'Все идут к воротам. Следующая остановка — двор.':'Ведите их вправо через разрушенные ворота.'];
+ else if(!best('house'))h=['2 / 5 · Поселите семью',site('house').job?.delivered?'Помогите мастеру закончить кладку.':site('house').job?'Расчистите двор, пока несут материалы.':'Подъезжайте к двору и начните стройку.'];
+ else if(!G.salvaged)h=['3 / 5 · Камень у ворот',G.pack?'Отвезите груз во двор.':G.task?'Погрузка. Затем вернитесь к складу.':'Слева лежат обломки. Разберите завал.'];
+ else if(!G.hammer)h=['4 / 5 · Каменщик',G.hewer!=null?'Мастер сам отвезёт блоки на склад.':'У склада дайте мастеру зубило и четыре камня.'];
+ else h=['5 / 5 · Основание храма',G.shared?'Езжайте к храму и помогите строителям.':'Прежде чем отправиться к храму, разделите хлеб.']
+ }else if(G.nightTrip>=0)h=['Неемия · Объезд '+(G.nightTrip+1)+'/4',marks[G.nightTrip]+'. Следуйте за огнём.'];
+ else if(count()&&!G.provisioned)h=!G.harvested?['Поля и хлеб','Соберите зерно слева от города и довезите его до склада.']:!G.milled?['Мельница','Постройте мельницу, смелите зерно и верните муку на склад.']:!G.baked?['Пекарня','Испеките хлеб из муки и воды. Разгрузите хлеб у склада.']:['Рынок','Продайте излишки и обучите земледельца.'];
+ else if(!count())h=['Восстановите ворота',q.hint||'Соберите первую бригаду.'];
+ if(G.lastLesson!==h?.[0]){G.hideStep=false;G.lastLesson=h?.[0];if(h)G.hints=[]}
+ return h
+}
