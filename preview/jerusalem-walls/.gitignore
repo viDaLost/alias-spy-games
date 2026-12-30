@@ -1,0 +1,4 @@
+build/
+.openai/
+node_modules/
+*.log
