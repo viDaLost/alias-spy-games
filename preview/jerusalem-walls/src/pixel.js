@@ -33,18 +33,39 @@ function pebble(x,y,s,k=0){
 function clay(x,y,k=1){
  local(x,y,()=>{c.scale(k,k);el(0,-6,5,7,'#682c2c');el(-1,-7,4,6,'#be5730');rect(-3,-14,6,6,'#b2562e');rect(-4,-15,8,2,amber);rect(-4,-9,2,5,'#f28a44');rect(-5,-6,10,1,honey);rect(-3,-15,5,1,oak)})
 }
+// A branching olive with broken patches of sky, lit ochre tips and muted green undersides.
 function leafTree(x,y,s,seed){
- let g=rng(seed);
+ let g=rng(seed*6721),flip=g()<.5?-1:1;
  local(x,y,()=>{
- c.scale(s,s);seg(1,-2,-5,-26,'#452735',8);seg(1,-4,-5,-26,'#874433',3);
- for(let i=0;i<9;i++){
- let xx=(i-4)*9,yy=-42-17*sin(i/8*PI)+g()*15;
- seg(0,-16,xx*.65,yy+12,'#472735',5);seg(xx*.65,yy+12,xx,yy,'#6f3a34',3);
- for(let j=0;j<11;j++){let a=xx+g()*23-11,b=yy+g()*14-8;
- el(a,b,11,8,'#24353c');el(a-1,b-4,9,7,'#43533d');el(a-3,b-7,7,5,'#72793b');
- for(let z=0;z<13;z++)rect(a+g()*15-10,b-2-g()*10,2+g()*3,1,g()<.53?'#b4a049':'#888c44')}
+ c.scale(s,s);
+ let limbs=[],palette=seed%3===0?['#172535','#233a3b','#385447','#627448','#a8a553','#efc55e']:['#202438','#293741','#365348','#537349','#869642','#dabc59'];
+ function bough(x,y,u,v,size){
+ seg(x-size/2,y,u-size/2,v,'#301e31',size);
+ seg(x,y,u,v,'#61343a',Math.ceil(size*.46));
+ seg(x+size*.22,y,u+size*.24,v,'#a75238',1)
  }
- },1)
+ for(let k=-2;k<=2;k++)bough(k*6,0,k,-11-g()*7,4);
+ bough(0,-2,-6,-20,10);bough(-5,-19,0,-33,7);
+ for(let j=0;j<7;j++){
+ let a=(j-3)*11,b=-54-g()*21+Math.abs(a)*.59;
+ let ax=j<3?-4:1,ay=-18-g()*12;
+ bough(ax,ay,a*.73,b+12,4);bough(a*.73,b+12,a,b,3);
+ for(let n=0;n<3;n++){
+ let u=a+g()*23-11,v=b+g()*13-5;
+ seg(a*.73,b+11,u,v,'#412733',2);limbs.push([u,v,9+g()*7])
+ }
+ }
+ for(let [u,v,w] of limbs.sort((a,b)=>a[1]-b[1])){
+ for(let j=0;j<38;j++){
+ let a=g()*PI*2,r=Math.sqrt(g()),xx=u+cos(a)*r*w,yy=v+sin(a)*r*w*.65;
+ let i=clamp(Math.floor(1.7+(v-yy)*.21+g()),0,4);
+ rect(xx-3,yy,5+g()*5,3+g()*3,palette[i]);
+ for(let z=0;z<4;z++)rect(xx+g()*12-6,yy+g()*7-5,1+g()*3,1+g(),palette[clamp(i+(g()<.25?2:1),0,5)])
+ }
+ for(let n=0;n<15;n++)rect(u+g()*w*2-w,v-g()*6-6,1+g()*3,1,palette[g()<.33?5:4])
+ }
+ for(let j=0;j<23;j++){let v=g()*22-11;seg(v,0,v*1.5,-g()*7,palette[j%5])}
+ },flip)
 }
 function flag(x,y,col){
  rect(x,y-27,2,30,oak);rect(x,y-29,2,2,honey);
@@ -54,3 +75,4 @@ function flag(x,y,col){
  rect(x+2+i,a+8,1,1,'#f2c56c');if(i%6===0)rect(x+2+i,a+3,1,3,honey)
  }
 }
+

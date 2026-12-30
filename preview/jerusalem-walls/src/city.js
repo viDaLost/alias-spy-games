@@ -64,6 +64,7 @@ function progress(){
  if(!G.era&&G.level===1&&best('house')){G.level=2;learn(2)}
  if(G.level===2&&G.shared)learn(3);
  if(!G.era&&best('temple')){
+ if(G.delivery!=null)unloadWagon(true);
  G.era=1;G.nightTrip=0;G.hour=22;G.level=3;G.story=1;G.day=1;
  G.r.aim=null;G.r.v=0;learn(4);
  G.people.forEach((a,i)=>{a.name=names[(i+7)%names.length];a.words='';a.until=0});
@@ -87,7 +88,7 @@ function go(x){
  G.r.aim=clamp(x,roadMin,roadMax);dirty=true
 }
 function escort(s){
- if(s.t!=='family'||s.done||!unlocked(s)||G.esc||G.nightTrip>=0)return;
+ if(G.delivery!=null||s.t!=='family'||s.done||!unlocked(s)||G.esc||G.nightTrip>=0)return;
  if(s.id===7&&!paid({wood:2}))return notify('Для повозки нужны 2 дерева');
  if(s.id===9&&!paid({water:2}))return notify('Семья просит 2 меры воды');
  G.esc={id:s.id,x:s.x,wait:false,dir:s.x<0?1:-1,base:s.x<0?siteX(0):siteX(11),v:0,stride:0};
@@ -115,24 +116,37 @@ function walk(a,x,speed,dt){
  return Math.abs(a.x-x)<2
 }
 function ride(dt){
- let r=G.r,was=r.x;
+ let r=G.r,was=r.x,before=r.v;
+ if(!Number.isFinite(r.cam))r.cam=r.x;
  if(drive)r.aim=null;
  let gap=r.aim==null?0:r.aim-r.x,sign=drive||Math.sign(gap);
  if(r.aim!=null&&Math.abs(gap)<1.9){r.aim=null;r.v=0;sign=drive;dirty=true}
  if(sign>0&&r.x>=roadMax||sign<0&&r.x<=roadMin)sign=0;
  r.held=sign?r.held+dt:0;
- let velocity=sign*((r.aim!=null||r.held>.54)?121:59);
+ let velocity=sign*(r.aim!=null?121:56+65*clamp((r.held-.36)/.47,0,1));
+ if(r.aim!=null)velocity=sign*Math.min(Math.abs(velocity),Math.sqrt(674*Math.abs(gap)));
  let e=G.esc;
  if(e&&!e.wait&&sign*(r.x-e.x)>55&&Math.abs(r.x-e.x)<180)velocity=sign*(e.id===7?69:84);
  if(G.nightTrip===3&&velocity>0&&r.x>=siteX(2)){r.aim=null;velocity=0}
- r.v+=clamp(velocity-r.v,-dt*450,dt*450);
+ let braking=velocity*r.v<=0||Math.abs(velocity)<Math.abs(r.v);
+ let rate=braking?445:280;
+ r.v+=clamp(velocity-r.v,-dt*rate,dt*rate);
+ r.lean=(r.lean||0)*Math.exp(-dt*9)+(r.v-before)*r.dir*.024;
  r.x=clamp(r.x+r.v*dt,roadMin,roadMax);
- if(Math.abs(r.v)>1)r.dir=Math.sign(r.v);
+ r.turn=Math.max(0,(r.turn||0)-dt);
+ if(Math.abs(r.v)>1&&r.dir!==Math.sign(r.v)){r.dir=Math.sign(r.v);r.turn=.18;r.held=0}
  if(r.aim!=null&&(r.aim-r.x)*gap<=0){r.x=r.aim;r.aim=null;r.v=0;dirty=true}
  if(r.x===roadMax||r.x===roadMin){r.v=0;if(was!==r.x)notify('Тропа кончается. Поверните к городу.')}
  gait(r,Math.abs(r.x-was),dt);
- let span=Math.max(0,Math.min(W*.25,W/2-92));
- r.cam=clamp(r.cam+(r.x+clamp(r.v*.29,-W*.13,W*.13)-r.cam)*(1-Math.exp(-dt*5.8)),roadMin+span,roadMax-span);
+ let width=W||550,span=clamp(width*.29,0,Math.min(540,Math.max(0,width/2-81)));
+ let left=roadMin+span,right=roadMax-span;
+ let lead=clamp(r.v*.38,-width*.145,width*.145);
+ r.lead=(r.lead||0)+(lead-(r.lead||0))*(1-Math.exp(-dt*5));
+ // Analytic critically damped spring, independent of display refresh rate.
+ let goal=clamp(r.x+r.lead,left,right),error=r.cam-goal;
+ let c=(r.camV||0)+error*10,k=Math.exp(-10*dt);
+ r.cam=clamp(goal+(error+c*dt)*k,left,right);
+ r.camV=((r.camV||0)-10*c*dt)*k;
  if(G.pack&&deposits().some(v=>at(v.x,40))){
  let load=G.pack;G.pack=null;deliver(load)
  }
@@ -140,6 +154,7 @@ function ride(dt){
 function product(s,cart=0){
  let out={...recipes[s.t][2]},boost=s.l-1+cart;
  for(let k in out)out[k]+=boost;
+ if(s.t==='vine'&&G.missions?.includes(2))out.grape+=2;
  if(s.t==='field'&&G.relief)out.grain+=3;
  if(s.t==='bake'&&built(3))out.bread+=3;
  if(s.t==='cut'&&built(6))out.block+=2;
@@ -155,7 +170,7 @@ function deliver(load){
  if(load.bread)G.baked=true
 }
 function harvest(s){
- if(G.pack||G.task||!s.l||s.stage&&!unlocked(s)||G.nightTrip>=0)return;
+ if(G.delivery!=null||G.pack||G.task||!s.l||s.stage&&!unlocked(s)||G.nightTrip>=0)return;
  let recipe=recipes[s.t];if(!recipe||!paid(recipe[1]))return notify('Нужно • '+textCost(recipe?.[1]));
  G.task={x:s.x,t:1.55,load:product(s,best('store')),type:s.t};G.r.v=0;G.r.aim=null;notify(recipe[3]+'…')
 }
@@ -173,12 +188,16 @@ function share(){
 const fee=k=>({free:0,chief:8,cart:6,guard:5})[k]??3;
 const jobLevel=k=>['farm','mill','bake','carry','build','free'].includes(k)?2:['cut','saw','kiln'].includes(k)?3:['cart','vine'].includes(k)?4:k==='guard'?5:6;
 function hire(a,k){
- if(!a||['elder','child'].includes(a.role)||a.task||k===a.role||jobLevel(k)>G.level||!paid({coin:fee(k)}))return false;
- if(k==='guard')G.trainedGuard=true;a.role=k;a.skill=0;a.think=0;a.rest=0;a.pack='';a.goal='Ищет работу';G.hired=true;notify(a.name+' • '+roles[k],true);return true
+ if(!a||a.student||a.tutor||['elder','child'].includes(a.role)||a.task||k===a.role||jobLevel(k)>G.level||!paid({coin:fee(k)}))return false;
+ if(k==='guard')G.trainedGuard=true;a.role=k;a.equip=homeBase(a.x);a.skill=0;a.think=0;a.rest=0;a.pack='';a.goal='Ищет работу';G.hired=true;notify(a.name+' • '+roles[k],true);return true
 }
 function helpBuild(s){
  let j=s.job;if(!j)return;
  if(!j.delivered){
+ if(at(s.x,64)&&j.worker!==-1&&j.worker!==-2){
+ if(!j.cleared){j.cleared=true;j.progress=.135;cue('timber',s.x);notify('Двор расчищен. По прибытии груза можно сразу ставить леса.')}
+ return
+ }
  if(j.worker<0&&!G.pack&&!G.haul&&at(j.from)){j.loaded=true;G.haul={wall:s.wall||false,id:s.id};j.worker=-2;notify('Доставьте материалы на площадку')}
  return
  }
@@ -186,9 +205,70 @@ function helpBuild(s){
 }
 function haulSite(){return G.haul&&(G.haul.wall?G.walls:G.plots)[G.haul.id]}
 function bestWorker(s){
- return nearest(s.x,G.people.filter(a=>!a.task&&!(G.alert&&!G.alert.retreat&&G.alert.actions.includes(0)&&a.role==='build')&&['build','chief','guard','carry','cart'].includes(a.role)&&!(a.role==='guard'&&G.alert)))
+ return nearest(s.x,G.people.filter(a=>!a.task&&!a.student&&!a.tutor&&!(G.alert&&!G.alert.retreat&&G.alert.actions.includes(0)&&a.role==='build')&&['build','chief','guard','carry','cart'].includes(a.role)&&!(a.role==='guard'&&G.alert)))
 }
 function commission(){
  if(G.level<6||!G.auto||!held('chief')||projects().length>=2)return;
  let w=G.walls.find(w=>!w.l&&!w.job&&!lack(priceOf(w)));if(w)commit(w)
+}
+
+// Caravans make offers at the market. Each consignment occupies both saddle bags.
+const wants=[
+ ['Путники у родника',-1760,{bread:2,water:1},{coin:6,wood:4},'Место отдыха для носильщиков. По грунту идут быстрее.'],
+ ['Плотники на востоке',1660,{grain:3,water:2},{beam:5,coin:4},'Соседи научат быстро собирать леса. Стройки ускорятся.'],
+ ['Сборщики маслин',-2170,{raisin:2,brick:2},{oil:8,coin:9},'Общий погреб добавит две меры к урожаю винограда.'],
+ ['Дозор на холме',2420,{oil:3,bread:2},{block:6,coin:8},'Путники предупреждают дозорных на восемь секунд раньше.']
+];
+function contracts(){
+ let progress=G.missions||[];
+ return wants.map(([n,x,c,r,h],i)=>({i,n,x,c,r,h,done:progress.includes(i)})).filter(a=>G.level>=[2,3,4,5][a.i])
+}
+function loadWagon(i){
+ let s=contracts().find(a=>a.i===i&&!a.done);
+ if(!s||G.delivery!=null||G.haul||G.pack||G.esc||G.task||G.nightTrip>=0||!at(site('market').x,90)||!paid(s.c))return false;
+ G.delivery=i;go(s.x);notify('Вьюки приняты • '+s.n,true);return true
+}
+function unloadWagon(cancel=false){
+ let i=G.delivery;if(i==null)return;
+ let [name,x,c,r]=wants[i];
+ if(!cancel&&!at(x,66))return;
+ G.delivery=null;G.r.aim=null;
+ if(cancel){add(c);notify('Припасы возвращены');return}
+ (G.missions??=[]).push(i);add(r);notify(name+' • '+textCost(r),true);cue('pay',G.r.x,.8,3)
+}
+function townProfile(a){
+ a.kin??=a.i<2?0:1+Math.floor((a.i-2)/4);
+ a.trait??=a.i%4;
+ a.links??={};a.trained??=0;
+ return a
+}
+const traits=['Ранний подъём','Бережёт силы','Быстрый шаг','Старательность'];
+function bond(a,b){
+ townProfile(a);townProfile(b);
+ a.links[b.i]=(a.links[b.i]||0)+1;b.links[a.i]=(b.links[a.i]||0)+1
+}
+function mentorFor(a){
+ return G.people.find(b=>b!==a&&a.role==='free'&&!a.task&&b.skill>=1&&!['free','child','elder'].includes(b.role)&&jobLevel(b.role)<=G.level&&!b.student&&!b.tutor&&(!b.task||!b.task.build))
+}
+function teach(a,b){
+ if(!a||!b||a.task||a.role!=='free'||b.student||a.tutor||!paid({coin:1}))return false;
+ a.tutor=b.i+1;b.student=a.i+1;a.practice=0;notify(a.name+' • ученичество у '+b.name,true);return true
+}
+function endLesson(a,b,cancel){
+ if(!a.tutor)return;if(b)b.student=0;a.tutor=0;
+ if(cancel){add({coin:1});return}
+ a.role=b.role;a.skill=1;a.think=0;a.trained=(a.trained||0)+1;G.hired=true;bond(a,b);
+ if(a.role==='guard')G.trainedGuard=true;
+ say(b,'Теперь попробуй сам');say(a,'Получилось!',4);notify(a.name+' • '+roles[a.role],true)
+}
+function lesson(a,speed,dt){
+ let tutor=!!a.tutor,b=G.people[(a.tutor||a.student)-1];
+ if(!b){a.student=a.tutor=0;return}
+ let x=siteX(b.home),tx=siteX(a.home);
+ if(tutor){a.goal='Учится • '+roles[b.role];a.act='listen';a.dir=1;
+ if(walk(a,x-14,speed,dt)&&Math.abs(b.x-x-12)<3){
+ a.practice+=dt;a.act=a.practice>2?'weave':'listen';
+ if(a.practice>4)endLesson(a,b,false)
+ }
+ }else{a.goal='Наставник • '+b.name;a.act='pass';a.dir=-1;walk(a,tx+12,speed,dt)}
 }

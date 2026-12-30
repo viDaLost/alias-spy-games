@@ -32,3 +32,41 @@ commit(G.plots[1]);go(homeBase(G.plots[1].x));run(4);doOrder(command());run(1);
 for(let j=0;j<7;j++){doOrder(command());run(1)}
 ok(G.plots[1].l===1,'solo');
 console.log('PASS manual delivery, escort and construction');
+
+restore(JSON.parse(s));G.hour=8;
+for(let k in G.stock)G.stock[k]=55;
+for(let order of contracts()){
+ G.r.x=site('market').x;
+ let before=JSON.stringify(G.stock);
+ ok(loadWagon(order.i),'load '+order.i);
+ unloadWagon(true);ok(before===JSON.stringify(G.stock),'cancellation');
+ ok(loadWagon(order.i),'load repeat');restore(G);
+ run(30);ok(at(order.x),'arrived');doOrder(command());
+ ok(G.delivery==null&&G.missions.includes(order.i),'delivery '+order.i);
+ ok(!loadWagon(order.i),'no repeat')
+}
+console.log('PASS 4 routes, refund, save, arrival and exchange');
+fresh();G.level=3;G.hour=8;
+personIn(-760,'free',1);let worker=G.people[0],student=G.people[2];worker.skill=2;
+ok(mentorFor(student)===worker,'mentor');
+ok(teach(student,worker),'apprentice');endLesson(student,worker,true);endLesson(student,worker,true);ok(G.stock.coin===5,'refund once');
+teach(student,worker);run(1);restore(G);run(16);
+ok(G.people[2].role==='build'&&G.people[2].trained===1&&G.people[2].links[0],'graduate');
+console.log('PASS appointment, tutor, shared work and bond');
+fresh();let pairs=0,steps=0,maxErr=0;emitSound=()=>steps++;
+for(let rate of [30,60,90,120]){
+ for(let v of [56,121]){
+ let r={x:0,v,dir:1,weight:1,trot:v>60?1:0};
+ for(let i=0;i<rate*4;i++){
+ let prev=r.feet?.map(f=>!f.air?r.x+f.dx:null);
+ r.x+=v/rate;gait(r,v/rate,1/rate);
+ if(!prev)continue;
+ for(let j=0;j<4;j++)if(!r.feet[j].air&&prev[j]!=null){
+ pairs++;maxErr=Math.max(maxErr,Math.abs(prev[j]-r.x-r.feet[j].dx))
+ }
+ }
+ }
+}
+ok(pairs>1000&&maxErr<1e-8,'planted feet');
+console.log('PASS planted pairs',pairs,'max drift in world units',maxErr,'impacts',steps);emitSound=null;
+

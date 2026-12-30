@@ -6,21 +6,49 @@ function loadGame(k='auto'){
 function persist(k='auto'){
  if(!running)return false;try{localStorage.setItem(storage+k,JSON.stringify(G));return true}catch{return false}
 }
+let master,musicBus;
+const controlSets=['Смешанное','Жесты','Кнопки','Клавиатура'];
+const tips=[
+ 'Коснитесь дороги или держите стрелку. Золотая кнопка выполняет цель.',
+ 'Ведите пальцем вбок для езды. Смахните вниз для цели, вверх для действий рядом. Два пальца меняют масштаб.',
+ 'Удерживайте стрелки. Короткое нажатие даёт один шаг. Золотая кнопка выполняет цель.',
+ 'A и D или стрелки — движение. Е или пробел — цель. Q — рядом, B — город, M — карта, Esc — пауза. Плюс и минус — масштаб.'
+];
+let mode=0,zoom=1;
+try{let v=JSON.parse(localStorage.getItem('lantern.settings'));if(v){mode=v.mode;zoom=v.zoom;music=v.music;v.volumes.forEach((v,i)=>volumes[i]=v)}}catch{}
+function saveSettings(){
+ try{localStorage.setItem('lantern.settings',JSON.stringify({mode,zoom,music,volumes}))}catch{}
+}
 function setMusic(v){
- music=v;song.volume=.19;
- if(v){song.play().catch(()=>{});try{sound??=new (window.AudioContext||window.webkitAudioContext)();sound.resume()}catch{}}
- else song.pause()
+ music=v;song.volume=1;if(musicBus)musicBus.gain.value=volumes[0]*.52;song.muted=!v||!volumes[0];
+ if(v){
+ try{
+ sound??=new (window.AudioContext||window.webkitAudioContext)();
+ if(!master){master=sound.createGain();master.connect(sound.destination);
+ if(sound.createMediaElementSource){try{let track=sound.createMediaElementSource(song);musicBus=sound.createGain();musicBus.gain.value=volumes[0]*.52;track.connect(musicBus);musicBus.connect(master)}catch{}}}
+ sound.resume().catch(()=>{});master.gain.value=1;emitSound=outputSound
+ }catch{}
+ if(!musicBus)song.volume=volumes[0]*.52;
+ song.play().catch(()=>{})
+ }else{song.pause();emitSound=null;if(master)master.gain.value=0}
+ saveSettings()
 }
-function soundFx(hz,len=.08,horn=false){
- if(!music||!sound||document.hidden)return;
- let v=sound.createOscillator(),gain=sound.createGain(),t=sound.currentTime;
- v.type=horn?'triangle':'sine';v.frequency.value=hz;v.frequency.exponentialRampToValueAtTime(horn?hz*1.5:hz*.56,t+len);
- gain.gain.value=.0001;gain.gain.exponentialRampToValueAtTime(.047,t+.025);gain.gain.exponentialRampToValueAtTime(.0001,t+len);
- v.connect(gain);gain.connect(sound.destination);v.start();v.stop(t+len)
+function settingsMenu(){
+ return head('Управление')+row(controlSets.map((t,i)=>button((mode===i?'✓ ':'')+t,refresh(()=>{mode=i;resize();saveSettings()},'settings'))).join(''))+
+ line(tips[mode])+head('Масштаб • '+round(zoom*100)+'%')+
+ row([.8,1,1.15,1.32].map(v=>button(round(v*100)+'%',refresh(()=>setZoom(v),'settings'))).join(''))+
+ head('Громкость')+button(music?'Выключить звук':'Включить звук',refresh(()=>setMusic(!music),'settings'))+
+ ['Музыка','Окружение','Действия','Интерфейс'].map((t,i)=>'<label class="volume">'+t+'<input type="range" min="0" max="100" value="'+round(volumes[i]*100)+'" data-vol="'+i+'"></label>').join('')+button('К паузе',()=>openTab('pause'))
 }
+document.addEventListener('input',e=>{
+ let i=e.target.dataset.vol;
+ if(i!=null){volumes[i]=Number(e.target.value)/100;setMusic(music)}
+});
+function setZoom(v){zoom=clamp(v,.8,1.32);resize();saveSettings()}
+function soundFx(){cue('tap',G.r.x,.75,3)}
 function resize(){
- let a=innerWidth/innerHeight;H=round(clamp(a<1?486:548/a,238,505));W=round(H*a);canvas.width=W;canvas.height=H;
- if(art.size>135)art.clear();cacheY=0;dirty=true
+ let a=innerWidth/innerHeight;H=round(clamp(a<1?486:610/a,257,505)/zoom);W=round(H*a);$('game').dataset.mode=mode;canvas.width=W;canvas.height=H;
+ for(let k of art.keys())if(k.startsWith('sky'))art.delete(k);if(art.size>220)art.clear();cacheY=0;dirty=true
 }
 const icon=k=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+({
  coin:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7l4 5-4 5-4-5z',bread:'M3 16C-1 5 20 1 22 12v5L4 19zM7 8l3 5M13 6l3 5',
@@ -53,10 +81,11 @@ function updateHud(){
  html('stock',['coin','bread','water','people','wall'].map(k=>'<span>'+icon(k)+(k==='people'?G.people.length:k==='wall'?count()+'/12':G.stock[k])+'</span>').join(''));
  html('compass',icon(q.icon)+q.title+(near?'':'<span>'+dir+' '+dist+' м</span>'));
  let top=going?'Остановиться':near?q.verb:dir+' Поехать';
+ if(mode===1)top=going?'↓ Остановиться':near?'↓ '+top:'↓ К цели';if(mode===3)top='E · '+top;
  html('do',top+'<small>'+(going?'В пути':near?q.hint:q.verb)+'</small>');
  $('do').disabled=!!G.task;
  let a=G.alert;
- $('alarm').hidden=!a;if(a){html('alarm',a.retreat?'Отбой':icon('shield')+protection()+'/'+a.need+' · '+Math.ceil(a.time)+' с');if(G.scare!==lastHorn){lastHorn=G.scare;soundFx(199,.95,true)}}
+ $('alarm').hidden=!a;if(a){html('alarm',a.retreat?'Отбой':icon('shield')+protection()+'/'+a.need+' · '+Math.ceil(a.time)+' с');if(G.scare!==lastHorn){lastHorn=G.scare}}
  if(G.parade){$('game').hidden=true;return}
  $('game').hidden=false;
  let i=G.hints[0],showHint=G.coach&&i!=null;
@@ -67,12 +96,18 @@ function updateHud(){
  if(showHint){
  let [name,body]=learning[i];
  if(i===0)body=G.esc?'Езжайте к воротам. Команды для семьи — в «···».':at(-1330)?'Нажмите «За мной». Никто не платит за вход в город.':'Коснитесь цели, чтобы ехать. Или зажмите ‹ слева.';
- if(i===1)body='Внесите материалы у двора. Когда мастер прибудет, помогите ему закончить кладку.';
+ if(!i&&mode&&!at(-1330)&&!G.esc)body=tips[mode];
+ if(i===1)body='Внесите материалы. Пока мастер в пути, расчистите место. Затем помогите с кладкой.';
  if(i===2)body='Соберите зерно и проедьте мимо склада. Сами смелите муку и испеките хлеб.';
  if(i===5)body='Выберите участок в книге. Цель приведёт к нужному сырью и мастерской.';
  html('hint','<strong>'+name+' · ×</strong>'+body);$('hint').hidden=false;msg=''
  }
  if(!msg&&!showHint&&G.coach&&G.esc)msg=G.esc.wait?'Семья ждёт. Откройте «···».':'Семья идёт следом · '+Math.ceil(Math.abs(G.esc.x-r.x)/10)+' м';
+ if(!msg&&!showHint&&!going&&!r.v&&!G.esc&&G.nightTrip<0&&G.level>=2&&!G.task){
+ let opt=localOptions()[0];
+ if(opt&&(!near||q.verb!==opt[0]))msg=(mode===3?'Q':mode===1?'↑':'···')+'   '+opt[0]+' • '+opt[1]
+ }
+ $('game').classList.toggle('travelling',!!(r.v||going)&&!showHint&&!G.alert);
  html('toast',msg);dirty=false
 }
 function render(){
@@ -86,8 +121,8 @@ function tick(){
 // Some embedded WebViews throttle RAF even while a game is visible.
 function recoverFrames(){
  let now=performance.now(),due=running&&!menu&&!document.hidden&&now-lastNative>96;
- setTimeout(recoverFrames,due?30:82);
- if(due&&now-mark>21)advance(now)
+ setTimeout(recoverFrames,due?16:82);
+ if(due&&now-mark>13)advance(now)
 }
 function advance(now){
  if(now-mark<5)return;
@@ -112,10 +147,10 @@ function execute(stop=true){
  soundFx(516);persist();dirty=true
 }
 document.addEventListener('click',e=>{
- let item=e.target.closest('button[data-b]');if(item){handlers[item.dataset.b]?.();return}
+ let item=e.target.closest('button[data-b]');if(item){cue('tap',G.r.x,.65,3);handlers[item.dataset.b]?.();return}
  if(!running||menu||G.parade)return;
  let id=e.target.closest('button')?.id;
- if(id==='do')execute();
+ if(id==='do'&&mode!==3)execute();
  if(id==='compass')execute(false);
  if(id==='clock'){G.speed=G.speed===1?2:G.speed===2?3:1;dirty=true}
  if(id==='hint'){G.hints.shift();dirty=true}
@@ -125,32 +160,62 @@ document.addEventListener('click',e=>{
  if(id==='book')openTab('city');
  if(id==='alarm')openTab('watch')
 });
-let pointer=-1;
+let pointer=-1,pinch=null;
+const touches=new Map();
+function spacing(){
+ let [p,q]=touches.values();return Math.max(12,Math.hypot(p.x-q.x,p.y-q.y))
+}
 document.addEventListener('pointerdown',e=>{
- if(!running||menu||G.parade)return;
+ if(!running||menu||G.parade||mode===3)return;
  if(e.target===canvas){
- let x=G.r.cam+(e.clientX/innerWidth-.5)*W,y=e.clientY/innerHeight*H;
- let a=nearest(x,G.people.filter(onStreet));
- if(y>Y-43&&y<Y+7&&a&&Math.abs(a.x-x)<12&&Math.abs(x-G.r.x)>13){resident(a);return}
- go(x);return
+ e.preventDefault();canvas.setPointerCapture?.(e.pointerId);
+ touches.set(e.pointerId,{x:e.clientX,y:e.clientY,ox:e.clientX,oy:e.clientY});
+ if(touches.size>=2&&mode!==2){drive=0;pinch={d:spacing(),z:zoom}}
+ return
  }
  let s=e.target.id==='left'?-1:e.target.id==='right'?1:0;
- if(s){e.preventDefault();e.target.setPointerCapture?.(e.pointerId);pointer=e.pointerId;drive=s;G.r.aim=null;G.r.held=0;lastTap=performance.now()}
+ if(s&&mode!==1){e.preventDefault();e.target.setPointerCapture?.(e.pointerId);pointer=e.pointerId;drive=s;G.r.aim=null;G.r.held=0;lastTap=performance.now()}
+});
+document.addEventListener('pointermove',e=>{
+ let s=touches.get(e.pointerId);if(!s||menu)return;
+ s.x=e.clientX;s.y=e.clientY;
+ if(pinch&&touches.size>=2){
+ let z=clamp(round(pinch.z*spacing()/pinch.d*10)*.1,.8,1.32);
+ if(Math.abs(z-zoom)>.07)setZoom(z);return
+ }
+ let dx=s.x-s.ox,dy=s.y-s.oy;
+ if(mode===1&&!pinch&&Math.abs(dx)>15&&Math.abs(dx)>Math.abs(dy)){s.ride=true;drive=Math.sign(dx);G.r.aim=null}else if(s.ride&&Math.abs(dx)<9)drive=0;
 });
 for(let evt of ['pointerup','pointercancel','lostpointercapture'])document.addEventListener(evt,e=>{
  if(e.pointerId===pointer){if(!menu&&evt==='pointerup'&&performance.now()-lastTap<140)go(G.r.x+drive*43);drive=0;pointer=-1}
+ let t=touches.get(e.pointerId);if(!t)return;
+ touches.delete(e.pointerId);
+ if(pinch){if(!touches.size)pinch=null;return}
+ if(t.ride){if(evt==='pointerup'&&drive&&G.r.held<.14)go(G.r.x+drive*43);drive=0;return}
+ if(evt!=='pointerup'||menu||G.parade)return;
+ let dx=e.clientX-t.ox,dy=e.clientY-t.oy;
+ if(mode===1&&Math.abs(dy)>29&&Math.abs(dx)<Math.abs(dy)){if(dy>0)execute();else openTab('near');return}
+ let x=G.r.cam+(e.clientX/innerWidth-.5)*W,y=e.clientY/innerHeight*H;
+ let a=nearest(x,G.people.filter(onStreet));
+ if(y>Y-43&&y<Y+7&&a&&Math.abs(a.x-x)<12&&Math.abs(x-G.r.x)>13){resident(a);return}
+ if(mode===2)return;
+ if(at(x,23)&&y>Y-72&&y<Y+30)openTab('near');else go(x)
 });
 document.addEventListener('keydown',e=>{
  if(e.repeat||!running)return;
  if(e.key==='Escape'){if(menu&&!G.story&&!G.intro)closeBook();else if(!menu)openTab('pause');return}
- if(menu||G.parade)return;
+ if(menu||G.parade||mode===1||mode===2)return;
+ if(e.code==='KeyB')openTab('city');if(e.code==='KeyM')openTab('map');
+ if(e.code==='Equal'||e.code==='Minus')setZoom(zoom+(e.code==='Equal'?.1:-.1));
  if(['ArrowLeft','KeyA'].includes(e.code))drive=-1;if(['ArrowRight','KeyD'].includes(e.code))drive=1;
  if(['Space','KeyE'].includes(e.code)){e.preventDefault();execute()}
  if(e.code==='KeyQ')openTab('near')
 });
 document.addEventListener('keyup',e=>{if(['ArrowRight','KeyD','ArrowLeft','KeyA'].includes(e.code))drive=0});
 window.addEventListener('resize',resize);
-window.addEventListener('blur',()=>{drive=0;persist()});
+window.addEventListener('blur',()=>{drive=0;touches.clear();pointer=-1;pinch=null;persist()});
 window.addEventListener('pagehide',()=>persist());
 document.addEventListener('visibilitychange',()=>{drive=0;persist();if(document.hidden)song.pause();else if(running)setMusic(music)});
 resize();cover();requestAnimationFrame(tick);recoverFrames()
+
+

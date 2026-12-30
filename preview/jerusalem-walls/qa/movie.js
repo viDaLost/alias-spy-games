@@ -2,6 +2,26 @@ W=544;H=264;
 const screen=createCanvas(W,H),ctx=screen.getContext('2d');
 const cuts={};
 let num=0;
+let mixed=new Float32Array(mixRate*10),queue=[],lastClip=-2,lastTag='',seen=new Set();
+emitSound=(...args)=>{
+ let s=spatial(...args);
+ if(s)queue.push({...s,time:G.time})
+};
+function audioCut(tag,first){
+ let len=mixRate/25;
+ if(lastTag!==tag||G.time-lastClip>.1){
+ mixed.fill(0);cue('wind',G.r.x,.7,1);
+ if(G.alert)cue('horn',G.r.x,.8,2)
+ }
+ for(let s of queue){
+ if(G.time-s.time>.045)continue;
+ let a=sampleFor(s.key,s.v);seen.add(s.key);
+ let l=s.amp*Math.sqrt((1-s.pan)*.5),r=s.amp*Math.sqrt((1+s.pan)*.5);
+ for(let i=0;i<a.length;i++){mixed[2*i]+=a[i]*l;mixed[2*i+1]+=a[i]*r}
+ }
+ queue=[];pushAudio(mixed.slice(0,len*2));mixed.copyWithin(0,len*2);mixed.fill(0,-len*2);
+ lastClip=G.time;lastTag=tag
+}
 play(0,()=>{
  let r=G.r,n=count(),site=projects()[0],j=site?.job,d=G.nightTrip;
  let tag=G.parade&&G.parade>5?'Два праздничных шествия':
@@ -19,11 +39,13 @@ play(0,()=>{
  n===1&&at(2020,152)?'Виноградники':
  G.alert&&Math.abs(G.alert.x-r.x)<210?'Дозор на стене':
  n===11&&j?.delivered&&Math.abs(r.x-site.x)<165?'Последний участок':'';
- if(!tag)return;
+ if(!tag){queue=[];return}
  let index=cuts[tag]=(cuts[tag]||0)+1;
  if(index===1){console.log(round(G.time),tag);state(Object.keys(cuts).length,JSON.stringify(G))}
- if(short||index>(G.parade?195:80))return;
+ if(short||index>(G.parade?195:80)){queue=[];return}
+ audioCut(tag,index===1);
  paint(ctx,W,H);
  c.fillStyle='#141327cf';c.fillRect(0,H-26,W,26);c.font='bold 12px DejaVu Sans';c.fillStyle='#fff0c1';c.textAlign='left';c.fillText(tag,13,H-9);c.textAlign='right';c.fillStyle='#ffcb73';c.fillText(G.era?'Стена  '+count()+' / 12':'Возвращение',W-13,H-9);
  push(ctx.getImageData(0,0,W,H).data)
 })
+console.log('Audio tracks in replay:',[...seen].join(', '))

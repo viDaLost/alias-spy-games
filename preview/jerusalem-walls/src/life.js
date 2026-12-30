@@ -1,7 +1,7 @@
 function raiseAlarm(){
  if(G.alert||G.level<5||G.level>=7)return;
  let side=G.scare++%2?-1:1,kind=(G.day+G.scare)%3;
- let span=34+Number(!!built(7))*12+held('guard')*3;
+ let span=34+(G.missions?.includes(3)?8:0)+Number(!!built(7))*12+held('guard')*3;
  let target=kind===2?G.walls.find(w=>!w.l)?.x:null;
  G.alert={kind,side,x:target??(side<0?-1080:1296),need:Math.min(11,5+Math.floor(count()/3)+kind),actions:[],time:span,span};
  notify('Сигнал трубы • откройте дозор',true);dirty=true
@@ -76,10 +76,10 @@ function work(a,dt,speed){
  if(t.phase===0){
  if(travel(j.from,'Идёт за материалами','bend')){j.loaded=true;t.phase=1;a.pack=j.cargo.beam||j.cargo.wood?'wood':'stone'}
  }else if(t.phase===1){
- if(travel(s.x-48,'Доставка • '+titleOf(s),'bend')){j.delivered=true;t.phase=2;a.pack='';j.progress=.17}
+ if(travel(s.x-48,'Доставка • '+titleOf(s),'bend')){j.delivered=true;t.phase=2;a.pack='';j.progress=j.cleared?.39:.17}
  }else if(travel(s.x-48,'Строит • '+titleOf(s),'hammer')){
  a.dir=1;if(G.delay>G.time)return;
- j.progress+=dt*(a.role==='chief'?.22:a.role==='build'?.145:.092)*(1+Math.min(6,a.skill)*.07);
+ j.progress+=dt*(G.missions?.includes(1)?1.21:1)*(a.trait===3?1.09:1)*(a.role==='chief'?.22:a.role==='build'?.145:.092)*(1+Math.min(6,a.skill)*.07);
  if(j.progress>=1){finish(s);a.task=null;a.skill++;a.fatigue+=11;say(a,'Готово!')}
  }
  return
@@ -88,7 +88,7 @@ function work(a,dt,speed){
  if(travel(t.from,'Получает припасы','bend')){t.phase=1;a.pack=symbol(Object.keys(t.input)[0])}
  }else if(t.phase===1){
  if(travel(t.x,t.verb,({mill:'weave',cut:'hammer',saw:'hammer',well:'pour',spring:'pour',bake:'pass',kiln:'pass',dry:'weave'})[t.type]||'bend')){
- a.pack='';t.work+=dt;if(t.work>3.7/(1+a.skill*.035)){t.phase=2;a.pack=symbol(Object.keys(t.out)[0]);t.to=homeBase(t.x)}
+ a.pack='';t.work+=dt*(a.trait===3?1.18:1);if(t.work>3.7/(1+Math.min(14,a.skill)*.035)){t.phase=2;a.pack=symbol(Object.keys(t.out)[0]);t.to=homeBase(t.x)}
  }
  }else if(travel(t.to,'На склад • '+textCost(t.out),'bend')){
  add(t.out);if(t.out.raisin&&built(8))sell('raisin',2);
@@ -97,8 +97,9 @@ function work(a,dt,speed){
  }
 }
 function inhabitant(a,dt){
- let start=6+(a.i%5)*.24,end=19+(a.i%4)*.43,home=siteX(a.home)+[56,85,-35,-62,-90,111,25,-25,54,-58,110,-95][a.i%12];
- let cart=a.role==='cart',speed=(cart?103*(built(9)?1.3:1):a.age<14?66:a.age>60?41:a.task?.build?84:70)*(a.feed?1:.76)*(a.pack&&!cart?.83:1);
+ townProfile(a);
+ let start=(a.trait===0?5:6)+(a.i%5)*.24,end=19+(a.i%4)*.43,home=siteX(a.home)+[56,85,-35,-62,-90,111,25,-25,54,-58,110,-95][a.i%12];
+ let cart=a.role==='cart',speed=(cart?103*(built(9)?1.3:1):a.age<14?66:a.age>60?41:a.task?.build?84:70)*(a.feed?1:.76)*(a.trait===2?1.09:1)*(G.missions?.includes(0)&&Math.abs(a.x)>1340?1.18:1)*(a.pack&&!cart?.83:1);
  let alarm=G.alert&&!G.alert.retreat&&G.alert;
  if(alarm&&(a.role==='guard'||alarm.actions.includes(0)&&a.role==='build'||alarm.actions.includes(4)&&Math.abs(a.x)>1300||alarm.actions.includes(5)&&cart)){
  let guard=a.role==='guard'||a.role==='build';
@@ -110,7 +111,13 @@ function inhabitant(a,dt){
  walk(a,guard?alarm.x-31+a.i%4*22:home,speed*1.23,dt);return
  }
  if(G.nightTrip>=0||G.parade){a.goal='У дома';a.act='sit';walk(a,home,speed,dt);return}
- if(a.task){work(a,dt,speed);return}
+ if(a.task&&a.equip==null){work(a,dt,speed);return}
+ if(a.tutor||a.student){lesson(a,speed,dt);return}
+ if(a.equip!=null){
+ if(!a.task&&projects().some(s=>s.job.worker===-1&&bestWorker(s)===a))assign(a);
+ a.goal='Забирает инструмент';a.act='pass';
+ if(walk(a,a.equip,speed,dt)){a.equip=null;say(a,'За работу!')}return
+ }
  if(G.prayer>G.time&&!alarm){
  a.act='sit';a.goal='Вместе в молитве';walk(a,siteX(5)+(a.i%8-4)*23,speed,dt);return
  }
@@ -124,11 +131,20 @@ function inhabitant(a,dt){
  a.rest=G.time+2.2
  }
  if(!urgent&&(a.rest>G.time||a.fatigue>=55)){
- if(a.fatigue>=55){a.rest=G.time+6;a.fatigue=Math.max(0,a.fatigue-28-4*best('house'))}
+ if(a.fatigue>=55){a.rest=G.time+(a.trait===1?4:6);a.fatigue=Math.max(0,a.fatigue-28-4*best('house'))}
  a.goal='Отдых в тени';a.act='sit';walk(a,home,speed,dt);return
  }
  if(G.time>=a.think||urgent){
  a.think=G.time+1.8+(a.i%3)*.65;assign(a);if(a.task)return;
+ let nearby=G.people.find(b=>b.task?.build&&b.act==='hammer'&&!b.moving&&Math.abs(b.x-a.x)<145);
+ if(nearby&&a.role==='free'){
+ a.visit=nearby.x+29;a.act='pass';a.goal='Помогает • '+nearby.name;
+ if(Math.abs(a.x-a.visit)<5){
+ let u=nearby.task,job=(u.wall?G.walls:G.plots)[u.site].job;
+ if(job){job.progress=Math.min(.99,job.progress+.07);bond(a,nearby)}
+ }
+ walk(a,a.visit,speed,dt);return
+ }
  let child=a.age<14,guard=a.role==='guard',k=Math.floor(G.time/19+a.i*.3);
  a.visit=guard?(a.i%2?siteX(0):siteX(11)):home+(child?sin(k)*94:k%3?15:86);
  a.act=child?'play':guard?'brace':a.age>60?'sit':k%2?'listen':'weave';
@@ -141,11 +157,24 @@ function inhabitant(a,dt){
  walk(a,a.visit??home,speed,dt)
 }
 function life(dt){
- for(let a of G.people)inhabitant(a,dt);
+ for(let a of G.people){
+ let d=a.stride;inhabitant(a,dt);
+ if(a.stride!==d&&Math.floor(d/16)!==Math.floor(a.stride/16))cue(a.role==='cart'?'wheel':'step',a.x,.48);
+ if(a.act==='hammer'&&!a.moving){
+ let n=Math.floor((G.time*5.7+a.i*2.7-PI/2)/(2*PI));
+ if(a.hit!==n){cue(a.role==='saw'?'timber':'chisel',a.x);a.hit=n}
+ }
+ }
+ for(let i of gates){
+ let s=G.walls[i];if(!s.l)continue;
+ let want=!(G.alert?.actions.includes(1)&&Math.abs(G.alert.x-s.x)<111)&&(at(s.x,86)||G.people.some(a=>a.moving&&Math.abs(a.x-s.x)<58));
+ if(want!==s.wasOpen&&s.wasOpen!=null)cue('gate',s.x);
+ s.wasOpen=want;s.open=clamp((s.open||0)+(want?1:-1)*dt*1.52,0,1)
+ }
  if(G.time>(G.meet||0)&&G.nightTrip<0&&!G.alert){
  G.meet=G.time+8;let idle=G.people.filter(a=>!a.moving&&!a.task);
  for(let a of idle){let b=idle.find(b=>b!==a&&Math.abs(b.x-a.x)<84);if(!b)continue;
- a.dir=b.x>a.x?1:-1;b.dir=-a.dir;say(a,['Как дорога?','Возьми хлеб','Кладка крепка?'][G.day%3],2.2);
+ a.dir=b.x>a.x?1:-1;b.dir=-a.dir;bond(a,b);if(a.feed&&!b.feed&&paid({bread:1})){b.feed=true;a.act='pass';say(a,'Разделим хлеб');say(b,'Благодарю!');break}say(a,['Как дорога?','Возьми хлеб','Кладка крепка?'][G.day%3],2.2);
  b.after=G.time+2.2;say(b,['Тихо у ворот','Благодарю!','Ещё ряд!'][G.day%3],4.6);break}
  }
 }
@@ -160,7 +189,7 @@ function step(dt){
  if(G.haul&&at(haulSite().x)){
  let s=haulSite();s.job.worker=-1;s.job.delivered=true;s.job.progress=.18;G.haul=null;notify('Груз на месте. Помогите мастеру.')
  }
- follow(dt);life(dt);danger(dt);
+ follow(dt);life(dt);danger(dt);if(emitSound)streetAudio(dt);
  if(G.time>=G.commission){commission();G.commission=G.time+2}
 
 }

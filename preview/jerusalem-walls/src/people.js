@@ -2,25 +2,27 @@
 const actorCache=new Map();
 function roadPerson(a,p,y,portrait=false){
  let i=a.i,x=round(a.x),child=p.age<14,old=p.age>55,male=['Отец','Сын','Дед'].includes(p.role),act=a.moving?'walk':a.act;
+ let prof=a.task?.type||a.workType||a.role||'',running=Math.abs(a.v)>81;
  let angle=T*(old?3.5:5.7)+i*2.7;
- let phase=a.moving?Math.floor(a.stride/(child?23:31)*16)%16:0,step=a.moving?round(cos(phase*PI/8)*6):0;
+ let craft=!a.moving&&!a.pack&&act!=='sit'&&act!=='idle'&&act!=='listen'&&act!=='play'&&act!=='brace';
+ let phase=a.moving?Math.floor((a.stride||0)/32*16)%16:0,step=a.moving?round((Math.abs(phase-8)-4)*2):0;
  let swing=a.moving?0:round(sin(angle)*3),flip=a.dir||1;
  let ink='#241932',hair=old?'#e7d6b7':i%3?'#3b2536':'#241b32',skin=['#cc7946','#dd9154','#a95738','#b76642'][i%4];
  let lightSkin=['#f5b571','#ffca82','#e69462','#dfa46b'][i%4],cloth=p.color,trim=['#ffc764','#ffecb5','#ffe095','#95d4cb','#f9b672','#87c9e6'][i%6];
  let veil=['#b44329','#227c8d','#bb4854','#443b73','#48724e','#da7842','#334d84'][i%7];
- let blink=sin(T*2.34+i*27)>.993,load=act==='hammer'?'':a.pack||'',depth=act==='sit'?8:act==='bend'?6:0;
- const key=[p.color,p.age,i,act,phase,swing,load,blink].join(':');
- if(actorCache.size>980)actorCache.clear();
+ let blink=sin(T*2.34+i*27)>.993,load=act==='hammer'?'':a.pack||'',depth=act==='sit'?8:act==='bend'?5+round(swing*.72):0;
+ const key=[p.color,p.age,i,act,phase,swing,load,blink,prof,running].join(':');
+ if(actorCache.size>1350){let iter=actorCache.keys();for(let n=0;n<160;n++)actorCache.delete(iter.next().value)}
  let frame=makeSprite(actorCache,key,60,54,()=>{
  c.save();c.translate(30,48);
- let lift=step?round(Math.abs(step)*.42):0;
+ let lift=a.moving?round((1-Math.abs(step)/8)*(running?3:2)):0;
  for(let side of [-1,1]){
- let foot=a.moving?side*step:3*side,up=a.moving?round(Math.max(0,-side*sin(phase*PI/8))*3):0;
+ let foot=a.moving?side*step:3*side,up=a.moving?round(Math.max(0,-side*sin(phase*PI/8))*(running?5:3)):0;
  if(act==='sit'){foot+=4;up=0}
  seg(side*2,-11+depth,foot,-3-up,side===1?skin:hair,3);rect(foot-1,-3-up,6,3,ink);rect(foot,-3-up,3,1,'#be8148')
  }
  c.translate(load&&a.moving?2:0,depth-lift);
- let lean=act==='bend'?4:act==='brace'?3:load&&a.moving?1:0;
+ let lean=act==='bend'?4:act==='brace'||running?2:load&&a.moving?1:0;
  seg(-5,-21,-9,-14,ink,4);seg(-4,-21,-9,-14,cloth,3);
  seg(-9,-14,load?1:-8+step,-10,skin,3);
  poly(ink,-6,-23,5,-23,7,-14,9,-6-depth,-8,-6-depth,-6,-17);
@@ -32,12 +34,39 @@ function roadPerson(a,p,y,portrait=false){
  seg(-5,-22,3,-16,trim);rect(-5,-15,4,5,'#69312e');rect(-5,-15,4,1,'#ca703b');
  let xs=act==='weave'?10+swing:act==='pass'?13:act==='bend'?10:act==='brace'?14:act==='sit'?9:act==='listen'?8:7-step;
  let ys=act==='hammer'?-19+swing*3:act==='play'?-19+swing*2:act==='pour'?-17+swing:act==='listen'?-18+swing:act==='pass'?-15:act==='weave'?-15+swing:act==='brace'?-21:act==='bend'?-6:act==='sit'?-11:-10;
+ if(craft){
+ if(prof==='vine'||prof==='olive'){xs=11+swing;ys=-22-swing*2}
+ if(prof==='bake'){xs=10+swing;ys=-14+round(swing*.6)}
+ if(prof==='kiln'){xs=10;ys=-14+swing}
+ if(prof==='saw'){xs=9+swing;ys=-13+swing}
+ if(prof==='field'){xs=10+swing;ys=-9}
+ }
  if(load){xs=act==='pass'?11+swing:8;ys=act==='pass'?-15:act==='brace'?-17:-14}
  seg(3,-21,6,-17,ink,5);seg(3,-22,6,-17,cloth,4);rect(4,-17,5,2,trim);
  seg(6,-15,xs,ys,skin,3);rect(xs,ys,3,3,lightSkin);
  if(act==='brace'&&!load){seg(-4,-21,5,-25,cloth,4);seg(5,-25,13,-24,skin,3)}
- if(act==='hammer'){
- seg(xs-1,ys+4,xs+4,ys-8,'#542c25',2);rect(xs,ys-10,10,5,ink);rect(xs,ys-10,9,3,'#bc8163');rect(xs+1,ys-10,7,1,'#fedb90')
+ if(act==='hammer'&&prof!=='saw'){
+ let hit=(swing+3)/6,bx=xs+round(hit*7),by=ys-7+round(hit*8);
+ seg(xs-2,ys+3,bx,by,'#542c25',2);rect(bx-3,by-3,10,5,ink);rect(bx-2,by-3,8,3,'#bc8163');rect(bx-2,by-3,7,1,'#fedb90');
+ rect(10,-8,15,8,ink);rect(10,-8,14,7,prof==='cut'?'#ad8d7a':'#d0915f');rect(10,-8,14,1,honey)
+ }
+ if(craft&&prof==='saw'){
+ rect(9,-9,17,7,oak);rect(9,-9,17,2,amber);seg(xs,ys,xs+12,ys-1,'#dec49d',2);
+ for(let k=0;k<6;k++)rect(xs+k*2,ys+2,1,1,linen)
+ }
+ if(craft&&prof==='kiln'){
+ rect(10,-10,16,5,oak);rect(12,-13,9,4,'#db7047');rect(11,-5,2,5,ink);rect(22,-5,2,5,ink);rect(xs+2,ys,10,2,amber)
+ }
+ if(craft&&prof==='bake'){
+ seg(xs-3,ys+1,xs+13,ys,oak,2);el(xs+10,ys,5,2,'#ac5934');el(xs+10,ys-2,4,3,honey);rect(xs+9,ys-5,1,3,amber)
+ }
+ if(craft&&prof==='field'){seg(xs,ys+2,xs+8,ys-2,oak,2);seg(xs+8,ys-2,xs+7,ys-7,linen,2);rect(xs+4,ys-8,4,2,linen)}
+ if(craft&&['vine','olive'].includes(prof)){for(let j=0;j<5;j++)rect(xs+3+j%2*3,ys+j,3,3,prof==='olive'?'#809443':'#80335b')}
+ if(!craft&&!load&&!child&&a.role){
+ let b=['build','chief','cut','saw'].includes(prof);
+ if(b){seg(-6,-12,-12,-25,oak,2);rect(-16,-26,9,4,ink);rect(-15,-26,8,2,'#e5bf89')}
+ if(prof==='farm'||prof==='vine'){rect(-11,-17,6,9,oak);for(let n=0;n<4;n++)rect(-11,-17+2*n,6,1,amber)}
+ if(prof==='bake'||prof==='mill'){rect(-5,-16,11,8,'#f8dfab');rect(-3,-15,2,6,'#edbe86')}
  }
  if(act==='weave'){seg(0,-14,xs+6,ys,trim);seg(xs+6,ys,8,-8,trim);rect(xs+1,ys,5,2,'#b87842')}
  if(act==='play'){rect(xs+3,ys-5-Math.abs(swing),3,3,'#edc586')}
@@ -58,6 +87,9 @@ function roadPerson(a,p,y,portrait=false){
  let head=old?'#dbceb6':male?'#f8d48a':veil;
  poly(ink,-7,-33,-4,-38,3,-39,8,-36,8,-31,-2,-31,-4,-25,-7,-24);
  poly(head,-6,-33,-3,-37,3,-38,7,-35,7,-32,-3,-32,-4,-26,-6,-26);
+ if(i%3===1){rect(-6,-37,11,3,veil);rect(-4,-39,8,3,trim)}
+ if(prof==='guard'){rect(-6,-38,12,5,'#946341');rect(-2,-40,4,3,amber);rect(5,-34,3,5,amber)}
+ if(prof==='chief'){rect(-6,-38,12,3,red);rect(-6,-36,12,1,amber)}
  rect(-5,-34,12,2,trim);rect(-6,-32,14,1,male?veil:trim);
  rect(-7,-31,4,11,head);rect(-7,-30,1,10,'#fff1c66c');
  seg(-5,-28,-10+round(step*.5),-19,head,3);rect(-7,-20,3,1,trim)

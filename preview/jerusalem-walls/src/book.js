@@ -30,11 +30,17 @@ function storytelling(){
  panel(name,'<p class="note">'+msg+'</p>'+line(cite)+(i===1?line('В игре новые жители наследуют мастерство прежних. Запасы и дворы сохраняются как условность кампании.'):i===7?line('Семей встречено — '+G.families+'. Строек начато — '+G.jobs+'. Общих трапез — '+G.gifts+'.'):'' )+button(i===1?'Выехать ночью':i===7?'Развивать город':'Продолжить',action(()=>G.story=0),'gold'),'',true)
 }
 function resident(a){
- menu='person';handlers=[];
- let icon=makeSprite(art,'person'+a.i,52,52,()=>roadPerson({...a,x:24,dir:1,moving:false,act:'idle',pack:''},{age:a.age,role:a.i%2?'Мать':'Отец',color:a.color},48,true)).toDataURL();
+ menu='person';handlers=[];townProfile(a);
+ let icon=makeSprite(art,'person'+a.i+a.role,52,52,()=>roadPerson({...a,x:24,dir:1,moving:false,act:'idle',pack:''},{age:a.age,role:a.i%2?'Мать':'Отец',color:a.color},48,true)).toDataURL();
  let msg='<img alt="" src="'+icon+'">'+head(roles[a.role]+' • '+a.age+' лет')+line(a.goal+'<br>До цели '+Math.ceil(Math.abs(a.x-a.to)/10)+' м · Опыт '+a.skill+' · Усталость '+round(a.fatigue)+'%')+line('Дом • '+zones[a.home][0]+'. '+(a.feed?'Сегодня сыт.':'Нужны вода и хлеб. Трудится медленнее.'))+
  button('Поехать к жителю',action(()=>go(a.x)));
- if(!['elder','child'].includes(a.role)){
+ let f=G.people.filter(b=>townProfile(b).kin===a.kin&&b!==a);
+ let friends=Object.entries(a.links).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([i,n])=>G.people[i].name+' ×'+n);
+ msg+=head(traits[a.trait])+line('Близкие • '+f.map(b=>b.name).join(', ')+(friends.length?'<br>Встречи и работа вместе • '+friends.join(', '):''));
+ let b=mentorFor(a);
+ if(a.tutor)msg+=line('Урок • '+Math.floor(a.practice*25)+'%')+button('Отменить урок и вернуть монету',action(()=>endLesson(a,G.people[a.tutor-1],true)));
+ else if(b)msg+=tile('Стать учеником • 1 монета',b.name+' • '+roles[b.role]+'. Встретятся у дома после смены и поработают вместе.',action(()=>teach(a,b)),G.stock.coin<1);
+ if(!a.student&&!a.tutor&&!['elder','child'].includes(a.role)){
  msg+=head('Обучение • '+G.stock.coin+' мон.')+line(a.task?'Сначала житель завершит поручение.':'Разовая плата за обучение и инструменты. Жильё бесплатно.')+
  row(Object.keys(roles).filter(k=>!['child','elder'].includes(k)&&jobLevel(k)<=G.level&&k!==a.role).map(k=>button(roles[k]+' · '+fee(k),action(()=>hire(a,k)),'',!!a.task||G.stock.coin<fee(k))).join(''))
  }
@@ -66,7 +72,7 @@ function openTab(key){
  txt+=button('Открыть карту',()=>openTab('map'))
  }else if(key==='city'){
  title=G.level+' • '+titles[G.level-1];
- txt=head('Сейчас • '+q.title)+line(q.verb+' · '+q.hint)+
+ txt=(G.level>=2?button('Заказы на дорогах',()=>openTab('routes')):'')+head('Сейчас • '+q.title)+line(q.verb+' · '+q.hint)+
  button('К текущей цели',action(()=>{if(q.x!=null&&!at(q.x))go(q.x)}),'gold')+
  line('Сначала выберите двор. Дорога до склада влияет на срок доставки. На месте нажмите золотую кнопку.')+
  (G.manual?button('Отложить выбранную цель',action(()=>{G.manual=null;G.plan='';G.focus=-1;G.r.aim=null})): '')+
@@ -105,6 +111,13 @@ function openTab(key){
  if(s.l&&recipes[s.t]&&!G.pack)G.manual=G.plots.includes(s)?{kind:'visit',id:s.id}:{kind:'trip',id:s.id};
  if(s.t==='family'&&!G.esc)G.manual={kind:'trip',id:s.id};go(s.x)
  }))).join(''))
+ }else if(key==='routes'){
+ let market=site('market'),here=at(market.x,90);
+ title='Заказы на дорогах';
+ txt=line('Подъезжайте к рынку с пустыми сумками. Возьмите припасы со склада и передайте их у места назначения. Отменить доставку можно через «···».')+
+ (!here?button('К рынку',action(()=>go(market.x)),'gold'):'')+
+ contracts().map(({i,n,x,c,r,h,done})=>head((done?'✓ ':'')+n)+line(textCost(c)+' → '+textCost(r)+'<br>'+h)+
+ (done?'':G.delivery===i?button('Продолжить поездку',action(()=>go(x))):button(lack(c)?'Нужно • '+goods[lack(c)]:'Взять заказ',action(()=>loadWagon(i)),'',!here||!!lack(c)||!!G.pack||!!G.task||!!G.haul||!!G.esc||G.delivery!=null||G.nightTrip>=0))).join('')+button('К дворам',()=>openTab('city'))
  }else if(key==='watch'){
  let a=G.alert;title='Дозор • '+held('guard')+' стражников';
  txt=a?head(['Движение у ворот','Пыль на дороге','Силуэты у пролома'][a.kind]+' • '+protection()+' / '+a.need)+line(a.retreat?'Отряд уходит':'Осталось '+Math.ceil(a.time)+' с игрового времени. Часть действий доступна прямо у опасного места.')+button('К месту тревоги',action(()=>go(a.x)))+
@@ -131,12 +144,15 @@ function openTab(key){
  button(G.coach?'Выключить обучение':'Включить обучение',action(()=>{G.coach=!G.coach;G.hints=G.coach?[G.seen.at(-1)]:[]}))+
  line('Касание дороги — поездка. Стрелки или A/D — движение. Пробел или E — цель. «···» — выбор рядом. Нажмите на жителя, чтобы увидеть его дело. Касание часов меняет скорость.')+
  G.seen.map(i=>tile(learning[i][0],learning[i][1],action(()=>{G.coach=true;G.hints=[i]}))).join('')
+ }else if(key==='settings'){
+ title='Управление и звук';txt=settingsMenu()
  }else if(key==='reset'){
  txt=line('Начать заново? Автосохранение будет заменено. Ручная запись останется.')+button('Новая кампания',()=>begin(),'gold')+button('Продолжить',closeBook)
  }else{
  title='Пауза';
  txt=button('Продолжить',closeBook,'gold')+button('Что делать дальше?',()=>openTab('help'))+
  button('Записать вручную',action(()=>notify(persist('manual')?'Игра записана':'Браузер запретил запись')))+button('Загрузить ручную запись',()=>begin(loadGame('manual')),'',!loadGame('manual'))+
+ button('Управление и звук',()=>openTab('settings'))+
  button(music?'Выключить звук':'Включить звук',refresh(()=>setMusic(!music),'pause'))+
  button('Новая кампания',()=>openTab('reset'))+button('На заставку',()=>{persist();cover()})
  }

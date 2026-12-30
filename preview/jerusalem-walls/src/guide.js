@@ -17,6 +17,7 @@ function jobGoal(s,t=s.t){
  let j=s.job,title=titleOf(s)||forms[t][0];
  if(j){
  if(j.worker<0&&j.worker!==-2&&!j.delivered&&!bestWorker(s))return order(j.from,'Самостоятельная доставка','Взять материалы',()=>helpBuild(s),'Нужен носильщик или ваша помощь','box');
+ if(!j.delivered&&!j.cleared&&j.worker>=0&&at(s.x))return order(s.x,title,'Расчистить место',()=>helpBuild(s),'До доставки • быстрее на одну стадию','hammer');
  return order(s.x,title+' · '+Math.floor(100*j.progress)+'%',j.delivered?'Помочь строить':'Идёт доставка',()=>j.delivered?helpBuild(s):notify('Нажмите на часы слева вверху, чтобы ускорить время.'),j.delivered?'Каждое нажатие ускоряет работу':j.worker>=0?G.people[j.worker].name+' в пути':'Рабочие готовятся','hammer')
  }
  let cost=priceOf(s,t),k=lack(cost);
@@ -47,6 +48,7 @@ function command(){
  if(G.pack)return order(homeBase(r.x),'Доставьте груз на склад','Разгрузить',()=>{deliver(G.pack);G.pack=null},textCost(G.pack),'box');
  if(G.nightTrip>=0)return order(siteX(survey[G.nightTrip]),marks[G.nightTrip],G.nightTrip===3?'Созвать семьи':'Осмотреть',inspect,'Ночной объезд · '+(G.nightTrip+1)+' / 4','lamp');
  if(G.esc||!G.families)return familyGoal();
+ if(G.delivery!=null&&(!a||a.retreat||protection()>=a.need)){let [n,x,c,r]=wants[G.delivery];return order(x,n,'Передать заказ',()=>unloadWagon(),textCost(r),'box')}
  if(G.aid&&!G.relief){
  let cost={beam:2,brick:3};if(lack(cost))return supplies(lack(cost));
  return order(-2310,'Двор у западной тропы','Помочь семье',()=>{if(paid(cost)){G.relief=true;G.aid=false;notify('У семьи вновь есть кров и поле.',true)}},textCost(cost),'people')
@@ -100,6 +102,7 @@ function command(){
 function localOptions(){
  let list=[];
  if(G.nightTrip>=0||G.parade||G.task||G.haul)return list;
+ if(G.delivery!=null)return [['Вернуть заказ',textCost(wants[G.delivery][2]),()=>unloadWagon(true)]];
  if(G.esc){
  let e=G.esc;
  list.push([e.wait?'За мной':'Подождать','Семья на дороге',()=>{e.wait=!e.wait;e.gather=false}],['Собраться','Подойти ко всаднику',()=>{e.wait=false;e.gather=true}])
@@ -108,9 +111,10 @@ function localOptions(){
  if(!at(s.x,90))continue;
  let t=s.t;
  if(t==='family'&&!s.done&&!G.esc)list.push(['За мной',s.name+(s.id===7?' · дерево ×2':s.id===9?' · вода ×2':''),()=>escort(s)]);
- if(s.l&&recipes[t]&&!G.pack)list.push([recipes[t][3],textCost(recipes[t][1])||s.name||titleOf(s),()=>harvest(s)]);
+ if(s.l&&recipes[t]&&!G.pack)list.push([recipes[t][3],(textCost(recipes[t][1])||s.name||titleOf(s))+' → '+textCost(product(s,best('store'))),()=>harvest(s)]);
+ if(t==='market'&&G.level>=2)list.push(['Дорожные заказы','Отвезти припасы и наладить связи',()=>openTab('routes')]);
  if(t==='market'&&G.level>=2)list.push(['Продать товары','Местные торговцы',()=>openTab('sell')]);
- if(s.job)list.push([titleOf(s),'Работа • '+Math.floor(s.job.progress*100)+'%',()=>doOrder(jobGoal(s))]);
+ if(s.job)list.push([titleOf(s),jobGoal(s).verb+' • '+Math.floor(s.job.progress*100)+'%',()=>doOrder(jobGoal(s))]);
  else if(available(s)&&t!=='family')list.push([(s.l?'Улучшить · ':'')+titleOf(s),textCost(priceOf(s)),()=>choose(s)]);
  if(!s.wall&&t===''&&G.level>=2)list.push(['Занять свободный двор','Выбор места',()=>openTab('city')]);
  }
