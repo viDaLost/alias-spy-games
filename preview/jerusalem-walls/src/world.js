@@ -148,6 +148,7 @@ function worksArt(t,x,y,l){
 }
 function architecture(s,ghost=false){
  let p=s.job?Math.min(7,Math.floor(s.job.progress*8)):s.l?8:0,x=s.x,t=ghost?G.plan.t:s.t;
+ if(typeof valleySite==='function'&&valleySite(s,x,ghost?8:p,t,ghost))return;
  if(ghost){p=8;c.globalAlpha=.52}
  if(s.wall){
  draw(wallArt(s.id,p,gates.includes(s.id),s.l),x-108,Y-148);
@@ -194,6 +195,7 @@ function limestone(g,clayPit){
 function countryArt(s){
  const x=s.x,t=s.t;
  if(t==='family'&&s.done||t==='rubble'&&G.salvaged)return;
+ if(typeof countryPlate==='function'&&countryPlate(s))return;
  let b=makeSprite(art,'outside'+s.id,222,158,()=>{
  let g=rng(129754+s.id);
  if(t==='rubble'){for(let i=0;i<20;i++)pebble(76+g()*70,150-g()*12,5+g()*12,1);timber(63,143,72,5)}else if(t==='quarry'||t==='clay'||t==='spring'){
@@ -207,7 +209,7 @@ function countryArt(s){
  for(let j=0;j<3;j++)leafTree(50+j*60,149,1,74+j*90+s.id);
  if(t==='salvage'||t==='forest')for(let j=0;j<6;j++){let v=55+j*4,z=144-j*8;timber(v,z,111-j*7,8);disk(v,z+4,4,4,oak);disk(v,z+4,3,3,amber);rect(v-1,z+3,2,2,oak);rect(v+11,z,29,1,amber)}
  }else if(t==='family'){
- leafTree(45,148,1,5474+s.id);
+ if(s.x!==-1330)leafTree(45,148,1,5474+s.id);
  for(let i=0;i<12;i++){let z=i*PI/6;pebble(113+cos(z)*14,149+sin(z)*3,3)}
  }
  });
@@ -234,6 +236,8 @@ function countryArt(s){
  }
 }
 function citizen(a,x,y,act=a.act){
+ if(typeof immigrant==='function'&&immigrant(a,x,y))return;
+ if(typeof stoneMason==='function'&&valleySheets.hammer&&act==='hammer'&&!a.moving&&!a.pack&&(a.task?.type||a.workType||a.role)!=='saw')return stoneMason(a,x,y);
  let v={...a,x,act},p={age:a.age,role:a.i%2?'Мать':'Отец',color:a.color};
  if(a.role==='cart'||a.pack&&G.carriage>0&&a.role==='carry'){cart(x-a.dir*34,y,a.dir,a.stride,!!a.pack);v.pack=''}
  roadPerson(v,p,y);
@@ -266,9 +270,9 @@ function drawCrowd(left,right){
  let people=G.people.filter(a=>a.x>=left-70&&a.x<=right+70&&onStreet(a));
  let e=G.esc;
  for(let s of G.country.filter(s=>s.t==='family'&&unlocked(s)&&!s.done&&s.x>left-70&&s.x<right+70&&s.id!==e?.id)){
- for(let i=0;i<4;i++)people.push({i:G.people.length+i,x:s.x+[40,17,-20,-47][i],dir:i?-1:1,act:i===1?'listen':'sit',age:[47,34,8,66][i],color:paints[6-i]})
+ for(let i=0;i<4;i++)people.push({traveller:i,i:G.people.length+i,x:s.x+[40,17,-20,-47][i],dir:i?-1:1,act:i===1?'listen':'sit',age:[47,34,8,66][i],color:paints[6-i]})
  }
- if(e)for(let i=0;i<4;i++)people.push({...e.members?.[i],i:G.people.length+i,x:e.members?.[i]?atFrame(e.members[i]):e.x-22*i*e.dir,age:[47,34,8,66][i],act:'listen',color:paints[6-i]});
+ if(e)for(let i=0;i<4;i++)people.push({...e.members?.[i],traveller:i,i:G.people.length+i,x:e.members?.[i]?atFrame(e.members[i]):e.x-22*i*e.dir,age:[47,34,8,66][i],act:'listen',color:paints[6-i]});
  let lanes=[-1e4,-1e4,-1e4],labels=[];
  for(let a of people.sort((a,b)=>a.x-b.x)){
  let close=Math.abs(a.x-G.r.x)<42;
@@ -345,11 +349,11 @@ function paint(ctx,w,h){
  treesOnRoad(left,right);
  for(let w of G.walls)if(visible(w))architecture(w);
  for(let s of G.plots)if(visible(s)){
- if(s.id%3===2&&!(G.walls[s.id].l&&gates.includes(s.id)&&!s.t))draw(makeSprite(art,'olive'+s.id,136,135,()=>leafTree(68,131,1.02,189+s.id)),s.x-147,Y-134);
- architecture(s,!!G.plan&&G.plan.id===s.id)
+ if(s.id%3===2&&s.id!==2&&!(typeof valleyHas==='function'&&valleyHas(s.t))&&!(G.walls[s.id].l&&gates.includes(s.id)&&!s.t))draw(makeSprite(art,'olive'+s.id,136,135,()=>leafTree(68,131,1.02,189+s.id)),s.x-147,Y-134);
+ if(s.id!==0||s.t||G.plan?.id===s.id||G.level>=2)architecture(s,!!G.plan&&G.plan.id===s.id)
  }
  for(let s of G.country.filter(visible))if(unlocked(s))countryArt(s);
- for(let s of G.walls)if(gates.includes(s.id)&&!s.l&&visible(s)){
+ for(let s of G.walls)if(gates.includes(s.id)&&!s.l&&visible(s)&&s.id!==0&&!G.plots[s.id].l){
  let x=s.x+(s.id%2?46:-50),top=Y-89;
  timber(x,top-15,3,32);
  for(let k=0;k<26;k++){
@@ -365,7 +369,7 @@ function paint(ctx,w,h){
  for(let s of G.plots.filter(visible))if(s.l){
  for(let side of [-1,1]){
  let a=s.x+side*45,b=Y-44-8*s.l;
- if(s.t!=='well'&&s.t!=='temple'){seg(a,b,a+side*24,b-9,oak);for(let j=1;j<5;j++){let z=a+side*j*4;rect(z,b-j,3,4+sin(T*2+j)*2,j%2?honey:red)}}
+ if(s.t!=='well'&&s.t!=='temple'&&!(typeof valleyHas==='function'&&valleyHas(s.t))){seg(a,b,a+side*24,b-9,oak);for(let j=1;j<5;j++){let z=a+side*j*4;rect(z,b-j,3,4+sin(T*2+j)*2,j%2?honey:red)}}
  }
  }
  for(let x of [roadMin-40,roadMax+40])if(Math.abs(x-camera)<W)for(let j=0;j<8;j++)pebble(x+Math.sign(x)*j*12,Y-j*3,28+j*4,1)
@@ -380,12 +384,13 @@ function paint(ctx,w,h){
  local(-left,0,()=>{
  for(let s of G.plots){
  if(s.x<left-80||s.x>right+80)continue;
- if(s.l&&light<.77){let x=s.x;glow(x-9,Y-23,57,'#ff912a88');torch(x-14,Y-23);
+ if(s.l&&light<.77&&!(typeof valleyHas==='function'&&valleyHas(s.t))){let x=s.x;glow(x-9,Y-23,57,'#ff912a88');torch(x-14,Y-23);
  if(s.t!=='well'&&s.t!=='temple')for(let z of [-36,18]){rect(x+z-3,Y-29-8*Math.max(1,s.l),6,9,amber);glow(x+z,Y-28-8*s.l,22,'#ffab3e88')}}
  }
  for(let w of G.walls.filter(w=>w.l&&Math.abs(w.x-camera)<W*.6)){
- if(light<.8)torch(w.x-55,Y-82-w.id%4*6)
+ if(light<.8&&(w.id!==0||typeof valleySite!=='function'))torch(w.x-55,Y-82-w.id%4*6)
  }
+ if(typeof lanternPools==='function')lanternPools(left,right);
  for(let s of projects()){
  let v=s.job.progress;rect(s.x-23,Y-104,46,5,ink);rect(s.x-22,Y-103,44*v,3,honey)
  }
@@ -402,7 +407,7 @@ function paint(ctx,w,h){
  drawCrowd(left,right);donkey(frameMount(G.r),atFrame(G.r),Y+14);
  if(G.strike&&G.time-G.strike.t<.51&&at(G.strike.x,47)&&!G.task){
  let x=G.r.x+38*G.r.dir,dt=G.time-G.strike.t;
- citizen({i:0,age:39,workType:'cut',color:G.era?sea:red,dir:G.r.dir,stride:0,moving:false,act:'hammer'},x,Y+9);
+ citizen({i:0,age:39,contact:dt,workType:'cut',color:G.era?sea:red,dir:G.r.dir,stride:0,moving:false,act:'hammer'},x,Y+9);
  for(let i=0;i<8;i++)rect(x+G.r.dir*14+cos(i*13)*dt*51,Y-7-sin(dt*6.1)*(6+i*1.7),2,2,honey)
  }
  if(light<.8)rect(left,0,W,Y+36,'#1420551c');

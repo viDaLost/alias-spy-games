@@ -169,6 +169,7 @@ function donkey(r,x,y){
  glyph(-21,-32,['.iiiiiiiii.','iccccccccbi','ihaaahaacbi','ibbbhbbbbbi','iccbhbbbcbi','iaachccaabi','iccccccccbi','.ibbbbbbbi.'],{i:ink,c:'#954335',b:'#552436',a:'#cb7140',h:honey});
  if(G.pack||G.haul||G.delivery!=null)wares(-17,-34,G.pack||'block');
  if(off)return;
+ if(typeof seatedPose==='function'&&seatedPose(r,q,gx,gy,bob))return;
  mantle(lean,bob,breeze);
  cutout(ink,lean-4,-55-bob,lean+4,-54-bob,7,-43,5,-36,-7,-36);
  cutout('#f6dca5',lean-3,-54-bob,lean+3,-53-bob,6,-43,4,-37,-5,-37);

@@ -59,7 +59,7 @@ const icon=k=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
  hammer:'M3 21l9-12 3 3-9 10zM6 6l5-4 10 8-4 5z',box:'M2 8l10-6 10 6v10l-10 5-10-5zM2 8l10 5 10-5M12 13v10'
  }[k]||'M4 12h16M14 6l6 6-6 6')+'"/></svg>';
 function cover(){
- running=false;closeBook();fresh(false);G.title=true;G.hour=17.7;G.r.x=-1190;G.r.cam=-1148;G.r.dir=1;G.people[0].x=-1074;G.people[1].x=-1016;G.walls[0].l=1;G.plots[1].l=2;
+ running=false;closeBook();fresh(false);G.title=true;G.hour=17.98;G.r.x=-1190;G.r.cam=-1148;G.r.dir=1;G.people[0].x=-1074;G.people[1].x=-1016;G.walls[0].l=1;G.plots[1].l=2;
  G.walls[4].l=1;G.plots[3].l=2;G.plots[5].l=1;$('game').hidden=true;$('cover').hidden=false;
  let old=loadGame();
  handlers=[];$('cover').innerHTML='<svg class="seal" viewBox="0 0 100 50" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 45h90M22 44V23h5v5h5v-5h5v12h5V17h6v4h5v-4h5v18h5V23h5v5h5v-5h5v21M46 44v-6a4 4 0 0 1 8 0v6M32 20Q50 1 68 20M50 0v8M28 5l5 8M72 5l-5 8M85 17l-5 2M15 17l5 2"/></svg><div class="kicker">Библейские игры</div><h1>Иерусалим</h1><h2>Камень за камнем</h2><div class="row">'+(old?button('Продолжить',()=>begin(old),'gold'):'')+button(old?'Начать заново':'Начать путь',()=>{if(old){begin(old);openTab('reset')}else begin()},old?'':'gold')+'</div>';
@@ -138,7 +138,7 @@ function advance(now){
  if(menu){if(dirty){paint(ctx,W,H);dirty=false}return}
  if(!running){
  if(now-lastPaint<40)return;
- G.time=now*.001;G.r.cam=-1148+sin(G.time*.16)*53;paint(ctx,W,H);lastPaint=now;return
+ G.time=now*.001;G.r.cam=-1148+sin(G.time*.16)*26;paint(ctx,W,H);lastPaint=now;return
  }
  // RAF and the visible-WebView wakeup both consume this single elapsed-time budget.
  lag=Math.min(.48,lag+elapsed*G.speed);

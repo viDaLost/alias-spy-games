@@ -126,7 +126,7 @@ function follow(dt){
  let home=G.families===1?1:e.x<0?3:10;
  for(let j=0;j<4;j++){
  let m=e.members[j];personIn(m.x,j<2?'free':j===2?'child':'elder',home);
- Object.assign(G.people.at(-1),{age:[47,34,8,66][j],color:paints[6-j],dir:m.dir,stride:m.stride,v:m.v,arriving:true})
+ Object.assign(G.people.at(-1),{traveller:j,age:[47,34,8,66][j],color:paints[6-j],dir:m.dir,stride:m.stride,v:m.v,arriving:true})
  }
  G.esc=null;G.hints=[];notify('Все четверо у ворот. Им нужен дом.',true);learn(1);
  if(G.families===1&&!drive&&Math.abs(r.x-e.base)<90)go(G.plots[1].x)

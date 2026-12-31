@@ -104,6 +104,7 @@ function horizon(camera){
  c.globalAlpha=.10+light*.76;
  layer(1,.08,g=>cloudBank(g,width),T*1.65);c.globalAlpha=1;
  layer(2,.121,g=>ridgePaletteLayer(g,0));
+ if(typeof hillCountry==='function'&&hillCountry(camera))return;
  layer(3,.168,g=>ridgePaletteLayer(g,1));
  layer(4,.21,g=>highQuarter(g,width));
  c.globalAlpha=.29+.12*twilight;band(0,0,W,Y,'#ffcbb300','#ffcca6af','#ffba7d','#ee9e77');c.globalAlpha=1;
@@ -342,7 +343,7 @@ function waterLine(camera){
  }
  mirrorContext.drawImage(c.canvas,0,y-mh,W,mh,0,0,W,mh);
  band(0,y,W,h,'#101d33','#245066','#193046','#10172d');
- c.globalAlpha=.67+.14*light;
+ c.globalAlpha=.78+.10*light;
  for(let j=0;j<h&&j<mh-7;j+=2){
  let d=round((sin(j*.37+T*1.77)+.6*sin(j*2.7+T*2.3))*(.4+j*.031));
  let v=round(sin(j*.24+T*1.6)*Math.min(3,j*.051));
@@ -450,7 +451,9 @@ function orchardTree(seed,palm=false){
 function treesOnRoad(left,right){
  for(let x of [-2485,-2238,-2010,-1695,-1434,-1280,-796,-310,338,808,1189,1410,1710,2113,2350,2563]){
  if(x<left-144||x>right+144)continue;
+ if(typeof oliveAt==='function'&&valleyHas('olive')&&[-1280,-796,338,1189,2113].includes(x)){oliveAt(x,Y-4,x===-1280?201:172);continue}
  let which=Math.abs(x)%11, palm=[-2238,-1434,-310,338,808,1410,2350].includes(x);
+ if(typeof valleyGrove==='function'&&valleyGrove(x,palm))continue;
  let img=orchardTree(which,palm),base=x-138,top=Y-227;
  let shift=prefs.reduce?0:sin(T*.92+x)*1.55;
  if(shift===0)draw(img,base,top);
