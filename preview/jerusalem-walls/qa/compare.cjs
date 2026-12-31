@@ -5,8 +5,8 @@ let out=createCanvas(2*w+8,3*h+60),ct=out.getContext('2d');ct.fillStyle='#15182d
 for(let col of [0,1]){
  let dir=col?'':process.argv[2]||'/tmp/before/';
  const src=['math','pixel','people','mount','street','data','city','life','guide','world'].map(k=>fs.readFileSync(dir+'src/'+k+'.js','utf8')).join('\n');
- ct.fillStyle='#ffeead';ct.font='bold 20px DejaVu Sans';ct.fillText(col?'II    ·    Огни дозора':'I    ·    Первые ворота',col*(w+8)+20,30);
- let cw=col?w:612,ch=col?h:282;let ctx=createCanvas(cw,ch).getContext('2d');ct.imageSmoothingEnabled=false;
+ ct.fillStyle='#ffeead';ct.font='bold 20px DejaVu Sans';ct.fillText(col?'II    ·    Свет Иудеи':'I    ·    Огни дозора',col*(w+8)+20,30);
+ let cw=w,ch=h;let ctx=createCanvas(cw,ch).getContext('2d');ct.imageSmoothingEnabled=false;
  vm.runInNewContext(src+`
  for(let [i,t] of [2,11,19].entries()){
  restore(saves[i]);G.hour=[7.8,20,17.65][i];G.parade=0;

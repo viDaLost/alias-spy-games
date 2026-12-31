@@ -60,130 +60,156 @@ function hoof(r,fore,near){
  let joint=fore?15+dx*.53+fold*6:-18+dx*.55-fold*4;
  return {x,y,joint,mid:-12-h*.66,fold,plant:!f?.air}
 }
+// Two independent outfits share the same saddle socket and rein targets.
+function leader(lean,bob,breeze,front=false){
+ let teal=G.era,dark=teal?'#103957':'#591e39',head=teal?'#60b9b8':'#ffc165';
+ local(lean,-bob,()=>{
+
+ if(front){
+ glyph(-7,-64,['...iihhhhii...','..ihwllwwhhi..','.iwllllwwhhhi.','ihhwwhhchhhcci','icccccchcccvvi','ihkksssssskkhi','.ikfiffsfifki.','.iifsfkfsfsi..','.ihbsbfbbshi..','..ihhhkhbhi...','..ihbhsshhi...','...ihhhhhbi...','....ihbhi.....'],{i:ink,h:'#382039',c:head,v:dark,w:honey,l:linen,k:oak,s:'#bd5b37',f:'#f4ab67',b:'#703438'})
+ }else{
+ let flick=round(2*sin(T*6));
+ cutout(ink,-5,-61,-11,-54,-19-breeze,-54+flick,-25-breeze,-51+flick,-21-breeze,-56+flick,-11,-58,-6,-63);
+ thread(-6,-60,-11,-53,-22-breeze,-54+flick,head,2);
+ profile(1,-58,'man',false,2,'#ffb869','#bc5836',sin(T*1.77)>.995,head,linen,teal?'#145372':'#cd6d39',true);
+ // Embroidered headband
+ rect(-6,-62,13,2,dark);rect(-5,-62,11,1,honey);rect(-1,-63,2,3,amber)
+ }
+ },1)
+}
+function mantle(lean,bob,breeze){
+ let teal=G.era,d=teal?'#113853':'#5c1741',b=teal?'#127485':'#a7223a',h=teal?'#37c4b8':'#ff623f';
+ let X=-22-breeze,Y=-29-breeze*.52+sin(T*5)*1.6;
+ cutout(ink,lean-4,-54-bob,lean+5,-52-bob,8,-39,4,-33,-9,-33,X+6,Y+1,X,Y+sin(T*6),X+3,Y-6,-15,-44);
+ cutout(d,lean-4,-53-bob,lean+4,-51-bob,6,-38,3,-34,-10,-34,X+2,Y,-16,-41);
+ cutout(b,lean-5,-52-bob,lean+2,-50-bob,-6,-42,X+3,Y-2,X+6,Y-7,-11,-46);
+ cutout(h,lean-4,-52-bob,-11,-45,X+4,Y-6,-13,-45);
+ thread(lean-6,-50-bob,-11,-42,X+4,Y-5,honey);seg(X+3,Y-4,X+2,Y,amber);
+ seg(-10,-40,-6,-44,h);rect(-12,-38,2,1,amber)
+}
 function donkey(r,x,y){
  let q=r.trot||0,w=r.weight||0,t=(r.cycle||0)*2*PI,stop=r.clip==='brake';
- let lift=round(w*(.58+q*.5)*(1-cos(t*2+.16))+(1-w)*sin(T*1.65)*.64);
+ let lift=round(w*(.62+q*.5)*(1-cos(t*2+.16))+(1-w)*sin(T*1.65)*.64);
  let nod=round(w*sin(t*2-.45)*1.48+(1-w)*sin(T*1.45)+(stop?1:0));
  let robe=G.era?'#14808a':'#ae3343',trim=G.era?'#83e3cf':'#f78849',shade=G.era?'#113e5d':'#61213b';
- let coat='#958379',under='#624958',edge='#e9bb86',silver='#f5dfb1',hide='#66352e';
+ let hair='#3c2837',deep='#574054',coat='#8f7370',edge='#caa085',silver='#f5dfb1',hide='#66352e';
+ let off=G.task||G.strike&&G.time-G.strike.t<.51&&at(G.strike.x,47);
  shadow(x,y,31,3);poly('#2817334a',x-11,y,x+13,y,x+sun*38+13,y+6,x+sun*38-11,y+6);
  local(x,y,()=>{
- if(r.turn>0&&!G.task){
- // Show the previous profile, a frontal crossing step and the new profile.
+ if(r.turn>0&&!off){
  let u=clamp(1-r.turn/.203,0,1);
  if(u>.3&&u<.7){turnFrame(r,robe,trim,shade,nod);return}
- let z=Math.min(u,1-u)/.3;
- c.scale((u<.5?-1:1)*(1-.37*z*z),1)
+ let z=Math.min(u,1-u)/.3;c.scale((u<.5?-1:1)*(1-.32*z*z),1)
  }
- if(w>.45&&!prefs.reduce)for(let j=0;j<7;j++){
- let a=((r.cycle||0)*2+j/7)%1;
- rect(-15-a*26,-2-a*9+sin(j)*2,2+a*3,1+a*2,night?'#ffcd8834':'#ffd59560')
+ function leg(fore,near){
+ let {x:h,y:v,joint:k,mid:l,fold,plant}=hoof(r,fore,near);
+ let thigh=fore?12:-16,hip=-25-lift,j=fore?11+(k-15)*.36:-11+(k+18)*.4,mid=-18-lift-fold;
+ let angle=plant?1:1+round(fold*1.6);
+ // Thigh and upper forelimb lead to separate stifle/hock and elbow/carpus.
+ let fet=h-angle,base=v-3;
+ for(let a=1;a>=0;a--){
+ let col=a?ink:near?coat:'#5f4753';
+ seg(thigh-3-a,hip-3-a,j-2-a,mid-3-a,col,6+a*2);
+ seg(j-2-a,mid-3-a,k-1-a,l-1-a,col,3+2*a);
+ seg(k-1-a,l-1-a,fet-1-a,base-a,a?ink:near?edge:'#77535c',2+2*a);
+ seg(fet-1-a,base-a,h-1-a,v-1-a,a?ink:near?silver:coat,2+2*a)
  }
- function leg(front,near){
- let {x,y,joint:k,mid:m,fold}=hoof(r,front,near),dark=near?'#433347':'#2c2337',skin=near?'#ac8c75':'#624958',bone=near?'#ecd1a3':'#936d61';
- let shoulder=front?13:-16,elbow=front?11+fold: -10+fold*3,h=-26-lift,ey=-18-lift-fold;
- function rod(a,b,u,v,d,k){seg(a-(d>>1),b-(d>>1),u-(d>>1),v-(d>>1),k,d)}
- rod(shoulder,h,elbow,ey,front?7:9,dark);rod(elbow,ey,k,m,5,dark);
- rod(k,m,x-1,y-2,4,dark);
- rod(shoulder,h,elbow,ey,front?5:7,skin);rod(elbow,ey,k,m,3,skin);
- rod(k,m,x-1,y-2,2,bone);
- rect(k-1,m-1,3,3,skin);rect(x-2,y-3,3,3,bone);
- rect(x-2,y,5,2,ink);rect(x-1,y-1,3,1,dark);if(near)rect(x+1,y-1,1,1,edge)
+ if(near){
+ seg(j+1,mid-2,k+1,l,edge);seg(k,l,fet,base,'#f2cfa0');
+ rect(k-1,l-1,2,2,hair);rect(fet,base,2,1,'#ffeece')
+ }
+ rect(h-2,v,5,2,ink);rect(h-2,v-1,4,1,near?hair:deep);rect(h+1,v,2,1,near?'#bf9473':coat);
+ if(plant)rect(h-3,-1,7,1,'#412238a6')
  }
  leg(false,false);leg(true,false);
- let flick=round(4*sin(T*2.7)+sin(T*2)**15*5);
- seg(-19,-29-lift,-25-flick,-20,ink,2);seg(-25-flick,-20,-25-flick,-13,ink,2);
- seg(-25-flick,-16,-28-flick,-9,under,4);seg(-26-flick,-15,-28-flick,-11,ink,2);
+ if(w>.45&&!prefs.reduce)for(let j=0;j<10;j++){
+ let a=((r.cycle||0)*2+j/10)%1;
+ rect(-16-a*26,-2-a*9+sin(j)*2,2+a*3,1+a*2,night?'#ffcd8834':'#ffd59560')
+ }
+ let lean=round(w*(1+q*2+sin(t*2-.45)*.7))-(stop?3:0),bob=round(w*(q+1)*sin(2*t-.38)),breeze=round(w*(4+q*5)+sin(T*4));
+ let graze=r.graze||0,gx=round(graze*8)+nod,gy=round(graze*23)+nod;
  local(0,-lift,()=>{
- poly(ink,-23,-24,-21,-31,-14,-35,7,-34,19,-31,21,-23,14,-17,-10,-16,-20,-18);
- poly(coat,-22,-25,-20,-30,-14,-34,9,-33,19,-30,18,-22,13,-18,-12,-17,-20,-20);
- poly(under,-21,-25,-14,-23,10,-23,18,-26,14,-18,-11,-17,-19,-19);
- poly(silver,-14,-22,13,-22,10,-18,-8,-17);
- rect(-17,-33,9,2,edge);rect(-20,-31,4,2,'#caab8d');
- let graze=r.graze||0,gx=round(graze*8),gy=round(graze*21);
- poly(ink,6,-29,16+gx,-44+nod+gy,26+gx,-37+nod+gy,20,-21,14,-19);
- poly(coat,9,-29,18+gx,-43+nod+gy,24+gx,-36+nod+gy,19,-22,14,-22);
- if(gy>8){seg(14,-26,20+gx,-38+gy,ink,8);seg(14,-26,20+gx,-38+gy,coat,6)}
- for(let i=0;i<8;i++){let b=-31-i*1.66+nod+gy*i/8,xx=7+i+gx*i/8;rect(xx,b,4,4,ink);rect(xx,b,2,1,under)}
- local(gx,nod+gy,()=>{
- let ear=round(sin(T*2.1)*1.5+sin(T*4)**19*2-q*2);
- poly(ink,19,-40,20+ear,-55,23+ear,-54,24,-41);
- seg(21,-43,21+ear,-52,'#ba8365',2);
- poly(ink,17,-39,10+ear,-53,14+ear,-52,21,-40);
- seg(17,-42,13+ear,-50,'#c38468',2);
- poly(ink,15,-42,23,-45,29,-41,38,-33,38,-28,34,-26,23,-29,16,-34);
- poly(coat,16,-41,23,-44,28,-40,36,-32,34,-28,24,-30,17,-35);
- poly(under,17,-37,22,-36,31,-31,30,-28,23,-30,17,-34);
- poly(silver,29,-32,34,-35,37,-32,37,-28,33,-27,28,-29);
- seg(24,-43,31,-37,edge);rect(34,-32,2,2,ink);rect(32,-29,4,1,under);
- rect(23,-40,4,3,ink);if(sin(T*2.9)<.986)rect(24,-40,1,1,linen);
- seg(18,-42,25,-31,hide,2);seg(26,-31,32,-37,red,2);rect(24,-32,3,3,honey);
- seg(26,-30,20,-28,ink);seg(20,-28,10-gx,-38-nod-gy,ink);
- if(graze>.9){for(let j=0;j<3;j++)seg(34,-27,34+j*4+sin(T*7+j)*2,-22+j,'#81943e',2)}
+ let tip=-25+round(3*sin(T*3.4)-w*6),end=-8-w*4+sin(t)*w*1.2;
+ thread(-18,-31,-28,-26,tip,end-5,ink,3);thread(-18,-31,-27,-25,tip,end-5,coat);
+ cutout(hair,tip+2,end-9,tip+4,end-3,tip+1,end,tip-3,end+2,tip-1,end-6);seg(tip,end-5,tip-1,end-1,deep);
+ cutout(ink,-22,-28,-19,-34,-13,-36,-4,-35,7,-34,14,-37,21,-31,20,-24,17,-20,6,-17,-7,-17,-19,-20,-22,-23);
+ cutout(coat,-21,-28,-18,-33,-12,-35,4,-33,14,-36,20,-31,19,-24,16,-21,6,-18,-7,-18,-18,-21,-21,-23);
+ cutout(deep,-21,-26,-13,-23,10,-22,17,-26,17,-21,6,-18,-8,-18,-19,-21);
+ cutout(edge,-19,-30,-16,-34,-10,-34,-8,-32,-14,-32);
+ seg(-19,-32,-14,-34,silver);seg(-6,-20,5,-19,edge,2);
+ // Neck follows the jaw down to the verge while the withers stay on the body.
+ cutout(ink,5,-32,18+gx,-48+gy,24+gx,-44+gy,26+gx,-38+gy,21+gx,-34+gy,20,-25,14,-22);
+ cutout(coat,7,-32,19+gx,-46+gy,23+gx,-42+gy,25+gx,-38+gy,21+gx,-35+gy,19,-25,15,-23);
+ cutout(edge,16,-23,22+gx,-42+gy,25+gx,-38+gy,20,-26);
+ seg(8,-33,18+gx,-45+gy,hair,3);
+ for(let j=0;j<6;j++)seg(9+(9+gx)*j/6,-34+(-10+gy)*j/6,8+(9+gx)*j/6,-37+(-10+gy)*j/6,hair,2);
+ local(23+gx,-42+gy,()=>{
+ let a=sin(T*3.8)*1.5+sin(t)*w,b=-3+round(sin(T*1.39)>.91?4:0)+graze*7;
+ for(let [ex,ey,col] of [[4+a,-13,deep],[-6+b-a,-12,coat]]){
+ cutout(ink,-4,-1,ex-2,ey+4,ex-1,ey,ex+2,ey+1,ex+3,ey+6,0,1);
+ seg(-2,-3,ex,ey+2,col,2);seg(-2,-3,ex+1,ey+3,'#da9679')
+ }
+ glyph(-6,-5,[
+ '..iiiiiiii....','..idcaaaali...','.idcccaacaai..','idcccccscchi..','idcdccaaiiaci.','idcdcaaacicai.','idddcccccaali.','.iddccacccahal.','..iddcccsaasal.','...iddccsllllli','....idddsliiisi','.....iidsllssi.','.......iiisssi.','.........iiii..'
+ ],{i:ink,d:deep,c:coat,a:edge,l:silver,s:'#cd9a7b',h:honey});
+ if(sin(T*2.7)>.986)rect(3,-1,2,2,coat);else rect(4,-1,1,1,linen);
+ seg(-4,-3,1,5,hide,2);seg(-4,-3,1,5,amber);seg(3,5,7,2,hide,2);seg(4,5,7,3,amber);
+ rect(-2,1,3,3,hide);rect(-1,1,2,2,honey);
+ if(graze>.88)for(let j=0;j<3;j++)seg(7,7,11+j*2+sin(T*7+j)*2,10+j,'#81943e')
  })
  });
  leg(false,true);leg(true,true);
  local(0,-lift,()=>{
- rect(-16,-35,27,15,shade);rect(-15,-34,25,11,robe);
- rect(-15,-26,25,1,honey);rect(-15,-23,25,1,amber);
- for(let j=0;j<6;j++){rect(-14+j*4,-30,2,2,honey);rect(-14+j*4,-21,1,3,amber)}
- rect(-12,-37,21,5,ink);rect(-9,-36,14,2,'#b3633a');
- rect(-22,-33,11,11,hide);rect(-21,-32,9,4,'#af5c38');rect(-17,-30,2,4,honey);
- if(G.pack||G.haul||G.delivery!=null){
- for(let j=0;j<3;j++){rect(-25+j*5,-40-j%2*4,7,10,'#8e685a');rect(-24+j*5,-39-j%2*4,5,5,'#c5b194')}
- for(let j=0;j<4;j++)rect(-25,-33+j*3,16,2,amber);rect(-19,-35,2,12,hide)
+ // A patterned wool pad, leather skirt, side pouch and girth.
+ cutout(ink,-16,-34,10,-35,10,-21,6,-18,-15,-20);
+ cutout(shade,-15,-34,9,-34,9,-22,6,-19,-14,-21);
+ rect(-14,-32,22,8,robe);rect(-15,-24,24,1,trim);rect(-15,-22,24,1,honey);
+ for(let j=0;j<6;j++){let u=j*4-14;rect(u,-26,1,1,honey);rect(u+1,-28,2,2,trim);rect(u,-20,1,2+j%2,amber)}
+ rect(-12,-37,21,5,ink);rect(-9,-36,16,2,'#b3633a');rect(-10,-34,17,1,amber);
+ glyph(-21,-32,['.iiiiiiiii.','iccccccccbi','ihaaahaacbi','ibbbhbbbbbi','iccbhbbbcbi','iaachccaabi','iccccccccbi','.ibbbbbbbi.'],{i:ink,c:'#954335',b:'#552436',a:'#cb7140',h:honey});
+ if(G.pack||G.haul||G.delivery!=null)wares(-17,-34,G.pack||'block');
+ if(off)return;
+ mantle(lean,bob,breeze);
+ cutout(ink,lean-4,-55-bob,lean+4,-54-bob,7,-43,5,-36,-7,-36);
+ cutout('#f6dca5',lean-3,-54-bob,lean+3,-53-bob,6,-43,4,-37,-5,-37);
+ seg(lean,-49-bob,1,-42,'#ab6851',2);rect(-6,-41,12,3,hide);rect(-6,-41,12,1,amber);
+ cutout(ink,-6,-38,4,-38,9,-33,5,-24,0,-24,1,-31,-5,-32);
+ cutout(robe,-5,-38,4,-37,8,-33,4,-26,1,-26,3,-32,-5,-33);
+ seg(-4,-34,4,-33,trim);seg(5,-33,3,-27,amber,2);
+ glyph(-1,-28,['.ibbbbi','.ibhabi','ibbcbi.','ibaabbii','ibbbbbbi','iiiiiiii'],{i:ink,a:amber,b:hide,h:honey,c:robe});
+ leader(lean,bob,breeze);
+ seg(lean-5,-51-bob,lean,-48-bob,robe,3);seg(lean-4,-51-bob,lean+2,-48-bob,trim);
+ let hx=12+lean+nod,hy=-41-bob;
+ thread(hx,hy,18,-28+gy,24+gx,-37+gy,ink,2);thread(hx,hy,18,-28+gy,24+gx,-37+gy,amber);
+ seg(lean-3,-49-bob,lean+1,-42-bob,ink,6);seg(lean+1,-42-bob,hx,hy-2,ink,5);
+ seg(lean-2,-48-bob,lean+2,-41-bob,robe,4);seg(lean+1,-41-bob,hx,hy-1,trim,3);
+ seg(lean-3,-48-bob,lean+2,-40-bob,honey);rect(hx-2,hy-1,2,4,linen);rect(hx+1,hy-1,3,3,'#fcb56e');
+ if(night){
+ let u=hx+round(1.7*sin(T*3+t)),v=hy+8;
+ seg(hx+2,hy,u+2,v-2,ink);rect(u-1,v-2,7,9,ink);rect(u,v,5,5,amber);rect(u+1,v,3,4,linen);
+ glow(u+2,v+2,31,'#ff942986')
  }
- if(G.task||G.strike&&G.time-G.strike.t<.51&&at(G.strike.x,47))return;
- // Saddle and legs share the body's vertical frame. Upper torso lags behind.
- seg(-4,-36,5,-30,ink,6);seg(5,-30,3,-19,shade,5);
- rect(3,-21,5,5,hide);rect(3,-17,10,3,ink);rect(7,-18,4,1,amber);
- local(round(q*1.6+(r.lean||0)),round(-sin(t*2-.4)*w*.77),()=>{
- let wind=round(w*(5+q*3)+sin(T*3.1)),wave=round(sin(T*4.4)*2+cos(t*2-.82)*w*1.8);
- let flap=round(sin(T*5.7+1)*1.6+w*2*cos(t));
- poly(shade,-10,-42,-23-wind,-34+wave,-28-wind,-32+wave+flap,-18,-32,-9,-33);
- seg(-10,-39,-23-wind,-33+wave,trim);
- poly(ink,-7,-51,-2,-44,-10,-32,-24-wind,-32+wave,-16,-39);
- poly(robe,-6,-50,-2,-44,-10,-33,-22-wind,-33+wave,-14,-39);
- seg(-7,-47,-18-wind,-34+wave,trim,2);
- poly(ink,-8,-49,3,-51,7,-35,-10,-35);
- poly(robe,-7,-48,2,-50,5,-36,-8,-36);rect(-5,-46,3,9,shade);
- rect(-7,-40,13,3,hide);rect(1,-40,3,2,amber);
- seg(-2,-48,4,-42,shade,5);seg(-2,-48,4,-42,trim,3);rect(5,-43,3,5,linen);seg(8,-41,11,-39,'#d98952',3);
- rect(-7,-59,13,12,ink);rect(-3,-59,9,9,'#bf603e');rect(1,-58,6,6,'#f1ab69');
- rect(6,-54,2,2,'#f4af66');rect(2,-56,5,1,ink);rect(4,-55,2,2,ink);
- poly('#382033',-4,-54,0,-54,3,-51,8,-51,7,-47,3,-44,-4,-48);
- rect(4,-50,3,1,'#ae6944');rect(-1,-51,1,4,under);
- poly(ink,-9,-57,-8,-63,-3,-66,4,-65,8,-61,8,-57);
- rect(-7,-63,12,5,honey);rect(-5,-65,8,2,linen);rect(-8,-61,16,2,linen);
- rect(-8,-59,16,2,robe);rect(-9,-58,5,11,amber);rect(-8,-58,2,9,linen);
- seg(-7,-54,-16-wind,-49+wave,honey,2);seg(-16-wind,-49+wave,-21-wind,-50+wave,linen);
- if(night){seg(11,-38,11,-31,ink);rect(8,-32,7,9,ink);rect(9,-31,5,6,'#fc802f');rect(10,-30,3,4,linen);glow(12,-27,30,'#ff9b2b65')}
- })
  })
  },r.dir)
 }
-
-
-// Short frontal passing pose between the two profiles.
 function turnFrame(r,robe,trim,shade,bob){
- let side=r.turn>.105?-1:1;
  let yaw=round((.102-r.turn)*114);
- seg(0,-29,-yaw*2,-10,ink,3);
- el(0,-25,15,12,ink);el(0,-26,14,11,'#8e736a');
- for(let s of [-1,1]){
- let up=s===side?3:0;
- seg(9*s,-21,s*12,-3-up,'#574453',4);rect(s*12,-3-up,5,3,ink);
- seg(6*s,-22,5*s,-12-up,'#c59876',4);seg(5*s,-12-up,6*s,-4-up,'#e5bf8d',3);
- rect(6*s,-4-up,4,3,ink);rect(12*s-2,-34,5,15,shade);rect(12*s-2,-21,6,3,ink)
+ for(let j of [-1,1]){
+ let a=j*7-yaw/2;
+ seg(a,-27,a,-6,'#604857',3);rect(a,-6,3,4,'#c3967d');rect(a,-3,4,3,ink);
+ cutout(shade,0,-51,j*11,-39,j*15,-22,0,-26);
+ seg(j*9,-37,j*12,-24,ink,5);seg(j*9,-37,j*12,-26,robe,4)
  }
- rect(-10,-50,20,16,ink);rect(-9,-49,18,14,robe);rect(-8,-43,16,2,trim);
- rect(-6,-60,13,14,ink);rect(-5,-58,11,7,'#e29456');rect(-3,-55,2,2,ink);rect(3,-55,2,2,ink);
- rect(-7,-63,14,6,honey);rect(-5,-65,9,3,linen);rect(-8,-59,16,2,robe);
+
+ disk(0,-28,11,10,ink);disk(0,-28,10,9,'#876565');
+ for(let j of [-1,1]){seg(j*4,-24,j*5+yaw*.6,-4,'#aa8371',4);rect(j*5+yaw*.6,-4,4,2,linen);rect(j*5+yaw*.6,-2,5,2,ink)}
+ rect(-6,-52,13,16,robe);rect(-5,-48,11,2,trim);leader(0,bob,0,true);
+ for(let j of [-1,1]){seg(j*6,-50,j*9,-40,trim,4);seg(j*9,-40,yaw+j*4,-36,amber,2)}
  local(yaw,bob,()=>{
- for(let s of [-1,1]){seg(4*s,-41,s*10,-52,ink,4);seg(5*s,-41,s*10,-50,'#c48762',2)}
- el(0,-33,10,12,ink);el(0,-34,9,10,'#96827b');
- rect(-7,-36,3,3,ink);rect(5,-36,3,3,ink);rect(-7,-30,15,2,robe);rect(-6,-28,13,7,'#f3d9ac');
- rect(-4,-26,2,2,ink);rect(3,-26,2,2,ink);
- if(night)torch(13,-28)
+ for(let j of [-1,1]){seg(3*j,-43,8*j,-55,ink,4);seg(3*j,-43,8*j,-54,'#b37261',2)}
+ disk(1,-38,8,9,ink);disk(1,-38,7,8,'#aa8577');
+ for(let j of [-1,1]){rect(5*j,-41,2,2,ink);rect(6*j,-42,1,1,linen)}
+ disk(1,-32,5,4,'#eed0a6');rect(-4,-36,11,2,'#76362d');rect(-2,-33,2,1,ink);rect(3,-33,2,1,ink)
  })
+
 }

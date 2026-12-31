@@ -4,7 +4,7 @@ const document={createElement:()=>createCanvas(1,1)};
 let b=createCanvas(1242,810),o=b.getContext('2d');o.imageSmoothingEnabled=false;
 o.fillStyle='#101328';o.fillRect(0,0,b.width,b.height);
 o.fillStyle='#ffe19b';o.font='bold 22px DejaVu Sans';
-o.fillText('I  —  Первые ворота        II  —  Огни дозора       •       Разворот после 1,20 с',20,35);
+o.fillText('I  —  Огни дозора        II  —  Свет Иудеи       •       Разворот после 1,20 с',20,35);
 let instants=[0,12,24,36,48,60,72,82,88,96,118,276];
 for(let col of [0,1]){
  let dir=col?'':process.argv[2]||'/tmp/before/';
@@ -19,7 +19,7 @@ for(let col of [0,1]){
  }
  }`,{ctx,document,instants,sample:(img,f,x,y,v,d)=>{
  let i=instants.indexOf(f),left=8+205*(i%6),top=50+378*Math.floor(i/6)+186*col;
- o.drawImage(img,x-49,y-68,100,73,left,top,200,146);o.fillStyle=col?'#feeaa5':'#adb3c6';o.font='15px DejaVu Sans';o.fillText((col?'II':'I')+'   '+(f/60).toFixed(2)+'c   v '+v+'   Δ '+d,left+2,top+168)
+ o.drawImage(img,x-49,y-74,100,79,left,top,200,158);o.fillStyle=col?'#feeaa5':'#adb3c6';o.font='15px DejaVu Sans';o.fillText((col?'II':'I')+'   '+(f/60).toFixed(2)+'c   v '+v+'   Δ '+d,left+2,top+176)
  }});
 }
 fs.writeFileSync('/tmp/ride.png',b.toBuffer('image/png'))

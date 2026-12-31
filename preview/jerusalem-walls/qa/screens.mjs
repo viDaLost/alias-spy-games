@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-const html=fs.readFileSync('build/index.html','utf8').replace('jerusalem.vigil.v4.', 'jerusalem.qa.v3.');
+const html=fs.readFileSync('build/index.html','utf8').replace('jerusalem.judea.v5.', 'jerusalem.qa.v3.');
 const frame=(file,w,h)=>'<body style="margin:0"><iframe width="'+w+'" height="'+h+'" style="border:0" src="'+file+'"></iframe>';
 const state=i=>fs.readFileSync('/tmp/jstate-'+i+'.json','utf8');
 for(let i=1;i<=20;i++){

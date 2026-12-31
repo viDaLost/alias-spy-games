@@ -46,40 +46,59 @@ function pebble(x,y,s,k=0){
  seg(x-s*.56,y-s*.68,x+s*.43,y-s*.76,f[2])
 }
 function clay(x,y,k=1){
- local(x,y,()=>{c.scale(k,k);el(0,-6,5,7,'#682c2c');el(-1,-7,4,6,'#be5730');rect(-3,-14,6,6,'#b2562e');rect(-4,-15,8,2,amber);rect(-4,-9,2,5,'#f28a44');rect(-5,-6,10,1,honey);rect(-3,-15,5,1,oak)})
+ local(x,y,()=>{c.scale(k,k);glyph(-7,-19,[
+ '...ihhhhhhi...','...ibbbbbbi...','....chccbt....','.iibchccbbii..','icchctctttbbi.','icihtcccbtici.','ibihtcccttibi.','.ibshhhhtbbi..','..hhccccctti..','.ihccctccttb..','.ihccccccttb..','.ibhchhhchbb..','..htccccctbi..','..bchcccttbi..','..bccctttbbi..','...btttbbbi...','....bbbbbi....','....bcttbi....','...ihhccbi....'
+ ],{i:ink,b:'#612434',h:'#ffcb70',s:linen,c:'#ca6134',t:'#a43b29'})})
 }
-// A branching olive with broken patches of sky, lit ochre tips and muted green undersides.
+// Small clumps are painted back to front, not sprinkled over a round mask.
+function spray(g,x,y,w,h,tones,exposed){
+ let [black,dark,mid,green,lit,hot]=tones;
+ for(let j=0;j<12;j++){
+ let t=PI*2*j/12,a=x+cos(t)*w*.67,b=y+sin(t)*h*.55;
+ disk(a,b,round(w*(.23+g()*.23)),round(h*(.29+g()*.21)),black)
+ }
+ for(let j=0;j<30;j++){
+ let t=g()*PI*2,z=Math.sqrt(g()),a=round(x+cos(t)*w*z),b=round(y+sin(t)*h*z);
+ let n=(b-y)/h+g()*.67+(exposed?-.5:.04)+(a-x)/w*.19;
+ let f=n<-.46?lit:n<.1?green:n<.46?mid:n<.93?dark:black;
+ let k=n<-.46?hot:n<.1?lit:n<.46?green:n<.93?mid:dark;
+ let d=2+round(g()*w*.25);
+ rect(a-d,b,d+3,2,f);rect(a-d+2,b-2,d,3,f);rect(a-1,b+1,4,3,f);
+ rect(a-d+2,b-2,2+round(g()*4),1,k);rect(a+2,b+1,2,1,k);
+ if(n<.4){rect(a-2,b-4,2,2,k);rect(a-4,b-3,3,1,f)}
+ }
+}
+function oliveBough(g,x,y,a,b,u,v,d){
+ for(let j=0;j<20;j++){
+ let t=j/20,p=bend(x,y,a,b,u,v,t),q=bend(x,y,a,b,u,v,t+.05),w=round(d*(1-.83*t));
+ for(let k=0;k<4;k++){
+ let w0=Math.max(1,w-[0,2,5,7][k]);
+ if(k&&w<k*2)break;
+ seg(p[0]-w/2+k%2,p[1]-w/2,q[0]-w/2+k%2,q[1]-w/2,['#291d37','#553142','#905048','#ce7851'][k],w0)
+ }
+ if(j%3===0)rect(p[0]-w*.4,p[1],1+g()*3,2,'#eeaa69')
+ }
+}
+const oliveLeaf=['#152539','#1e3940','#27524b','#587043','#979340','#e0b547'];
+const laurel=['#211f36','#26303e','#224946','#316653','#63954b','#ccb942'];
 function leafTree(x,y,s,seed){
  let g=rng(seed*6721),flip=g()<.5?-1:1;
- local(x,y,()=>{
- c.scale(s,s);
- let limbs=[],palette=seed%3===0?['#172535','#233a3b','#385447','#627448','#a8a553','#efc55e']:['#202438','#293741','#365348','#537349','#869642','#dabc59'];
- function bough(x,y,u,v,size){
- seg(x-size/2,y,u-size/2,v,'#301e31',size);
- seg(x,y,u,v,'#61343a',Math.ceil(size*.46));
- seg(x+size*.22,y,u+size*.24,v,'#a75238',1)
+ local(x,y,()=>{c.scale(s,s);
+ let pal=seed%3===0?laurel:oliveLeaf;
+ let nodes=[[-37,-52,17,11],[-16,-60,20,13],[15,-70,18,14],[29,-62,21,14],[44,-49,12,10],[-2,-79,19,10],[-26,-72,16,11],[10,-50,17,9]];
+ for(let j=0;j<5;j++){let [a,b,w,h]=nodes[j];spray(g,a,b+3,w+4,h,pal,false)}
+ for(let j of [-1,1])oliveBough(g,0,-12,7*j,-1,22*j,0,9);
+ oliveBough(g,0,1,-17,-36,12,-63,16);oliveBough(g,1,0,9,-28,-8,-42,10);
+ oliveBough(g,-3,-23,-10,-20,-41,-55,8);oliveBough(g,-3,-27,34,-35,31,-59,8);
+ oliveBough(g,-21,-32,-30,-44,-13,-60,4);oliveBough(g,-3,-39,-9,-64,-27,-69,5);
+ for(let j=0;j<nodes.length;j++){
+ let [a,b,w,h]=nodes[j];a+=g()*7-3;b+=g()*11-6;
+ thread(0,-38,a*.7,-33,a,b,'#462737',3);
+ for(let k=0;k<4;k++)seg(a,b+3,a-11+g()*22,b-g()*11,'#472e39',2);
+ spray(g,a,b,w,h,pal,j!==7);
+ if(j%2===0)spray(g,a-5,b-h*.73,w*.64,h*.68,pal,true)
  }
- for(let k=-2;k<=2;k++)bough(k*6,0,k,-11-g()*7,4);
- bough(0,-2,-6,-20,10);bough(-5,-19,0,-33,7);
- for(let j=0;j<7;j++){
- let a=(j-3)*11,b=-54-g()*21+Math.abs(a)*.59;
- let ax=j<3?-4:1,ay=-18-g()*12;
- bough(ax,ay,a*.73,b+12,4);bough(a*.73,b+12,a,b,3);
- for(let n=0;n<3;n++){
- let u=a+g()*23-11,v=b+g()*13-5;
- seg(a*.73,b+11,u,v,'#412733',2);limbs.push([u,v,9+g()*7])
- }
- }
- for(let [u,v,w] of limbs.sort((a,b)=>a[1]-b[1])){
- for(let j=0;j<38;j++){
- let a=g()*PI*2,r=Math.sqrt(g()),xx=u+cos(a)*r*w,yy=v+sin(a)*r*w*.65;
- let i=clamp(Math.floor(1.7+(v-yy)*.21+g()),0,4);
- rect(xx-3,yy,5+g()*5,3+g()*3,palette[i]);
- for(let z=0;z<4;z++)rect(xx+g()*12-6,yy+g()*7-5,1+g()*3,1+g(),palette[clamp(i+(g()<.25?2:1),0,5)])
- }
- for(let n=0;n<15;n++)rect(u+g()*w*2-w,v-g()*6-6,1+g()*3,1,palette[g()<.33?5:4])
- }
- for(let j=0;j<23;j++){let v=g()*22-11;seg(v,0,v*1.5,-g()*7,palette[j%5])}
+ for(let z=0;z<33;z++){let v=g()*32-16;seg(v,0,v*1.35,-g()*10,pal[z%5])}
  },flip)
 }
 function flag(x,y,col){
@@ -89,5 +108,42 @@ function flag(x,y,col){
  rect(x+2+i,a,1,12-Math.max(0,i-18),col);rect(x+2+i,a,1,1,amber);
  rect(x+2+i,a+8,1,1,'#f2c56c');if(i%6===0)rect(x+2+i,a+3,1,3,honey)
  }
+}
+
+
+// Pixel-locked silhouettes. All runs are drawn on integer boundaries.
+function glyph(x,y,rows,palette){
+ for(let j=0;j<rows.length;j++){
+  const row=rows[j];
+  for(let i=0,k;i<row.length;i=k){
+   const colour=palette[row[i]];
+   k=i+1;while(row[k]===row[i])k++;
+   if(colour)rect(x+i,y+j,k-i,1,colour)
+  }
+ }
+}
+function cutout(k,...p){
+ let lo=Infinity,hi=-Infinity;
+ for(let j=1;j<p.length;j+=2){lo=Math.min(lo,p[j]);hi=Math.max(hi,p[j])}
+ c.fillStyle=k;
+ for(let y=round(lo);y<round(hi);y++){
+  let xs=[],yy=y+.5;
+  for(let i=0,j=p.length-2;i<p.length;j=i,i+=2){
+   let a=p[i+1],b=p[j+1];
+   if((a<=yy)!==(b<=yy))xs.push(round(p[i]+(yy-a)*(p[j]-p[i])/(b-a)))
+  }
+  xs.sort((a,b)=>a-b);
+  for(let j=0;j<xs.length;j+=2)c.fillRect(xs[j],y,xs[j+1]-xs[j],1)
+ }
+}
+function bend(x,y,a,b,u,v,t){return [round((1-t)*(1-t)*x+2*t*(1-t)*a+t*t*u),round((1-t)*(1-t)*y+2*t*(1-t)*b+t*t*v)]}
+function thread(x,y,a,b,u,v,k,s=1,n=10){
+ let px=x,py=y;
+ for(let j=1;j<=n;j++){
+ let [dx,dy]=bend(x,y,a,b,u,v,j/n);seg(px,py,dx,dy,k,s);px=dx;py=dy
+ }
+}
+function disk(x,y,w,h,k){
+ for(let j=-h;j<=h;j++){let l=round(w*Math.sqrt(1-j*j/((h+.35)*(h+.35))));rect(x-l,y+j,l*2+1,1,k)}
 }
 
