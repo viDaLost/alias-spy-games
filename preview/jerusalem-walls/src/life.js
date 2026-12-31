@@ -219,9 +219,9 @@ function inhabitant(a,dt){
 function life(dt){
  for(let a of G.people){
  let d=a.stride;inhabitant(a,dt);
- if(a.stride!==d&&Math.floor(d/16)!==Math.floor(a.stride/16))cue(a.role==='cart'?'wheel':'step',a.x,.48);
+ if(a.stride!==d&&Math.floor(2*d/sandalCycle(a))!==Math.floor(2*a.stride/sandalCycle(a)))cue(a.role==='cart'?'wheel':'step',a.x,.48);
  if(a.act==='hammer'&&!a.moving){
- let n=Math.floor((G.time*5.7+a.i*2.7-PI/2)/(2*PI));
+ let n=Math.floor(blowCycle(G.time,a.i)-.5);
  if(a.hit!==n){cue(a.role==='saw'?'timber':'chisel',a.x);a.hit=n}
  }
  }
@@ -238,6 +238,22 @@ function life(dt){
  b.after=G.time+2.2;say(b,['Тихо у ворот','Благодарю!','Ещё ряд!'][G.day%3],4.6);break}
  }
 }
+// Reaction times belong to the simulation. Clipping a sprite, pausing and
+// saving near an animal never restart a flight or flip a running animal.
+const roadAnimals=[[-2298,3],[-2100,4],[-1691,3],[-1300,1],[-928,0],[-730,2],[-451,1],[-152,0],[183,1],[418,0],[922,2],[1215,3],[1740,4],[2141,3],[2370,4]];
+function wildlife(){
+ if(G.hour<5.7||G.hour>18.3)return;
+ const x=G.r.x, reactions=G.reactions??={};
+ function trigger(home,bird){
+  let key=(bird?'b':'h')+home,d=home-x,event=reactions[key],radius=bird?86:104;
+  if(!event&&Math.abs(d)<radius)reactions[key]={t:G.time,dir:d>=0?1:-1};
+  else if(event&&Math.abs(d)>230&&G.time-event.t>3.5)delete reactions[key]
+ }
+ let i=Math.round(x/124);
+ for(let j=i-1;j<=i+1;j++)if(Math.abs(j)%7===3||Math.abs(j)%7===1)trigger(j*124,true);
+ for(let key in reactions)if(key[0]==='b'&&Math.abs(+key.slice(1)-x)>380)delete reactions[key];
+ for(let [home,k] of roadAnimals)if(k>2)trigger(home,false)
+}
 function step(dt){
  if(G.parade){G.parade+=dt;if(G.parade>=16){G.parade=0;G.free=true;G.story=7;notify('Иерусалим • свободный город',true)}return}
  G.time+=dt;
@@ -249,7 +265,7 @@ function step(dt){
  if(G.haul&&at(haulSite().x)){
  let s=haulSite();s.job.worker=-1;s.job.delivered=true;s.job.progress=.18;G.haul=null;notify('Груз на месте. Помогите мастеру.')
  }
- follow(dt);life(dt);danger(dt);roadStep(dt);if(emitSound)streetAudio(dt);
+ wildlife();follow(dt);life(dt);danger(dt);roadStep(dt);if(emitSound)streetAudio(dt);
  if(G.time>=G.commission){commission();G.commission=G.time+2}
 
 }

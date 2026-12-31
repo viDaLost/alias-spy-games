@@ -1,14 +1,15 @@
 // Sample the same drive input in the baseline and current simulation.
 const fs=require('node:fs'),vm=require('node:vm'),{createCanvas}=require('@napi-rs/canvas');
 const document={createElement:()=>createCanvas(1,1)};
+require('./photos.cjs')(document);
 let b=createCanvas(1242,810),o=b.getContext('2d');o.imageSmoothingEnabled=false;
 o.fillStyle='#101328';o.fillRect(0,0,b.width,b.height);
 o.fillStyle='#ffe19b';o.font='bold 22px DejaVu Sans';
-o.fillText('I  —  Огни дозора        II  —  Свет Иудеи       •       Разворот после 1,20 с',20,35);
+o.fillText('I  —  Ворота Долины        II  —  Золотые ворота       •       Разворот после 1,20 с',20,35);
 let instants=[0,12,24,36,48,60,72,82,88,96,118,276];
 for(let col of [0,1]){
  let dir=col?'':process.argv[2]||'/tmp/before/';
- const src=['math','pixel','people','mount','street','data','city','life','guide','world'].map(k=>fs.readFileSync(dir+'src/'+k+'.js','utf8')).join('\n');
+ const src=['math','pixel','people','mount','valley','street','data','city','life','guide','world'].map(k=>fs.readFileSync(dir+'src/'+k+'.js','utf8')).join('\n')+'\nObject.assign(valleySheets,document.valley);\n';
  let ctx=createCanvas(544,264).getContext('2d');
  vm.runInNewContext(src+`
  fresh(false);G.hour=10;G.r.dir=1;G.r.x=-1560;G.r.cam=-1560;W=544;H=264;

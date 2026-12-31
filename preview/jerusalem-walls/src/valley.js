@@ -194,16 +194,22 @@ function seatedPose(r,q,gx,gy,bob){
  let z=night?2:(q>.53&&r.weight>.48&&r.clip!=='brake'?1:0);
  let [sx,sy]=[[67,80],[66,79],[60,79]][z];
  let ax=z===1?10:12,ay=-41-round(bob*.55),top=-36-round(bob*.5);
- if(z!==2){
+ if(z!==2&&!plates.actors){
   thread(ax,ay,20,-28+gy,24+gx,-37+gy,ink,2);
   thread(ax,ay,20,-28+gy,24+gx,-37+gy,amber)
  }
- let size=57,px=round(-sx*size/128)-1,py=top-round(sy*size/128);
+ let size=61,px=round(-sx*size/128)-1,py=top-round(sy*size/128);
  let image=makeSprite(art,'seated:'+z+':'+G.era,size,size,()=>{
   c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';
   c.drawImage(valleySheets.riders,z*128,G.era?128:0,128,128,0,0,size,size);
   c.imageSmoothingEnabled=false
  });
+ if(!prefs.reduce){
+  let dx=px+8,dy=py+30+round(sin(T*4)*1.5);
+  let edge=G.era?'#2a4d65':'#89283a';
+  thread(dx+11,dy-5,dx,dy+2,dx-3-q*7,dy+sin(T*5)*2,edge,2);
+  thread(dx+8,dy-6,dx+1,dy,dx-3-q*7,dy+sin(T*5)*2,amber)
+ }
  draw(image,px,py);
  if(z===2){glow(18,-42,33,'#ff93258f');rect(18,top-7,2,3,linen)}
  return true
@@ -226,7 +232,7 @@ function smallPlate(key,id,source,w,h){
  })
 }
 function stoneMason(a,x,y){
- const q=((T*5.7+(a.i||0)*2.7-PI/2)/(2*PI)+1)%1;
+ const q=(blowCycle(T,a.i||0)+.5)%1;
  const phase=a.contact!=null?Math.min(.5,a.contact):q;
  const f=strikeFrame(phase),u=f%4*136,v=f>3?134:0;
  const img=smallPlate('hammer'+f,'hammer',[u,v,136,f>3?135:132],49,48);
@@ -287,7 +293,11 @@ function countryPlate(s){
  if(G.esc?.id===s.id)return true;
  shadow(x,Y+3,20,3);
  for(let i=0;i<10;i++)pebble(x+cos(i*.628)*12,Y+2+sin(i*.628)*3,3);
- torch(x,Y-7);
+ if(plates.actors){
+ cel(208,x,Y+2);cel(framesOf(192,8,9),x,Y-4,1.8);
+ for(let i=0;i<5;i++){let p=(T*.65+i*.2)%1;rect(x+sin(i+p*5)*p*7,Y-14-p*19,1,1,'#ffb553')}
+ glow(x,Y-9,44+2*sin(T*6),'#ff892897')
+ }else torch(x,Y-7);
  if(!prefs.reduce)for(let i=0;i<7;i++){
   const a=(T*.29+i/7)%1;
   el(x+15*a+sin(a*6)*4,Y-14-a*46,2+5*a,2+9*a,'#f8d2b03a')
@@ -303,7 +313,7 @@ function immigrant(a,x,y){
  let mov=!!a.moving;
  let size=[46,45,38,44][id],axis=[22,22,18,21][id];
  let m=smallPlate('family'+id+mov,'family',[id*136,mov?137:0,136,mov?132:134],size,size);
- let f=mov?Math.floor(a.stride||0)%32:0;
+ let f=mov?Math.floor((a.stride||0)*32/sandalCycle(a))%32:0;
  shadow(x,y,10,2);
  local(x,y,()=>{
   if(!mov){draw(m,-axis,-size+1);return}
@@ -313,6 +323,7 @@ function immigrant(a,x,y){
    let d=(f+(side===1?0:16))%32;
    let toe=d<16?8-d:[-8,-8,-7,-6,-5,-4,-2,0,2,3,4,6,7,8,8,8][d-16];
    let z=d<16?0:[0,1,2,3,4,4,4,4,3,3,2,2,2,1,1,0][d-16];
+   toe=round(toe*sandalCycle(a)/32);
    let knee=round(toe*.5+z*.87),shade=side<0?'#512f32':'#ae5f33';
    seg(-2,-hem-3,knee-2,-6-z,shade,4);seg(knee-1,-6-z,toe-1,-3-z,shade,3);
    rect(toe-2,-2-z,7,2,ink);rect(toe-1,-3-z,4,2,'#9b5832');rect(toe+2,-2-z,3,1,amber)

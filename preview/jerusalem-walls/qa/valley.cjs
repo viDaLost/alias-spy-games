@@ -8,11 +8,11 @@ const path=require('node:path');
  const page=await browser.newPage({viewport:{width:844,height:390},hasTouch:true,isMobile:true});
  page.on('pageerror',e=>errors.push(e.message));
  let base='file://'+path.resolve('build')+'/';
- await page.goto(base+'index.html');await page.waitForFunction(()=>Object.keys(valleySheets).length===7);
+ await page.goto(base+'index.html');await page.waitForFunction(()=>Object.keys(valleySheets).length===7&&Object.keys(plates).length===3);
  const stages=await page.evaluate(()=>{
   let steps=new Set();
   for(let i=0;i<1000;i++)steps.add(strikeFrame(i/1000));
-  const result={frames:steps.size,contact:strikeFrame(0),sheets:Object.keys(valleySheets).length};
+  const result={frames:steps.size,contact:strikeFrame(0),sheets:Object.keys(valleySheets).length+Object.keys(plates).length};
   const b=document.createElement('canvas');b.width=640;b.height=330;
   const out=b.getContext('2d',{willReadFrequently:true});let seen=new Set();
   const level=G.walls[0],x=G.r.cam=G.r.x=-1080;
@@ -33,7 +33,7 @@ const path=require('node:path');
   }
   cover();return result
  });
- console.log(stages);assert.deepEqual(stages,{frames:8,contact:7,sheets:7,views:9});
+ console.log(stages);assert.deepEqual(stages,{frames:8,contact:7,sheets:10,views:9});
  await page.getByText('Начать путь',{exact:true}).tap();await page.locator('#do').tap();
  await page.waitForFunction(()=>G.esc||G.families>0,null,{timeout:15000});
  await page.waitForFunction(()=>G.families===1,null,{timeout:25000});

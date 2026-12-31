@@ -59,12 +59,26 @@ function wares(x,y,load){
  }
  })
 }
+// Wrist, sleeve and tool share one anchor. The sixth key is contact,
+// followed by a short hold and a slow return. The sound uses the same clock.
+const craftKeys={
+ hammer:[[7,-23,6,-10,0],[6,-26,4,-10,0],[4,-30,1,-9,-1],[3,-31,0,-9,-1],[6,-27,4,-8,0],[9,-19,7,-4,2],[11,-14,8,2,3],[11,-14,8,2,3],[10,-16,8,0,2],[10,-17,8,-2,2],[9,-19,8,-6,1],[8,-21,7,-8,0]],
+ saw:[[5,-18],[6,-18],[8,-19],[10,-19],[12,-19],[13,-20],[14,-19],[14,-18],[12,-18],[10,-18],[8,-18],[6,-18]],
+ field:[[10,-18],[12,-17],[13,-16],[13,-13],[12,-11],[10,-10],[8,-10],[5,-11],[4,-12],[4,-15],[6,-16],[8,-17]],
+ vine:[[5,-17],[7,-20],[8,-23],[10,-26],[11,-29],[12,-30],[11,-30],[10,-29],[10,-26],[9,-22],[7,-20],[6,-18]],
+ bake:[[6,-17],[7,-17],[8,-16],[9,-16],[11,-16],[13,-16],[14,-16],[13,-16],[12,-16],[11,-16],[8,-16],[6,-16]],
+ pour:[[6,-15],[7,-15],[8,-16],[8,-18],[9,-21],[10,-21],[11,-22],[11,-22],[11,-22],[10,-21],[9,-18],[7,-16]]
+};
 function roadPerson(a,p,y,portrait=false){
  let i=a.i,x=round(a.x),child=p.age<14,old=p.age>55,male=['Отец','Сын','Дед'].includes(p.role),act=a.moving?'walk':a.act;
  let prof=a.task?.hewing?'cut':a.task?.type||a.workType||a.role||'',running=Math.abs(a.v)>81;
  const angle=T*(old?3.5:5.7)+i*2.7;
- const phase=a.moving?Math.floor(a.stride||0)%32:0,step=a.moving?Math.abs(phase-16)-8:0,flip=a.dir||1;
- const sit=act==='sit',bow=act==='bend',idle=act==='idle'||!act;
+ const scale=child?.72:old?.96:1,span=sandalCycle(a),phase=a.moving?Math.floor(a.stride||0)%span:0;
+ const step=a.moving?round((Math.abs(phase-span*.5)-span*.25)/scale):0,flip=a.dir||1;
+ const sit=act==='sit',bow=act==='bend'&&!['vine','olive'].includes(prof),idle=act==='idle'||!act;
+ const tick=a.striking!=null?Math.min(11,Math.floor(a.striking*12)):Math.floor(blowCycle(T,i)*12)%12;
+ const action=prof==='saw'?'saw':act==='hammer'?'hammer':prof==='farm'?'field':prof==='olive'?'vine':prof==='mill'?'bake':act==='pour'?'pour':prof;
+ const pose=craftKeys[action]?.[tick];
  const skin=['#c87a49','#c57744','#9e4832','#a35936'][i%4];
  const pale=['#f5b571','#ffca82','#e69462','#dfa46b'][i%4];
  const cloth=p.color||'#c5ad89',trim=['#ffc764','#ffecb5','#ffe095','#95d4cb','#f9b672','#87c9e6'][i%6];
@@ -72,15 +86,16 @@ function roadPerson(a,p,y,portrait=false){
  let blink=sin(T*2.34+i*27)>.993,reach=a.hand?round(6*(a.hand.pickup?1-a.hand.p:a.hand.p)):0,load=a.hand?.kind||a.pack||'';
  const swing=round(sin(angle*(idle||sit?.39:1))*(idle||sit?1:3)),wind=round(sin(T*3+i*11)*1.3);
  const craft=!a.moving&&!load&&!sit&&!idle&&!['listen','play','brace'].includes(act);
- const key=[p.color,p.age,i,p.role,act,phase,swing,load,reach,blink,prof,running,wind].join(':');
+ const key=[p.color,p.age,i,p.role,act,phase,swing,load,reach,blink,prof,running,wind,craft?tick:0].join(':');
  let frame=actorCell(key,()=>{
  c.translate(30,48);
- let lift=a.moving?round((1-Math.abs(step)/8)*(running?3:2)):0;
- let depth=sit?10:bow?6+round(swing*.8):reach?round(reach*.9):idle&&swing<0?1:0;
- let lean=bow?6:act==='brace'||running||old||reach?3:a.moving?1:0;
+ let lift=a.moving?round((1-Math.abs(step)*scale*4/span)*(running?3:load?1:2)):0;
+ let depth=sit?10:bow?6+round(swing*.65):reach?round(reach*.93):craft&&action==='hammer'?pose[4]:idle&&swing<0?1:0;
+ let lean=bow?6:craft&&action==='hammer'?1+pose[4]:act==='brace'||running||old||reach?3:load?2:a.moving?1:0;
  let hem=male?-9:-5;
  for(let side of [-1,1]){
- let foot=a.moving?side*step:3*side,up=a.moving?round(Math.max(0,side*sin(phase*PI/16))*(running?5:3)):0;
+ let foot=a.moving?side*step:3*side,up=a.moving?round(Math.max(0,-side*sin(phase*2*PI/span))*(running?5:load?2:3)):0;
+ if(up>0)foot-=round(sin(phase*4*PI/span)*1.45*side);
  if(sit){foot+=6;up=0}
  let knee=round((foot+side*2)*.5+up*.85),kneeY=-8+round(depth*.37-up*.7);
  seg(side*2-1,-15+depth,knee-1,kneeY,ink,4);seg(knee-1,kneeY,foot-1,-4-up,ink,4);
@@ -88,14 +103,16 @@ function roadPerson(a,p,y,portrait=false){
  rect(foot-1,-3-up,5,3,ink);rect(foot+4,-2-up,2,2,ink);rect(foot,-3-up,2,1,'#c58748');rect(foot+3,-2-up,2,1,amber)
  }
  c.translate(0,depth-lift);
- let f=hem-depth+lift,trail=a.moving?4:0;
+ let f=hem-depth+lift,trail=a.moving?(running?5:3)+wind:0;
  let rx=load?12:6+round(step*.73),ry=load?-18+reach:-16-Math.abs(round(step*.43));
  seg(lean+1,-28,6,-21,ink,4);seg(6,-21,rx,ry,'#853b30',3);rect(rx,ry,3,3,skin);
  cutout(ink,-6+lean,-29,lean+3,-31,lean+7,-25,5,-18,8+round(Math.abs(step)/3),f,-9-trail,f,-6,-17);
  cutout(cloth,-4+lean,-28,lean+3,-29,lean+6,-24,4,-18,7+round(Math.abs(step)/3),f-1,-8-trail,f-1,-5,-17);
  cutout('#29153393',-5+lean,-26,lean+2,-25,-2,-18,-4,f-1,-8-trail,f-1,-5,-19);
  cutout('#531f3259',-1,-18,1,-18,3,f-2,-2,f-2);
- seg(-7-trail,f-2,6,f-2,trim);seg(lean+4,-27,lean+5,-22,trim);
+ seg(-7-trail,f-2,6,f-2,trim);
+ seg(-2,-18,-4-trail,f-4,'#ffe5aa6b');seg(2,-17,4+Math.abs(step)*.2,f-4,'#57274058');
+ for(let h=-5-trail;h<6;h+=4)rect(h,f-3,1,1,'#ffecb8');seg(lean+4,-27,lean+5,-22,trim);
  seg(-6,-19,5,-20,'#502532',3);seg(-5,-19,4,-20,amber);rect(4,-20,2,2,honey);
  let apron=['build','chief','cut','saw','kiln','bake','mill'].includes(prof);
  if(apron){
@@ -121,24 +138,29 @@ function roadPerson(a,p,y,portrait=false){
  }else profile(lean,-34,'child',old,i,pale,skin,blink,null,trim,veil);
  let hx=load?9+round(reach*.45):a.moving?-round(step*.72):sit?6:idle?-5:7,
  hy=load?-16+reach:a.moving?-14-Math.abs(round(step*.38)):sit?-14:idle?-14:-20+swing;
- if(craft){hx=10;hy=-17+swing;if(act==='hammer'){hx=7+swing;hy=-21+swing*3}}
+ if(craft){hx=pose?.[0]??10;hy=pose?.[1]??(-17+swing)}
  if(act==='listen'||act==='play'){hx=6+swing;hy=-24+swing*2}
  if(old&&!load&&!craft&&!sit){hx=7-step*.25;hy=-19;seg(hx,hy-5,hx+2+step*.5,-2-depth+lift,oak,2);rect(hx,hy-5,2,1,amber)}
- if(load)wares(hx,hy,load);
+ if(load){
+ let bx=hx+3,by=hy-1;
+ seg(lean+5,-26,bx+4,by,skin,3);wares(bx-1,by,load);rect(bx+4,by-1,3,2,pale)
+ }
  if(craft){
  if(prof==='saw'){seg(hx-3,hy,hx+11,hy+5,'#c4c6bf',3);for(let n=0;n<6;n++)rect(hx+n*2-2,hy+3+round(n*.77),1,2,ink)}
  else if(act==='hammer'){
- let hit=(swing+3)/6;
- seg(hx-1,hy+1,hx+5+hit*4,hy-8+hit*12,oak,2);
- let X=hx+4+hit*4,V=hy-10+hit*12;
+ let X=hx+pose[2],V=hy+pose[3]-3;
+ seg(hx-1,hy+1,X,V+2,ink,3);seg(hx,hy+1,X+1,V+2,amber);
  rect(X-2,V,9,5,ink);rect(X-1,V,7,4,'#798496');rect(X-1,V,7,1,linen);
  rect(10,-8-depth+lift,16,8,'#976653');rect(10,-8-depth+lift,15,6,'#d7ad82');rect(10,-8-depth+lift,15,1,linen);
- if(swing===3)for(let k=0;k<4;k++)rect(X+2*k,V-3-k%2,1,2,honey)
+ if(tick===6||tick===7)for(let k=0;k<4;k++)rect(X-3+2*k,V-2-k%2-(tick-6)*3,1,2,honey)
  }else if(prof==='bake'||prof==='mill'){seg(hx-4,hy,hx+10,hy+3,oak,2);disk(hx+12,hy+1,4,2,amber);rect(hx+10,hy,4,1,linen)}
  else if(prof==='vine'||prof==='olive'){for(let u=0;u<3;u++)for(let v=0;v<3-u;v++)disk(hx+u+v*2,hy+u*2,1,1,prof==='vine'?'#783457':'#9ca83b')}
  else if(prof==='field'||prof==='farm'){seg(hx,hy,hx+6,hy-3,oak,2);thread(hx+5,hy-2,hx+12,hy-10,hx+3,hy-10,'#dedec7',2)}
  else if(prof==='kiln')wares(hx,hy,'brick');
- else if(act==='pour')wares(hx,hy,'water')
+ else if(act==='pour'){
+ wares(hx,hy,'water');
+ if(tick>4&&tick<10)for(let n=0;n<6;n++)rect(hx+5+n*.45,hy-8+n*3+tick%2,1,3,'#9bfcf1')
+ }
  }
  let sx=lean-5,sy=-27,ex=round((sx+hx)*.5)-2,ey=round((sy+hy)*.5+3);
  for(let [k,d,z] of [[ink,5,-1],[skin,3,0]]){
@@ -148,7 +170,7 @@ function roadPerson(a,p,y,portrait=false){
  seg(ex+1,ey,hx,hy,pale);rect(hx,hy,3,3,pale);
  if(load)rect(hx+1,hy+1,2,1,skin);
  });
- let sc=portrait?1:child?.72:old?.96:1;
+ let sc=portrait?1:scale;
  if(!portrait){shadow(x,y,11,2);poly(night?'#0c0f3355':'#692d3b38',x-4,y,x+5,y,x+(sun*18),y+5,x+(sun*12),y+7)}
  c.save();c.translate(x,round(y));c.scale(sc*flip,sc);c.drawImage(frame.image,frame.tx,frame.ty,60,54,-30,-48,60,54);c.restore();
 }

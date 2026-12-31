@@ -1,4 +1,4 @@
-const canvas=$('world'),ctx=canvas.getContext('2d',{alpha:false,willReadFrequently:true}),storage='jerusalem.judea.v5.',song=$('song');
+const canvas=$('world'),ctx=canvas.getContext('2d',{alpha:false,willReadFrequently:true}),storage='jerusalem.arches.v6.',song=$('song');
 let music=true,sound,painted=0,lastPaint=0,lastSave=0,lastTap=0,lastHint=-1,hintTime=0,hot='',lastHorn=0;
 function loadGame(k='auto'){
  try{let s=JSON.parse(localStorage.getItem(storage+k));return s?.id===1&&s.r&&s.walls?.length===12?s:null}catch{return null}

@@ -36,7 +36,9 @@ const draw=(img,x,y)=>c.drawImage(img,round(x),round(y));
 function local(x,y,fn,dir=1){c.save();c.translate(round(x),round(y));c.scale(dir,1);fn();c.restore()}
 const ink='#20192f',oak='#743c31',amber='#efaa57',honey='#ffe298',linen='#fff0bb',sea='#2c7781',red='#aa4134';
 function torch(x,y){
- let a=sin(T*8+x);glow(x,y,37+a*3,'#ff912a90');el(x,y,4,5,'#ff6638');rect(x-2,y-5,4,7,'#ffc037');rect(x-1+a,y-8,2,6,'#ffd978');rect(x-1,y-2,2,4,linen);
+ let a=sin(T*8+x);glow(x,y,37+a*3,'#ff912a90');
+ if(plates.actors)cel(framesOf(200,8,10,T+x*.003),x,y+5,1.64);
+ else{el(x,y,4,5,'#ff6638');rect(x-2,y-5,4,7,'#ffc037');rect(x-1+a,y-8,2,6,'#ffd978');rect(x-1,y-2,2,4,linen)}
  for(let i=0;i<5;i++){let p=(T*.65+i*.2)%1;rect(x+sin(i+p*6)*p*6,y-4-p*19,1,1,'#ffbb58')}
 }
 function pebble(x,y,s,k=0){
@@ -147,3 +149,44 @@ function disk(x,y,w,h,k){
  for(let j=-h;j<=h;j++){let l=round(w*Math.sqrt(1-j*j/((h+.35)*(h+.35))));rect(x-l,y+j,l*2+1,1,k)}
 }
 
+
+// Texture references live outside the procedural tile cache; clear only dependent
+// sprites if a WebView delays image decoding until after the first frame.
+const plates={};
+if(typeof document!=='undefined')for(let k of ['hills','district','actors'])if(document[k])plates[k]=document[k];
+function loadSheet(id,src){
+ let img=new Image();
+ img.onload=()=>{plates[id]=img;art.clear();backplate=null;cacheY=0;dirty=true};
+ img.src=src
+}
+/*EMBED_SHEETS*/
+function landmark(id,x,base,w,h,flipped=false,breeze=0){
+ let sheet=plates.district;if(!sheet)return false;
+ let sx=(id%3)*192;
+ // Foot of each cell, measured on the painted baseline of the sprite.
+ let start=[7,0,0,216,208,214][id],height=[181,188,188,156,162,158][id];
+ let wide=[192,162,164,190,192,190][id],offset=[0,16,15,0,0,0][id];
+ local(x,base,()=>{
+ let a=round(-w/2);
+ if(!breeze||prefs.reduce)c.drawImage(sheet,sx+offset, start,wide,height,a,-h,w,h);
+ else for(let j=0;j<12;j++){
+ let p=round(j*height/12),q=round((j+1)*height/12),k=round(j*h/12);
+ let move=round(breeze*(1-j/12)**1.4*(sin(T*1.52+x+j*.08)+.34*sin(T*3.1+x)));
+ c.drawImage(sheet,sx+offset,start+p,wide,q-p,a+move,k-h,w,round((j+1)*h/12)-k)
+ }
+ },flipped?-1:1);
+ return true
+}
+
+// Atlas of retouched cutouts. Every cell has its own transparent border;
+// the ground point is (32,54). Keep crop boundaries on integer texels.
+function cel(n,x,y,z=1,face=1,trim=0){
+ let sheet=plates.actors;
+ if(!sheet)return false;
+ let left=(n%16)*64,top=Math.floor(n/16)*56;
+ let w=round(64*z),h=round((56-trim)*z),baseline=round(54*z);
+ if(face===1)c.drawImage(sheet,left,top,64,56-trim,round(x)-round(w/2),round(y)-baseline,w,h);
+ else local(x,y,()=>c.drawImage(sheet,left,top,64,56-trim,-round(w/2),-baseline,w,h),face);
+ return true
+}
+function framesOf(start,count,hz,time=T){return start+(Math.floor(time*hz)%count+count)%count}

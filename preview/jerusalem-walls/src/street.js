@@ -103,29 +103,33 @@ function horizon(camera){
  
  c.globalAlpha=.10+light*.76;
  layer(1,.08,g=>cloudBank(g,width),T*1.65);c.globalAlpha=1;
- layer(2,.121,g=>ridgePaletteLayer(g,0));
- if(typeof hillCountry==='function'&&hillCountry(camera))return;
- layer(3,.168,g=>ridgePaletteLayer(g,1));
- layer(4,.21,g=>highQuarter(g,width));
- c.globalAlpha=.29+.12*twilight;band(0,0,W,Y,'#ffcbb300','#ffcca6af','#ffba7d','#ee9e77');c.globalAlpha=1;
- layer(5,.25,g=>ridgePaletteLayer(g,2));
- function ridgePaletteLayer(g,i){hazeRidge(g,width,i)}
- let world=round(camera*.323)-Math.floor(W/2);
- for(let i=Math.floor(world/256);i<=Math.floor((world+W)/256);i++)draw(terraceChunk(i),256*i-world,Y-151);
- layer(6,.449,g=>{
- for(let x=0;x<width;x+=3){
- let h=23+sin(x*.037)*13+g()*4;
- rect(x,Y-h,4,h+1,'#563c50');
- if(g()<.063){
- let a=33+g()*69;for(let j=0;j<a;j+=2){
- let w=.44+sin(j/a*PI)*4+g();
- rect(x-w,Y-j,w*2,3,'#38434a');if(g()<.8)rect(x-w,Y-j,2,2,'#78624e')
+ if(!plates.hills&&hillCountry(camera))return;
+ if(!plates.hills){
+ layer(2,.121,g=>hazeRidge(g,width,0));layer(3,.168,g=>hazeRidge(g,width,1));
+ layer(4,.21,g=>highQuarter(g,width));layer(5,.25,g=>hazeRidge(g,width,2));return
  }
- }else if(g()<.17){let a=Y-h-g()*15;el(x,a,17,13,'#49464a');for(let l=0;l<18;l++)rect(x+g()*22-14,a-13+g()*8,8,4,'#84654b')}
+ // These are independent, painted, unlit mattes. Folds join at identical
+ // edge texels and survive viewport rotation without stretching the image.
+ function valley(row,parallax,shift,z,base,limit=908){
+ let sy=[0,178,392][row],height=[120,147,154][row];
+ let w=round(limit*z),h=round(height*z),u=round(camera*parallax+shift)-Math.floor(W/2);
+ for(let a=Math.floor(u/w);a<=Math.floor((u+W)/w);a++){
+ local(a*w-u+(a%2?w:0),base,()=>{
+ c.drawImage(plates.hills,2,sy,limit,height,0,-h,w,h);
+ if(base<Y){let k=['#bd7e72','#804951','#49384a'][row];rect(0,0,w,Y-base+1,k)}
+ },a%2?-1:1)
  }
- });
- c.globalAlpha=.21+.23*twilight;band(0,Y*.35,W,Y*.66,'#ffd7af00','#ffcf9c','#ff9261');c.globalAlpha=1;
- if(!night)glow(sx,sy+19,135,'#ffd77975')
+ }
+ let z=clamp(Y/216,.71,1.35);
+ valley(0,.097,756,z*.87,round(Y*.718));
+ c.globalAlpha=.69;band(0,Y*.08,W,Y*.72,'#e4b7a217','#e9b9af6a','#ffd39cdb','#ffdd96');c.globalAlpha=1;
+ let built=G.era||G.title||G.plots?.[5]?.l;
+ if(built&&!G.parade&&!G.title)valley(1,.181,784,z*.92,round(Y*.864));
+ else valley(1,.181,365,z*1.03,round(Y*.884),470);
+ c.globalAlpha=.68+.15*twilight;band(0,Y*.23,W,Y*.76,'#ffc59f00','#f7b3805a','#ffce94ed','#ffbf85');c.globalAlpha=1;
+ valley(2,.321,602,z*.69,Y+3);
+ c.globalAlpha=.50+.24*twilight;band(0,Y*.48,W,Y*.56,'#ffd7af00','#ffc79ba8','#db7459');c.globalAlpha=1;
+ if(!night){glow(sx,sy+19,168,'#ffd77975');glow(sx,sy,52,'#fff2bb8a')}
 }
 function streetGround(left){
  band(0,Y-9,W,H-Y+12,'#8b4946','#4c3440','#4c3143',ink);
@@ -343,7 +347,7 @@ function waterLine(camera){
  }
  mirrorContext.drawImage(c.canvas,0,y-mh,W,mh,0,0,W,mh);
  band(0,y,W,h,'#101d33','#245066','#193046','#10172d');
- c.globalAlpha=.78+.10*light;
+ c.globalAlpha=.76+.12*light;
  for(let j=0;j<h&&j<mh-7;j+=2){
  let d=round((sin(j*.37+T*1.77)+.6*sin(j*2.7+T*2.3))*(.4+j*.031));
  let v=round(sin(j*.24+T*1.6)*Math.min(3,j*.051));
@@ -371,44 +375,6 @@ function waterLine(camera){
  rect(skyX+sin(i*3.93+T*.28)*(13+35*v)+sin(5*i+T*2)*8,y+v*h,3+i%11,1,l)
  }
 }
-function terraceChunk(i){
- return makeSprite(art,'ridge:'+i,256,154,()=>{
- let g=rng(1865+i*13077),u=i*256;
- const top=x=>round(78+18*sin((u+x)*.0103)+7*cos((u+x)*.021));
- for(let row=0;row<5;row++){
- for(let x=0;x<256;x+=2){
- let y=top(x)+row*10+round(4*sin((u+x)*.013+row));
- rect(x,y,2,45,['#b57970','#bb7461','#9d645c','#895052','#744054'][row]);
- rect(x,y,2,2,g()<.42?'#ffc981':'#ef9e69');rect(x,y+3,2,2,'#854958');
- if(g()<.31)rect(x,y+6,3,1,'#774050')
- }
- for(let x=3;x<255;x+=6+g()*6){
- let y=top(x)+row*10+round(4*sin((u+x)*.013+row));
- let k=g()*5;rect(x,y-k,1,k+3,'#6f4751');rect(x-2,y-k,6,3,'#775054');rect(x-1,y-k-1,4,2,row%2?'#bf8e57':'#9a804f')
- }
- }
- // Limestone houses cut into the same slope. Small breaks between clusters.
- for(let k=0;k<3;k++){
- let x=8+80*k+round(g()*27),y=top(x)+3;
- if(g()<.66){
- for(let t=0;t<3;t++){
- let a=x+t*12,h=10+round(g()*19);
- rect(a,y-h,20,h+5,'#995360');rect(a,y-h,13,h+3,'#ed9965');rect(a-1,y-h,22,2,'#ffd991');
- rect(a+3,y-h+5,3,6,'#904757');rect(a+8,y-h+5,2,4,'#a45757');
- if(t===1){rect(a+2,y-h-5,16,6,'#c07961');rect(a+1,y-h-5,18,1,'#ffc980')}
- }
- }
- for(let t=0;t<2;t++){
- let h=16+round(g()*25),b=x+42+t*6;
- for(let j=0;j<h;j++){let w=round(sin(j/h*PI)*2+g());rect(b-w,y-h+j,w*2+1,1,'#593f50');rect(b-w,y-h+j,1,1,'#a76656')}
- }
- }
- })
-}
-
-
-
-// Separate light and dark clusters make the olive canopies readable in silhouette.
 function orchardTree(seed,palm=false){
  return makeSprite(art,'garden'+seed+palm,280,234,()=>{
  let g=rng(31720+seed*179);
@@ -448,22 +414,24 @@ function orchardTree(seed,palm=false){
  }
  })
 }
+// Hand staged silhouettes. The western family, courtyard and fountain have
+// deliberate pockets of open sky instead of uniform tree spacing.
+const groveLayout=[
+ [-2485,2,114],[-2228,1,160],[-2065,2,130],[-1891,0,126],[-1695,2,124],[-1480,1,163],
+ [-1407,2,99],[-1371,0,124],[-895,2,178],[-759,1,119],[-614,2,102],[-317,0,175],
+ [-171,2,140],[334,1,182],[422,2,112],[804,0,148],[1120,2,106],[1351,1,180],
+ [1584,2,92],[1710,0,164],[1865,2,118],[2190,1,158],[2330,0,123],[2564,2,144]
+];
 function treesOnRoad(left,right){
- for(let x of [-2485,-2238,-2010,-1695,-1434,-1280,-796,-310,338,808,1189,1410,1710,2113,2350,2563]){
+ for(let [x,k,h] of groveLayout){
  if(x<left-144||x>right+144)continue;
- if(typeof oliveAt==='function'&&valleyHas('olive')&&[-1280,-796,338,1189,2113].includes(x)){oliveAt(x,Y-4,x===-1280?201:172);continue}
- let which=Math.abs(x)%11, palm=[-2238,-1434,-310,338,808,1410,2350].includes(x);
- if(typeof valleyGrove==='function'&&valleyGrove(x,palm))continue;
- let img=orchardTree(which,palm),base=x-138,top=Y-227;
- let shift=prefs.reduce?0:sin(T*.92+x)*1.55;
- if(shift===0)draw(img,base,top);
- else for(let j=0;j<234;j+=18){
- let sway=round(shift*Math.max(0,1-j/153));
- c.drawImage(img,0,j,280,18,base+sway,top+j,280,18)
- }
- if(!palm&&!prefs.reduce)for(let k=0;k<8;k++){
- let t=(T*.16+k*.7434+which)%1;
- rect(x+sin(t*12+k)*17+cos(k)*61+27*t,Y-101+97*t,2+sin(t*35),2,k%2?'#faac45':'#ae9544')
+ if(k===0&&valleyHas('olive')&&[-1371,804,2330].includes(x)){oliveAt(x,Y-2,x===-1371?189:175);continue}
+ if([-1480,334,2190].includes(x)&&valleyGrove(x,k===1))continue;
+ let w=round(h*[1.16,.85,.77][k]),y=Y-2;
+ if(!landmark(k,x,y,w,h,x%3===0,k===1?2.45:1.55))draw(orchardTree(Math.abs(x)%11,k===1),x-138,Y-227);
+ if(!prefs.reduce&&k!==1)for(let j=0;j<7;j++){
+ let t=(T*.16+j*.7434+Math.abs(x)%12)%1;
+ rect(x+sin(t*12+j)*11+cos(j)*w*.36+17*t,y-h*.62*(1-t),2+sin(t*35),2,j%2?'#faac45':'#ae9544')
  }
  }
 }
