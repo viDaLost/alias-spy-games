@@ -5,9 +5,11 @@ function raiseAlarm(first=false){
  G.hints=[];G.r.aim=null;G.speed=1;notify('К воротам Долины идёт отряд!',true);dirty=true;return
  }
  let side=G.scare++%2?-1:1,kind=(G.day+G.scare)%3;
- let span=34+(G.missions?.includes(3)?8:0)+Number(!!built(7))*12+held('guard')*3;
- let target=kind===2?G.walls.find(w=>!w.l)?.x:null;
- G.alert={kind,side,x:target??(side<0?-1080:1296),need:Math.min(11,5+Math.floor(count()/3)+kind),actions:[],time:span,span};
+ let span=[34,27,39][kind]+(G.missions?.includes(3)?8:0)+Number(!!built(7))*12+held('guard')*3;
+ let target=kind===2?(projects().find(w=>w.wall)?.x??G.walls.find(w=>!w.l)?.x):null;
+ let x=target??(side<0?-1080:1296),boost=G.fires[sector(x)];
+ span+=boost*6;
+ G.alert={kind,side,x,need:Math.min(11,5+Math.floor(count()/3)+kind),actions:[],time:span,span};
  notify('Сигнал трубы • откройте дозор',true);dirty=true
 }
 const signals=[
@@ -16,8 +18,8 @@ const signals=[
 function readySignal(i){
  let a=G.alert;if(!a||a.retreat||a.actions.includes(i)||lack(signals[i][1]))return false;
  if(i===1&&!built(a.side<0?0:11))return false;
- if(i===5&&!held('cart')&&!G.carriage)return false;
- return i===0||i===4||at(a.x,105)
+ if(i===5&&!held('cart')&&!G.carriage&&G.trader.phase==='idle')return false;
+ return i===0||i===4||i===5||at(a.x,105)
 }
 function signal(i){
  if(!readySignal(i))return;let a=G.alert;
@@ -25,20 +27,26 @@ function signal(i){
 }
 function protection(){
  let a=G.alert;if(!a)return 0;
- return held('guard')*2+best('post')*2+Number(!!built(5))*2+G.walls.filter(w=>w.l>1).length+
+ let posted=G.people.filter(p=>p.role==='guard'&&Math.abs(p.x-a.x)<110).length;
+ return (a.first?0:G.fires[sector(a.x)])+held('guard')+posted+best('post')*2+Number(!!built(5))*2+G.walls.filter(w=>w.l>1).length+
  a.actions.reduce((n,i)=>n+signals[i][2],0)+Number(at(a.x,108))
 }
 function raidDistance(a){
  if(a.retreat)return (a.withdraw??85)+(5-a.time)*55;
- return 73+(a.first?90:242)*Math.max(0,1-(a.span-a.time)/(a.first?9:22))
+ let d=73+(a.first?90:242)*Math.max(0,1-(a.span-a.time)/(a.first?9:22));
+ // A closed passage holds the column in front of the gate.
+ return d-(a.actions.some(i=>i===1||i===3||i===6)?0:54*clamp(1-a.time/10,0,1))
 }
 function danger(dt){
  if(G.level>=7)return;
+ if(!G.alert&&G.level>=5&&G.nextAlarm-G.time<28&&G.hour>15.5&&G.hour<18&&G.omen!==G.day){
+ G.omen=G.day;notify('К вечеру ждут отряд. Проверьте огни дозора.',true)
+ }
  let a=G.alert;
  if(!a){if(G.level>=5&&G.time>G.nextAlarm&&(G.hour>18||G.hour<5))raiseAlarm();return}
  a.time-=dt;
- if(a.retreat){if(a.time>0)return;G.alert=null;if(a.first)learn(2);G.nextAlarm=G.time+115+(G.day%3)*26;dirty=true;return}
- if(a.time>0&&!((a.warned||a.span-a.time>=3.2)&&a.actions.length&&protection()>=a.need))return;
+ if(a.retreat){if(a.time>0)return;G.alert=null;if(a.first){learn(2);G.invite=true}G.nextAlarm=G.time+115+(G.day%3)*26;dirty=true;return}
+ if(a.time>0&&!((a.warned||a.span-a.time>=3.2)&&(a.actions.length||(!a.first&&G.fires[sector(a.x)]===2))&&protection()>=a.need))return;
  a.withdraw=raidDistance(a);a.won=protection()>=a.need;a.retreat=true;a.time=5;
  if(protection()>=a.need){G.guarded++;notify('Дозор удержал дорогу. Отряд уходит.',true)}
  else if(a.kind===0){add({bread:-Math.min(G.stock.bread,3)});notify('Утеряно до трёх хлебов. Все вернулись.',true)}
@@ -158,7 +166,7 @@ function inhabitant(a,dt){
  if(j)j.worker=-1;a.task=null;a.hand=null
  }
  a.hand=null;a.goal=guard?'Собирается на дозор':'Укрывается дома';a.act=guard?'brace':'sit';
- walk(a,guard?alarm.x-31+a.i%4*22:home,speed*1.23,dt);return
+ if(walk(a,guard?alarm.x-31+a.i%4*22:home,speed*1.23,dt)&&guard){a.dir=alarm.side;a.goal='Держит дозор у стены'}return
  }
  if(G.nightTrip>=0||G.parade){a.goal='У дома';a.act='sit';walk(a,home,speed,dt);return}
  if(a.arriving){a.goal='Идёт к своему двору';a.act='listen';if(walk(a,siteX(a.home)+[25,-8,56,-47][(a.i-2)%4],speed,dt)){a.arriving=false;say(a,'Мы дома!')}return}
@@ -241,7 +249,7 @@ function step(dt){
  if(G.haul&&at(haulSite().x)){
  let s=haulSite();s.job.worker=-1;s.job.delivered=true;s.job.progress=.18;G.haul=null;notify('Груз на месте. Помогите мастеру.')
  }
- follow(dt);life(dt);danger(dt);if(emitSound)streetAudio(dt);
+ follow(dt);life(dt);danger(dt);roadStep(dt);if(emitSound)streetAudio(dt);
  if(G.time>=G.commission){commission();G.commission=G.time+2}
 
 }

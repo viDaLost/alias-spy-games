@@ -4,16 +4,16 @@ const document={createElement:()=>createCanvas(1,1)};
 let b=createCanvas(1242,810),o=b.getContext('2d');o.imageSmoothingEnabled=false;
 o.fillStyle='#101328';o.fillRect(0,0,b.width,b.height);
 o.fillStyle='#ffe19b';o.font='bold 22px DejaVu Sans';
-o.fillText('Походка    ·    Едем вправо до 1,20 с, затем удерживаем движение влево',20,35);
-let instants=[0,12,24,36,48,60,72,78,84,90,96,108];
+o.fillText('I  —  Первые ворота        II  —  Огни дозора       •       Разворот после 1,20 с',20,35);
+let instants=[0,12,24,36,48,60,72,82,88,96,118,276];
 for(let col of [0,1]){
  let dir=col?'':process.argv[2]||'/tmp/before/';
  const src=['math','pixel','people','mount','street','data','city','life','guide','world'].map(k=>fs.readFileSync(dir+'src/'+k+'.js','utf8')).join('\n');
  let ctx=createCanvas(544,264).getContext('2d');
  vm.runInNewContext(src+`
  fresh(false);G.hour=10;G.r.dir=1;G.r.x=-1560;G.r.cam=-1560;W=544;H=264;
- for(let f=0;f<=108;f++){
- if(f){drive=f>72?-1:1;step(1/60)}
+ for(let f=0;f<=276;f++){
+ if(f){drive=f>145?0:f>72?-1:1;step(1/60)}
  if(instants.includes(f)){
  paint(ctx,544,264);sample(ctx.canvas,f,272+round(G.r.x)-round(G.r.cam),Y+14,round(G.r.v),round(G.r.x-G.r.cam))
  }

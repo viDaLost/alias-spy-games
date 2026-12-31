@@ -1,4 +1,4 @@
-W=544;H=264;
+W=768;H=354;
 const screen=createCanvas(W,H),ctx=screen.getContext('2d');
 const cuts={};
 let num=0;
@@ -25,7 +25,7 @@ function audioCut(tag,first){
 if(motion){
  fresh();doOrder(command());
  for(let i=0;i<60*18;i++){
- if(i>=612)drive=i<704?1:i<731?0:i<848?-1:i<942?1:i<1010?-1:0;
+ if(i>=612){drive=i<704?1:i<731?0:i<848?-1:i<942?1:i<1010?-1:0;G.r.boost=i>748}
  step(1/60);
  let r=G.r,clip=({turn:'Поворот',walk:'Шаг',trot:'Рысь',brake:'Торможение',rest:'Покой'})[r.clip];
  audioCut('Дорога',!i);paint(ctx,W,H);
@@ -38,6 +38,20 @@ if(motion){
  }
 }else play(0,()=>{
  let r=G.r,n=count(),site=projects()[0],j=site?.job,d=G.nightTrip;
+ if(!short&&!cuts.road&&!G.alert&&G.era&&n===1&&G.families===1){
+ // Branch from the live playthrough to commission the signal post, then
+ // return to the same point to record the unassisted main route.
+ let checkpoint=JSON.stringify(G);cuts.road=1;
+ routeStop(0);let lit=false;
+ for(let f=0;f<114;f++){
+ if(G.r.aim==null&&!lit){doOrder(command());lit=true}
+ for(let k=0;k<Math.floor((f+1)*12/5)-Math.floor(f*12/5);k++)step(1/60);
+ paint(ctx,W,H);audioCut('Сигнальный огонь',!f);
+ c.fillStyle='#141327cf';c.fillRect(0,H-26,W,26);c.font='bold 12px DejaVu Sans';c.fillStyle='#fff0c1';c.textAlign='left';c.fillText('Боковая дорога  •  Западный огонь',13,H-9);push(ctx.getImageData(0,0,W,H).data)
+ }
+ if(!G.fires[0])throw Error('Beacon not lit');
+ restore(JSON.parse(checkpoint));r=G.r;
+ }
  let tag=G.parade&&G.parade>5?'Два праздничных шествия':
  G.esc&&G.families===0?'Возвращение семей':
  G.time<1.6?'Зоровавель • Западная дорога':
@@ -59,7 +73,7 @@ if(motion){
  n===11&&j?.delivered&&Math.abs(r.x-site.x)<165?'Последний участок':'';
  if(!tag){queue=[];return}
  let index=cuts[tag]=(cuts[tag]||0)+1;
- if(index===1){console.log(round(G.time),tag);state(Object.keys(cuts).length,JSON.stringify(G))}
+ if(index===1){console.log(round(G.time),tag);state(Object.keys(cuts).length-(cuts.road||0),JSON.stringify(G))}
  if(short||index>(G.parade?195:80)){queue=[];return}
  audioCut(tag,index===1);
  paint(ctx,W,H);

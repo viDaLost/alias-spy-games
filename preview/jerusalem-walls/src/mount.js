@@ -68,7 +68,13 @@ function donkey(r,x,y){
  let coat='#958379',under='#624958',edge='#e9bb86',silver='#f5dfb1',hide='#66352e';
  shadow(x,y,31,3);poly('#2817334a',x-11,y,x+13,y,x+sun*38+13,y+6,x+sun*38-11,y+6);
  local(x,y,()=>{
- if(r.turn>.075&&r.turn<.184&&!G.task){turnFrame(r,robe,trim,shade,nod);return}
+ if(r.turn>0&&!G.task){
+ // Show the previous profile, a frontal crossing step and the new profile.
+ let u=clamp(1-r.turn/.203,0,1);
+ if(u>.3&&u<.7){turnFrame(r,robe,trim,shade,nod);return}
+ let z=Math.min(u,1-u)/.3;
+ c.scale((u<.5?-1:1)*(1-.37*z*z),1)
+ }
  if(w>.45&&!prefs.reduce)for(let j=0;j<7;j++){
  let a=((r.cycle||0)*2+j/7)%1;
  rect(-15-a*26,-2-a*9+sin(j)*2,2+a*3,1+a*2,night?'#ffcd8834':'#ffd59560')
@@ -94,10 +100,12 @@ function donkey(r,x,y){
  poly(under,-21,-25,-14,-23,10,-23,18,-26,14,-18,-11,-17,-19,-19);
  poly(silver,-14,-22,13,-22,10,-18,-8,-17);
  rect(-17,-33,9,2,edge);rect(-20,-31,4,2,'#caab8d');
- poly(ink,6,-29,16,-44+nod,26,-37+nod,20,-21,14,-19);
- poly(coat,9,-29,18,-43+nod,24,-36+nod,19,-22,14,-22);
- for(let i=0;i<8;i++){let b=-31-i*1.66+nod;rect(7+i,b,4,4,ink);rect(7+i,b,2,1,under)}
- local(0,nod,()=>{
+ let graze=r.graze||0,gx=round(graze*8),gy=round(graze*21);
+ poly(ink,6,-29,16+gx,-44+nod+gy,26+gx,-37+nod+gy,20,-21,14,-19);
+ poly(coat,9,-29,18+gx,-43+nod+gy,24+gx,-36+nod+gy,19,-22,14,-22);
+ if(gy>8){seg(14,-26,20+gx,-38+gy,ink,8);seg(14,-26,20+gx,-38+gy,coat,6)}
+ for(let i=0;i<8;i++){let b=-31-i*1.66+nod+gy*i/8,xx=7+i+gx*i/8;rect(xx,b,4,4,ink);rect(xx,b,2,1,under)}
+ local(gx,nod+gy,()=>{
  let ear=round(sin(T*2.1)*1.5+sin(T*4)**19*2-q*2);
  poly(ink,19,-40,20+ear,-55,23+ear,-54,24,-41);
  seg(21,-43,21+ear,-52,'#ba8365',2);
@@ -110,7 +118,8 @@ function donkey(r,x,y){
  seg(24,-43,31,-37,edge);rect(34,-32,2,2,ink);rect(32,-29,4,1,under);
  rect(23,-40,4,3,ink);if(sin(T*2.9)<.986)rect(24,-40,1,1,linen);
  seg(18,-42,25,-31,hide,2);seg(26,-31,32,-37,red,2);rect(24,-32,3,3,honey);
- seg(26,-30,20,-28,ink);seg(20,-28,10,-38-nod,ink)
+ seg(26,-30,20,-28,ink);seg(20,-28,10-gx,-38-nod-gy,ink);
+ if(graze>.9){for(let j=0;j<3;j++)seg(34,-27,34+j*4+sin(T*7+j)*2,-22+j,'#81943e',2)}
  })
  });
  leg(false,true);leg(true,true);
@@ -124,12 +133,15 @@ function donkey(r,x,y){
  for(let j=0;j<3;j++){rect(-25+j*5,-40-j%2*4,7,10,'#8e685a');rect(-24+j*5,-39-j%2*4,5,5,'#c5b194')}
  for(let j=0;j<4;j++)rect(-25,-33+j*3,16,2,amber);rect(-19,-35,2,12,hide)
  }
- if(G.task)return;
+ if(G.task||G.strike&&G.time-G.strike.t<.51&&at(G.strike.x,47))return;
  // Saddle and legs share the body's vertical frame. Upper torso lags behind.
  seg(-4,-36,5,-30,ink,6);seg(5,-30,3,-19,shade,5);
  rect(3,-21,5,5,hide);rect(3,-17,10,3,ink);rect(7,-18,4,1,amber);
  local(round(q*1.6+(r.lean||0)),round(-sin(t*2-.4)*w*.77),()=>{
- let wind=round(5*w+sin(T*3.1)),wave=round(sin(T*4.4)*2+cos(t*2)*w);
+ let wind=round(w*(5+q*3)+sin(T*3.1)),wave=round(sin(T*4.4)*2+cos(t*2-.82)*w*1.8);
+ let flap=round(sin(T*5.7+1)*1.6+w*2*cos(t));
+ poly(shade,-10,-42,-23-wind,-34+wave,-28-wind,-32+wave+flap,-18,-32,-9,-33);
+ seg(-10,-39,-23-wind,-33+wave,trim);
  poly(ink,-7,-51,-2,-44,-10,-32,-24-wind,-32+wave,-16,-39);
  poly(robe,-6,-50,-2,-44,-10,-33,-22-wind,-33+wave,-14,-39);
  seg(-7,-47,-18-wind,-34+wave,trim,2);
@@ -154,7 +166,9 @@ function donkey(r,x,y){
 
 // Short frontal passing pose between the two profiles.
 function turnFrame(r,robe,trim,shade,bob){
- let side=r.turn>.135?-1:1;
+ let side=r.turn>.105?-1:1;
+ let yaw=round((.102-r.turn)*114);
+ seg(0,-29,-yaw*2,-10,ink,3);
  el(0,-25,15,12,ink);el(0,-26,14,11,'#8e736a');
  for(let s of [-1,1]){
  let up=s===side?3:0;
@@ -165,7 +179,7 @@ function turnFrame(r,robe,trim,shade,bob){
  rect(-10,-50,20,16,ink);rect(-9,-49,18,14,robe);rect(-8,-43,16,2,trim);
  rect(-6,-60,13,14,ink);rect(-5,-58,11,7,'#e29456');rect(-3,-55,2,2,ink);rect(3,-55,2,2,ink);
  rect(-7,-63,14,6,honey);rect(-5,-65,9,3,linen);rect(-8,-59,16,2,robe);
- local(side*3,bob,()=>{
+ local(yaw,bob,()=>{
  for(let s of [-1,1]){seg(4*s,-41,s*10,-52,ink,4);seg(5*s,-41,s*10,-50,'#c48762',2)}
  el(0,-33,10,12,ink);el(0,-34,9,10,'#96827b');
  rect(-7,-36,3,3,ink);rect(5,-36,3,3,ink);rect(-7,-30,15,2,robe);rect(-6,-28,13,7,'#f3d9ac');

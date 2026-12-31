@@ -18,7 +18,7 @@ function jobGoal(s,t=s.t){
  if(j){
  if(j.worker<0&&j.worker!==-2&&!j.delivered&&!bestWorker(s))return order(j.from,'Самостоятельная доставка','Взять материалы',()=>helpBuild(s),'Нужен носильщик или ваша помощь','box');
  if(!j.delivered&&!j.cleared&&j.worker>=0&&at(s.x))return order(s.x,title,'Расчистить место',()=>helpBuild(s),'До доставки • быстрее на одну стадию','hammer');
- return order(s.x,title+' · '+Math.floor(100*j.progress)+'%',j.delivered?'Помочь строить':'Идёт доставка',()=>j.delivered?helpBuild(s):notify('Нажмите на часы слева вверху, чтобы ускорить время.'),j.delivered?'Каждое нажатие ускоряет работу':j.worker>=0?G.people[j.worker].name+' в пути':'Рабочие готовятся','hammer')
+ return order(s.x,title+' · '+Math.floor(100*j.progress)+'%',j.delivered?'Помочь строить':'Идёт доставка',()=>j.delivered?helpBuild(s):notify('Нажмите на часы слева вверху, чтобы ускорить время.'),j.delivered?'Удерживайте для кладки':j.worker>=0?G.people[j.worker].name+' в пути':'Рабочие готовятся','hammer')
  }
  let cost=priceOf(s,t),k=lack(cost);
  if(k)return supplies(k);
@@ -59,6 +59,12 @@ function command(){
  if(G.aid&&!G.relief){
  let cost={beam:2,brick:3};if(lack(cost))return supplies(lack(cost));
  return order(-2310,'Двор у западной тропы','Помочь семье',()=>{if(paid(cost)){G.relief=true;G.aid=false;notify('У семьи вновь есть кров и поле.',true)}},textCost(cost),'people')
+ }
+ if(G.roadPin!=null&&(!a||a.retreat)&&roadOpen(G.roadPin))return roadOrder(G.roadPin);
+ if(a&&!a.retreat&&protection()<a.need){
+ let i=[0,4,1,2,6,3,5].find(readySignal);
+ if(i!=null)return order(null,'Дозор • '+protection()+' / '+a.need,signals[i][0],()=>signal(i),textCost(signals[i][1])||'Подготовьтесь к тревоге','shield');
+ if(!at(a.x,100))return order(a.x,'Дозор • '+protection()+' / '+a.need,'К пролому',()=>openTab('watch'),'Поспешите к знаку трубы','shield')
  }
  if(G.manual){
  let m=G.manual,s=m.kind==='plot'||m.kind==='visit'?G.plots[m.id]:m.kind==='wall'?G.walls[m.id]:G.country[m.id];
@@ -105,11 +111,6 @@ function command(){
  G.provisioned=true
  }
  if(G.free)return order(null,'Иерусалим • свободный город','Открыть книгу',()=>openTab('city'),'Новые семьи, мастерские и дозоры','book');
- if(a&&!a.retreat&&protection()<a.need){
- let i=[0,4,1,2,6,3,5].find(readySignal);
- if(i===undefined&&!at(a.x,100))return order(a.x,'Дозор • '+protection()+' / '+a.need,'К пролому',()=>openTab('watch'),'Поспешите к знаку трубы','shield');
- if(i!=null)return order(null,'Дозор • '+protection()+' / '+a.need,signals[i][0],()=>signal(i),textCost(signals[i][1])||'Подготовьтесь к тревоге','shield')
- }
  if(!count()&&!G.walls[0].job)return jobGoal(G.walls[0]);
  if(G.level>=4&&G.families<2)return familyGoal();
  if(G.level>=5&&!held('guard')&&!G.trainedGuard){
@@ -130,6 +131,7 @@ function localOptions(){
  let e=G.esc;
  list.push([e.wait?'За мной':'Подождать','Семья на дороге',()=>{e.wait=!e.wait;e.gather=false}],['Собраться','Подойти ко всаднику',()=>{e.wait=false;e.gather=true}])
  }
+ stops.forEach((s,i)=>{if(roadOpen(i)&&at(s.x)&&!G.pack&&!G.esc){let a=roadOrder(i);list.push([a.verb,a.hint,a.fn])}});
  for(let s of [...G.country.filter(unlocked),...G.plots,...G.walls]){
  if(!at(s.x,90))continue;
  let t=s.t;
@@ -148,4 +150,117 @@ function choose(s,t){
  G.manual={kind:s.wall?'wall':'plot',id:s.id,t:t||s.t,target:s.l+1};
  if(!s.wall&&!s.t)G.plan={id:s.id,t};if(s.wall)G.focus=s.id;
  go(command().x)
+}
+
+// Public works on the road. No reservations outside G: a sale always lives
+// in exactly one of stock, outbound load, returning purse or the market chest.
+const stops=[
+ {x:-1214,label:'Западный огонь',cover:'Запад',icon:'lamp'},
+ {x:116,label:'Огонь на холме',cover:'Средняя стена',icon:'lamp'},
+ {x:1390,label:'Восточный огонь',cover:'Восток',icon:'lamp'},
+ {x:-194,label:'Караванный двор',icon:'coin'},
+ {x:-737,label:'Стойка инструментов',icon:'hammer'},
+ {x:975,label:'Восточный дозор',icon:'shield'}
+];
+const kits=['farm','build','carry','cut','saw','mill','bake','vine','cart','guard','chief'];
+function roadState(){
+ G.fires??=[0,0,0];G.tool??='build';G.shipKey??='grain';
+ G.trader??={x:stops[3].x,dir:-1,stride:0,phase:'idle',purse:0,box:0,repeat:false}
+}
+function roadOpen(i){return count()>0&&G.nightTrip<0&&(i!==5||G.level>=5)}
+function sector(x){return x<-510?0:x>690?2:1}
+function lightCost(i){return G.fires[i]?{oil:2}:{wood:2}}
+function lightPost(i){
+ if(!roadOpen(i)||!at(stops[i].x)||G.fires[i]>=2)return;
+ let v=lightCost(i);if(lack(v)){notify('Не хватает • '+goods[lack(v)]);return}
+ paid(v);G.fires[i]++;G.spark={t:G.time,x:stops[i].x};cue('fire',stops[i].x);
+ notify(stops[i].label+(G.fires[i]===1?' • виден с дороги':' • двойной дозор'),true)
+}
+const exportsList=['grain','grape','raisin','oil','bread','brick'];
+const reserve=k=>k==='bread'?6:k==='grain'?4:2;
+function tripQuote(k){
+ let n=Math.min(4,Math.max(0,G.stock[k]-reserve(k)));
+ return {k,n,amount:n*(unit(k)+1)}
+}
+function sendCart(manual=false){
+ let t=G.trader;if(t.phase!=='idle'||G.alert&&!G.alert.retreat)return;
+ let load=tripQuote(G.shipKey);
+ if(!load.n){if(manual)notify('Нужны излишки • '+goods[load.k]);return}
+ add({[load.k]:-load.n});
+ t.load=load;t.phase='out';t.dir=-1;t.purse=0;
+ if(manual)notify('Обоз идёт к западным воротам.',true)
+}
+function takePurse(){
+ let t=G.trader;if(!t.box||!at(stops[3].x))return;
+ let n=t.box;t.box=0;add({coin:n});G.sold+=n;G.spark={t:G.time,x:t.x,coins:true};
+ cue('pay',G.r.x);notify('Выручка за обоз • +'+n+' мон.',true)
+}
+function roadStep(dt){
+ roadState();
+ let t=G.trader;
+ if(t.phase==='idle'){
+ t.moving=false;
+ if(t.box&&at(stops[3].x,34))takePurse();
+ if(t.repeat&&G.time>(t.next||0)&&G.hour>5&&G.hour<19&&!t.box){sendCart();t.next=G.time+3}
+ return
+ }
+ let alert=G.alert&&!G.alert.retreat;
+ if(alert&&G.alert.actions.includes(5)){t.moving=false;t.shelter=true;return}
+ t.shelter=false;
+ if(t.phase==='sell'){
+ t.moving=false;t.wait-=dt;
+ if(t.wait<=0){t.purse=t.load.amount;t.load=null;t.phase='back';t.dir=1;cue('pay',t.x)}
+ return
+ }
+ let to=t.phase==='out'?-1118:stops[3].x;
+ let speed=74+held('cart')*12+G.fires[0]*9+(built(9)?17:0);
+ let ds=Math.min(Math.abs(t.x-to),dt*speed*(alert?.45:1));
+ let wheel=Math.floor(t.stride/82);t.moving=true;t.stride+=ds;t.x+=ds*t.dir;
+ if(Math.floor(t.stride/82)!==wheel)cue('wheel',t.x,.52);
+ if(Math.abs(t.x-to)<.01){
+ t.x=to;t.moving=false;
+ if(t.phase==='out'){t.phase='sell';t.wait=1.6}
+ else{t.phase='idle';t.box+=t.purse;t.purse=0;t.next=G.time+6;notify('Купец вернулся. Заберите монеты на рынке.',true)}
+ }
+}
+function routeStop(i){
+ G.roadPin=i;G.manual=null;G.plan='';go(stops[i].x)
+}
+function roadOrder(i){
+ roadState();
+ let s=stops[i],t=G.trader,k=i===5?'guard':G.tool;
+ let make=(v,tip,fn,cost)=>({...order(s.x,s.label,v,()=>{G.roadPin=null;G.invite=false;G.roam=false;fn()},tip,s.icon),cost,road:i});
+ let guide=()=>openTab('road');
+ if(i<3){
+ let n=G.fires[i],c=lightCost(i);
+ if(n===2)return make('Осмотреть огни',s.cover+' • полная защита поста',guide);
+ if(lack(c))return make('Найти припасы','Нужно • '+textCost(c),()=>{G.manual=null;let src=G.country.find(p=>recipes[p.t]?.[2][lack(c)]&&unlocked(p));if(src){G.manual={kind:'trip',id:src.id};go(src.x)}},c);
+ return make(n?'Разжечь сильнее':'Зажечь огонь',textCost(c)+' • +1 к дозору',()=>lightPost(i),c)
+ }
+ if(i===3){
+ if(t.box)return make('Забрать выручку','+'+t.box+' мон.',takePurse);
+ let o=tripQuote(G.shipKey);
+ if(t.phase!=='idle'||!o.n)return make('Торговый путь',t.phase==='idle'?'Выберите товар':'Обоз в пути',guide);
+ return make('Отправить обоз',goods[o.k]+' ×'+o.n+' → '+o.amount+' мон.',()=>sendCart(true),{[o.k]:o.n})
+ }
+ let a=G.people.find(a=>a.role==='free'&&!a.task&&!a.tutor&&!a.student&&!a.arriving);
+ if(!a||G.stock.coin<fee(k))return make('Выбрать работника',!a?'Нет свободных рук':'Нужно '+fee(k)+' мон.',guide);
+ return make('Выдать инструмент',roles[k]+' • '+fee(k)+' мон.',()=>{
+ if(hire(a,k)){a.equip=s.x;a.goal='Идёт за инструментом';G.spark={x:s.x,t:G.time};cue('timber',s.x);say(a,'За инструментом!')}
+ },{coin:fee(k)})
+}
+function streetOrder(q){
+ if(G.r.aim!=null||G.task||G.esc||G.haul||G.pack||G.delivery!=null||G.nightTrip>=0||G.parade||G.alert&&!G.alert.retreat||!G.era||!count())return q;
+ if(G.roadPin!=null)return q;
+ if(G.manual||q.x!=null&&at(q.x)||!G.roam)return q;
+ let i=stops.findIndex((s,i)=>roadOpen(i)&&at(s.x));
+ if(i>=0)return roadOrder(i);
+ let v=nearest(G.r.x,[...G.country.filter(unlocked),...G.plots,...G.walls].filter(s=>at(s.x)&&(
+ s.job||s.l&&recipes[s.t]||s.t==='family'&&!s.done||!s.l&&available(s))));
+ if(!v)return q;
+ if(v.job||!v.l)return jobGoal(v);
+ if(v.t==='family')return order(v.x,v.name,'За мной',()=>escort(v),'Помогите вернуться домой','people');
+ let z=recipes[v.t],missing=lack(z[1]);
+ if(missing)return supplies(missing);
+ return order(v.x,titleOf(v),z[3],()=>harvest(v),textCost(product(v,best('store'))),'wheat')
 }

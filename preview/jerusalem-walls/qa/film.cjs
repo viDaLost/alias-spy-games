@@ -1,5 +1,5 @@
 // Sample the renderer during a full path driven entirely by gameplay commands.
-// node qa/film.cjs | ffmpeg -f rawvideo -video_size 544x264 -framerate 25 -pixel_format rgba -i - ...
+// node qa/film.cjs | ffmpeg -f rawvideo -video_size 768x354 -framerate 25 -pixel_format rgba -i - ...
 const fs=require('node:fs'),vm=require('node:vm'),{createCanvas}=require('@napi-rs/canvas');
 const read=f=>fs.readFileSync(f,'utf8');
 const document={createElement(){return createCanvas(1,1)}};

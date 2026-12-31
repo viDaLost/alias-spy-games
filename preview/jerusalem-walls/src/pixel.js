@@ -8,7 +8,14 @@ function seg(x,y,X,Y,k,width=1){
  c.fillStyle=k;c.fillRect(Math.min(a,u),Math.min(b,v),Math.abs(u-a)+width,Math.abs(v-b)+width);return
  }
  let l=Math.ceil(Math.max(Math.abs(x-X),Math.abs(y-Y)));c.fillStyle=k;for(let i=0;i<=l;i++){let f=i/(l||1);c.fillRect(round(x+(X-x)*f),round(y+(Y-y)*f),width,width)}}
-function glow(x,y,r,color){let u=c.createRadialGradient(x,y,0,x,y,r);u.addColorStop(0,color);u.addColorStop(1,color.slice(0,7)+'00');rect(x-r,y-r,2*r,2*r,u)}
+function glow(x,y,r,color){
+ // Keep gradient generation and colour parsing off the per-light hot path.
+ let size=Math.ceil(r/4)*4;
+ let img=makeSprite(art,'halo'+size+color,size*2,size*2,()=>{
+ let u=c.createRadialGradient(size,size,0,size,size,size);u.addColorStop(0,color);u.addColorStop(1,color.slice(0,7)+'00');rect(0,0,size*2,size*2,u)
+ });
+ c.drawImage(img,round(x-r),round(y-r),round(2*r),round(2*r))
+}
 function makeSprite(cache,key,w,h,f){
  let frame=cache.get(key);
  if(frame)return frame;

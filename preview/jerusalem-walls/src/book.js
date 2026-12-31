@@ -8,7 +8,7 @@ const tile=(t,s,f,off=false)=>button(t+'<small>'+s+'</small>',f,'item',off);
 const action=f=>()=>{closeBook();f();persist()};
 const refresh=(f,k)=>()=>{f();persist();openTab(k)};
 function panel(title,body,nav='',lock=false){
- drive=0;$('modal').hidden=false;
+ drive=0;press=null;$('modal').hidden=false;
  $('modal').innerHTML='<article><div class="bar"><h2>'+title+'</h2>'+(lock?'':button('×',closeBook))+'</div>'+nav+'<div class="inner">'+body+'</div></article>';
  let selected=$('modal').querySelector('.selected');if(selected)selected.scrollIntoView({block:'nearest',inline:'center'})
 }
@@ -57,7 +57,7 @@ function selectPlot(s){
 }
 function openTab(key){
  handlers=[];menu=key;
- let q=command(),tabs={city:'Дворы',folk:'Люди',map:'Карта',store:'Запасы',...(G.era?{wall:'Стена'}:{}),...(G.level>=4?{watch:'Дозор'}:{}),book:'История',help:'Обучение'};
+ let q=command(),tabs={city:'Дворы',folk:'Люди',map:'Карта',store:'Запасы',...(G.era?{wall:'Стена'}:{}),...(G.level>=4?{road:'Дорога',watch:'Дозор'}:{}),book:'История',help:'Обучение'};
  let nav=tabs[key]?'<nav>'+Object.entries(tabs).map(([k,t])=>button(t,()=>openTab(k),k===key?'selected':'')).join('')+'</nav>':'';
  let txt='',title=tabs[key]||'Иерусалим';
  if(key==='intro'){
@@ -69,11 +69,13 @@ function openTab(key){
  }else if(key==='near'){
  title='Рядом со всадником';
  txt=localOptions().map(([n,h,f])=>tile(n,h,action(f))).join('')||line('Здесь проходит дорога. Подъезжайте к дворам или выберите место на карте.');
+ if(G.roadPin!=null)txt+=button('К цели главы',action(()=>{G.roadPin=null;G.roam=false;G.r.aim=null}));
+ if(G.level>=4)txt+=button('Огни, обоз и инструменты',()=>openTab('road'));
  if(G.manual)txt+=button('Вернуться к цели главы',action(()=>{G.manual=null;G.plan='';G.focus=-1;G.r.aim=null}));
  txt+=button('Открыть карту',()=>openTab('map'))
  }else if(key==='city'){
  title=G.level+' • '+titles[G.level-1];
- txt=(G.level>=2?button('Заказы на дорогах',()=>openTab('routes')):'')+head('Сейчас • '+q.title)+line(q.verb+' · '+q.hint)+
+ txt=(G.level>=4?button('Огни, обоз и инструменты',()=>openTab('road'),'gold'):'')+(G.level>=2?button('Заказы на дорогах',()=>openTab('routes')):'')+head('Сейчас • '+q.title)+line(q.verb+' · '+q.hint)+
  button('К текущей цели',action(()=>{if(q.x!=null&&!at(q.x))go(q.x)}),'gold')+
  line('Сначала выберите двор. Дорога до склада влияет на срок доставки. На месте нажмите золотую кнопку.')+
  (G.manual?button('Отложить выбранную цель',action(()=>{G.manual=null;G.plan='';G.focus=-1;G.r.aim=null})): '')+
@@ -119,11 +121,26 @@ function openTab(key){
  (!here?button('К рынку',action(()=>go(market.x)),'gold'):'')+
  contracts().map(({i,n,x,c,r,h,done})=>head((done?'✓ ':'')+n)+line(textCost(c)+' → '+textCost(r)+'<br>'+h)+
  (done?'':G.delivery===i?button('Продолжить поездку',action(()=>go(x))):button(lack(c)?'Нужно • '+goods[lack(c)]:'Взять заказ',action(()=>loadWagon(i)),'',!here||!!lack(c)||!!G.pack||!!G.task||!!G.haul||!!G.esc||G.delivery!=null||G.nightTrip>=0))).join('')+button('К дворам',()=>openTab('city'))
+ }else if(key==='road'){
+ roadState();
+ let t=G.trader;
+ title='Вдоль стены';
+ let post=i=>{let s=stops[i],o=roadOrder(i);
+ return tile(s.label+'  '+(at(s.x)?'• здесь':(s.x<G.r.x?'← ':'→ ')+Math.ceil(Math.abs(G.r.x-s.x)/10)+' м'),(i<3?G.fires[i]+'/2 · ':'')+o.verb+' · '+o.hint,action(()=>{if(at(s.x)){G.roadPin=i;G.roam=true;G.r.aim=null}else routeStop(i)}),!!(G.task||G.esc||G.haul||G.pack||G.delivery!=null||G.alert&&!G.alert.retreat))};
+ txt=line('Выберите место, затем действуйте у знака на дороге. На время доставки и тревоги маршрут занят.')+
+ (G.roadPin!=null?button('Вернуться к главе',action(()=>{G.roam=false;G.roadPin=null;G.r.aim=null})):'')+
+ head('Сигнальные огни')+line('Каждая ступень даёт своему району 6 секунд на сбор и 1 к защите. При двух огнях стража может справиться сама. Западный огонь ускоряет обоз.')+post(0)+post(1)+post(2)+
+ head('Обоз до ворот Долины')+post(3)+
+ line(t.box?'В кассе '+t.box+' мон. Подъезжайте к рынку.':t.load?'В пути • '+textCost({[t.load.k]:t.load.n}):t.purse?'Везёт '+t.purse+' мон.':'За каждую меру купец даёт на монету больше рынка. Выберите товар, затем отправьте обоз на месте.')+
+ row(exportsList.map(k=>{let p=tripQuote(k);return tile((k===G.shipKey?'✓ ':'')+goods[k]+' • '+G.stock[k],p.n?'Отдать '+p.n+' за '+p.amount+' мон.':'Оставляем '+reserve(k)+' на складе',refresh(()=>G.shipKey=k,'road'))}).join(''))+
+ button(t.repeat?'Остановить новые рейсы':'Автоматические рейсы днём',refresh(()=>t.repeat=!t.repeat,'road'))+
+ head('Оплата работы и снаряжения')+line('Выберите инструмент. На месте свободный житель возьмёт его со стойки. В книге можно освободить занятого мастера.')+post(4)+(roadOpen(5)?post(5):'')+
+ row(kits.filter(k=>jobLevel(k)<=G.level).map(k=>button((G.tool===k?'✓ ':'')+roles[k]+' · '+fee(k),refresh(()=>G.tool=k,'road'))).join(''))+button('Открыть список жителей',()=>openTab('folk'))
  }else if(key==='watch'){
  let a=G.alert;title='Дозор • '+held('guard')+' стражников';
  txt=a?head(['Движение у ворот','Пыль на дороге','Силуэты у пролома'][a.kind]+' • '+protection()+' / '+a.need)+line(a.retreat?'Отряд уходит':'Осталось '+Math.ceil(a.time)+' с игрового времени. Часть действий доступна прямо у опасного места.')+button('К месту тревоги',action(()=>go(a.x)))+
- signals.map(([t,c,n],i)=>tile((a.actions.includes(i)?'✓ ':'')+t+' • +'+n,textCost(c)||(i===1?'Нужны восстановленные ворота':i===5?'Возчик или тележка':'Без затрат'),action(()=>signal(i)),!readySignal(i))).join(''):line('На дороге тихо. Труба предупредит об опасности. Каждый стражник даёт 2 защиты, как и каждый ярус поста.');
- txt+=button('Назначить дозорных',()=>openTab('folk'))
+ signals.map(([t,c,n],i)=>tile((a.actions.includes(i)?'✓ ':'')+t+' • +'+n,textCost(c)||(i===1?'Нужны восстановленные ворота':i===5?'Возчик или тележка':'Без затрат'),action(()=>signal(i)),!readySignal(i))).join(''):line('На дороге тихо. Труба предупредит об опасности. Стражник даёт 1 защиты и ещё 1, когда доберётся до места тревоги. Каждый ярус поста даёт 2.');
+ txt+=button('Огни дозора · '+G.fires.join(' / '),()=>openTab('road'))+button('Назначить дозорных',()=>openTab('folk'))
  }else if(key==='store'||key==='sell'){
  title=key==='sell'?'Торговля':'Склад города';
  txt=head('Монеты • '+G.stock.coin)+(G.pack?line('На ослике • '+textCost(G.pack)):'');
@@ -143,7 +160,7 @@ function openTab(key){
  title='Как продолжить';
  txt=head(q.title)+line(q.verb+' • '+q.hint)+button('Показать на дороге',action(()=>{if(q.x!=null)go(q.x)}),'gold')+
  button(G.coach?'Выключить обучение':'Включить обучение',action(()=>{G.coach=!G.coach;G.hideStep=false;G.hints=G.coach?[G.seen.at(-1)]:[]}))+
- line('Касание дороги — поездка. Стрелки или A/D — движение. Пробел или E — цель. «···» — выбор рядом. Нажмите на жителя, чтобы увидеть его дело. Касание часов меняет скорость.')+
+ line('Касание дороги — поездка. Стрелки или A/D — шаг, два нажатия с удержанием или Shift — рысь. Нажмите E или золотую кнопку для дела рядом, удерживайте для кладки. Верхняя цель или R возвращает к заданию. Нажатие на знак ведёт к месту работы. «···» — выбор рядом. Нажмите на жителя, чтобы увидеть его дело. Касание часов меняет скорость.')+
  G.seen.map(i=>tile(learning[i][0],learning[i][1],action(()=>{G.coach=true;G.hideStep=false;G.hints=[i]}))).join('')
  }else if(key==='settings'){
  title='Управление и звук';txt=settingsMenu()

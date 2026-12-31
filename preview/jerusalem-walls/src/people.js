@@ -1,25 +1,42 @@
 // Each actor uses the same coordinate system as the donkey. Pose is tied to distance walked.
-const actorCache=new Map();
+// Small 4×4 pages limit copy-on-write costs. This also avoids retaining a
+// separate backing surface per pose. A single cell is 60×54 world pixels.
+const actorCache=new Map(),sheets=[];
+let nextCell=0;
+function actorCell(key,paint){
+ let hit=actorCache.get(key);if(hit)return hit;
+ let i=nextCell++%512,tx=i%4*60,ty=Math.floor(i%16/4)*54,index=i>>4;
+ if(!sheets[index]){
+ let image=document.createElement('canvas');image.width=240;image.height=216;
+ sheets[index]={image,ctx:image.getContext('2d',{willReadFrequently:true}),used:[]}
+ }
+ let {image,ctx,used}=sheets[index],old=c;
+ if(used[i])actorCache.delete(used[i]);
+ used[i]=key;c=ctx;c.clearRect(tx,ty,60,54);c.save();c.translate(tx,ty);
+ try{paint()}finally{c.restore();c=old}
+ let cell={image,tx,ty};actorCache.set(key,cell);return cell
+}
 function roadPerson(a,p,y,portrait=false){
  let i=a.i,x=round(a.x),child=p.age<14,old=p.age>55,male=['Отец','Сын','Дед'].includes(p.role),act=a.moving?'walk':a.act;
  let prof=a.task?.hewing?'cut':a.task?.type||a.workType||a.role||'',running=Math.abs(a.v)>81;
  let angle=T*(old?3.5:5.7)+i*2.7;
  let craft=!a.moving&&!a.pack&&act!=='sit'&&act!=='idle'&&act!=='listen'&&act!=='play'&&act!=='brace';
- let phase=a.moving?Math.floor((a.stride||0)/32*16)%16:0,step=a.moving?round((Math.abs(phase-8)-4)*2):0;
+ let phase=a.moving?Math.floor((a.stride||0)/32*32)%32:0,step=a.moving?Math.abs(phase-16)-8:0;
  let swing=a.moving||a.act==='idle'||a.act==='sit'||a.act==='brace'?0:round(sin(angle)*3),flip=a.dir||1;
  let ink='#241932',hair=old?'#e7d6b7':i%3?'#3b2536':'#241b32',skin=['#cc7946','#dd9154','#a95738','#b76642'][i%4];
  let lightSkin=['#f5b571','#ffca82','#e69462','#dfa46b'][i%4],cloth=p.color,trim=['#ffc764','#ffecb5','#ffe095','#95d4cb','#f9b672','#87c9e6'][i%6];
  let veil=['#b44329','#227c8d','#bb4854','#443b73','#48724e','#da7842','#334d84'][i%7];
  let blink=sin(T*2.34+i*27)>.993,reach=a.hand?round(5*(a.hand.pickup?1-a.hand.p:a.hand.p)):0,load=a.hand?.kind||a.pack||'',depth=act==='sit'?8:act==='bend'?5+round(swing*.72):0;
  const key=[p.color,p.age,i,act,phase,swing,load,reach,blink,prof,running].join(':');
- if(actorCache.size>1350){let iter=actorCache.keys();for(let n=0;n<160;n++)actorCache.delete(iter.next().value)}
- let frame=makeSprite(actorCache,key,60,54,()=>{
+ let frame=actorCell(key,()=>{
  c.save();c.translate(30,48);
  let lift=a.moving?round((1-Math.abs(step)/8)*(running?3:2)):0;
  for(let side of [-1,1]){
- let foot=a.moving?side*step:3*side,up=a.moving?round(Math.max(0,-side*sin(phase*PI/8))*(running?5:3)):0;
+ let foot=a.moving?side*step:3*side,up=a.moving?round(Math.max(0,-side*sin(phase*PI/16))*(running?5:3)):0;
  if(act==='sit'){foot+=4;up=0}
- seg(side*2,-11+depth,foot,-3-up,side===1?skin:hair,3);rect(foot-1,-3-up,6,3,ink);rect(foot,-3-up,3,1,'#be8148')
+ let knee=round((foot+side*2)*.5+up*.85),kneeY=-7+round(depth*.45-up*.7);
+ seg(side*2,-11+depth,knee,kneeY,side===1?skin:hair,3);
+ seg(knee,kneeY,foot,-3-up,side===1?skin:hair,3);rect(foot-1,-3-up,6,3,ink);rect(foot,-3-up,3,1,'#be8148')
  }
  c.translate(load&&a.moving?2:0,depth-lift);
  let lean=act==='bend'?4:act==='brace'||running?2:load&&a.moving?1:0;
@@ -32,6 +49,11 @@ function roadPerson(a,p,y,portrait=false){
  rect(-6,-10-depth,13,1,trim);for(let z=-5;z<7;z+=3)rect(z,-8-depth,1,1,trim);
  rect(-6,-16,12,3,'#562637');rect(-6,-16,12,1,'#c6753f');rect(3,-16,2,2,trim);
  seg(-5,-22,3,-16,trim);rect(-5,-15,4,5,'#69312e');rect(-5,-15,4,1,'#ca703b');
+ if(a.moving){
+ let dx=running?8:4,flap=round(2*sin(phase*PI/8));
+ poly(cloth,-6,-16,-7-dx,-14+flap,-11-dx,-11+flap,-7,-13);
+ seg(-7,-16,-9-dx,-13+flap,trim)
+ }
  let xs=act==='weave'?10+swing:act==='pass'?13:act==='bend'?10:act==='brace'?14:act==='sit'?9:act==='listen'?8:7-step;
  let ys=act==='hammer'?-19+swing*3:act==='play'?-19+swing*2:act==='pour'?-17+swing:act==='listen'?-18+swing:act==='pass'?-15:act==='weave'?-15+swing:act==='brace'?-21:act==='bend'?-6:act==='sit'?-11:-10;
  if(craft){
@@ -41,6 +63,7 @@ function roadPerson(a,p,y,portrait=false){
  if(prof==='saw'){xs=9+swing;ys=-13+swing}
  if(prof==='field'){xs=10+swing;ys=-9}
  }
+ if(!load&&act==='listen'){xs+=swing;ys-=round(2.4*swing)}
  if(load){xs=8+reach;ys=act==='brace'?-17:-14+reach*2}
  seg(3,-21,6,-17,ink,5);seg(3,-22,6,-17,cloth,4);rect(4,-17,5,2,trim);
  seg(6,-15,xs,ys,skin,3);rect(xs,ys,3,3,lightSkin);
@@ -98,6 +121,6 @@ function roadPerson(a,p,y,portrait=false){
  });
  let sc=portrait?1:child?.72:old?.96:1;
  if(!portrait){shadow(x,y,11,2);poly(night?'#0c0f3355':'#692d3b38',x-4,y,x+5,y,x+(sun*18),y+5,x+(sun*12),y+7)}
- c.save();c.translate(x,round(y));c.scale(sc*flip,sc);c.drawImage(frame,-30,-48);c.restore();
+ c.save();c.translate(x,round(y));c.scale(sc*flip,sc);c.drawImage(frame.image,frame.tx,frame.ty,60,54,-30,-48,60,54);c.restore();
  if(!portrait&&a.act==='hammer'&&!a.moving&&swing===3&&!prefs.reduce)for(let k=0;k<4;k++)rect(x+flip*(12+k*2),y-13-(T*12+k)%8,1,2,'#ffe19b')
 }
