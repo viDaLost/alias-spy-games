@@ -12,7 +12,7 @@ function actorCell(key,paint){
  }
  let {image,ctx,used}=sheets[index],old=c;
  if(used[i])actorCache.delete(used[i]);
- used[i]=key;c=ctx;c.clearRect(tx,ty,60,54);c.save();c.translate(tx,ty);
+ used[i]=key;c=ctx;c.clearRect(tx,ty,60,54);c.save();c.translate(tx,ty);c.beginPath();c.rect(0,0,60,54);c.clip();
  try{paint()}finally{c.restore();c=old}
  let cell={image,tx,ty};actorCache.set(key,cell);return cell
 }
@@ -174,4 +174,3 @@ function roadPerson(a,p,y,portrait=false){
  if(!portrait){shadow(x,y,11,2);poly(night?'#0c0f3355':'#692d3b38',x-4,y,x+5,y,x+(sun*18),y+5,x+(sun*12),y+7)}
  c.save();c.translate(x,round(y));c.scale(sc*flip,sc);c.drawImage(frame.image,frame.tx,frame.ty,60,54,-30,-48,60,54);c.restore();
 }
-

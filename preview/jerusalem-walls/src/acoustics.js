@@ -39,7 +39,7 @@ function sampleFor(key,v){
 }
 let voiceCount=0;
 function spatial(key,x,vol,channel){
- let dx=x-G.r.x,dist=Math.abs(dx);
+ let dx=x-(typeof watchSeat!=='undefined'&&watchSeat?watchSeat.camera:G.r.x),dist=Math.abs(dx);
  if(dist>390)return;
  let v=voiceCount++%4,amp=vol*volumes[channel]/(1+(dist/101)**2);
  if(amp<.008)return;
@@ -59,7 +59,7 @@ function outputSound(...a){
  out.connect(master);src.start()
 }
 function streetAudio(dt){
- let x=G.r.x,tm=G.time,b=G.audioClock??={};
+ let x=typeof watchSeat!=='undefined'&&watchSeat?watchSeat.camera:G.r.x,tm=G.time,b=G.audioClock??={};
  if(G.alert&&b.scare!==G.scare){b.scare=G.scare;cue('horn',x,.9)}
  if(tm>=(b.wind||0)){cue('wind',x,.8,1);b.wind=tm+3.16}
  if(tm>=(b.wing||0)){cue(G.hour>6&&G.hour<19?'bird':'cricket',x+sin(tm)*128,.65,1);b.wing=tm+3+2*sin(tm*.7)}

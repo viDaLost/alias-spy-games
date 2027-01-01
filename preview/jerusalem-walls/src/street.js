@@ -124,8 +124,9 @@ function horizon(camera){
  valley(0,.097,756,z*.87,round(Y*.718));
  c.globalAlpha=.69;band(0,Y*.08,W,Y*.72,'#e4b7a217','#e9b9af6a','#ffd39cdb','#ffdd96');c.globalAlpha=1;
  let built=G.era||G.title||G.plots?.[5]?.l;
- if(built&&!G.parade&&!G.title)valley(1,.181,784,z*.92,round(Y*.864));
- else valley(1,.181,365,z*1.03,round(Y*.884),470);
+ const skyline=built&&!G.parade&&!G.title?clamp((Math.abs(camera)-W*.5-95)/210,0,1):0;
+ if(skyline<1)valley(1,.181,365,z*1.03,round(Y*.884),470);
+ if(skyline>0){c.globalAlpha=skyline;valley(1,.181,784,z*.92,round(Y*.864));c.globalAlpha=1}
  c.globalAlpha=.68+.15*twilight;band(0,Y*.23,W,Y*.76,'#ffc59f00','#f7b3805a','#ffce94ed','#ffbf85');c.globalAlpha=1;
  valley(2,.321,602,z*.69,Y+3);
  c.globalAlpha=.50+.24*twilight;band(0,Y*.48,W,Y*.56,'#ffd7af00','#ffc79ba8','#db7459');c.globalAlpha=1;

@@ -178,6 +178,7 @@ function inhabitant(a,dt){
  a.goal='Забирает инструмент';a.act='pass';
  if(walk(a,a.equip,speed,dt)){a.equip=null;say(a,'За работу!')}return
  }
+ if(G.table&&gatherForBread(a,dt,speed))return;
  if(G.prayer>G.time&&!alarm){
  a.act='sit';a.goal='Вместе в молитве';walk(a,siteX(5)+(a.i%8-4)*23,speed,dt);return
  }
@@ -217,10 +218,21 @@ function inhabitant(a,dt){
  walk(a,a.visit??home,speed,dt)
 }
 function life(dt){
+ if(G.table&&(G.alert||G.table.until<=G.time||G.nightTrip>=0||G.prayer>G.time)){
+  for(let id of G.table.guests){
+   let a=G.people[id];if(a?.act==='dine'){a.think=0;a.act='listen'}
+  }
+  G.table=null
+ }
  for(let a of G.people){
  let d=a.stride;inhabitant(a,dt);
+ // Pose weights use the same fixed clock as orders, even off camera.
+ const posture=a.posture??={sit:0,carry:0};
+ let seated=(a.act==='sit'||a.act==='dine')&&!a.moving&&!a.pack&&!a.hand;
+ posture.sit=clamp(posture.sit+(seated?dt*4.8:-dt*7),0,1);
+ posture.carry=clamp(posture.carry+(a.pack||a.hand?.pickup?dt*5:-dt*6),0,1);
  if(a.stride!==d&&Math.floor(2*d/sandalCycle(a))!==Math.floor(2*a.stride/sandalCycle(a)))cue(a.role==='cart'?'wheel':'step',a.x,.48);
- if(a.act==='hammer'&&!a.moving){
+ if(!a.hand&&a.act==='hammer'&&!a.moving){
  let n=Math.floor(blowCycle(G.time,a.i)-.5);
  if(a.hit!==n){cue(a.role==='saw'?'timber':'chisel',a.x);a.hit=n}
  }
@@ -231,7 +243,7 @@ function life(dt){
  if(want!==s.wasOpen&&s.wasOpen!=null)cue('gate',s.x);
  s.wasOpen=want;s.open=clamp((s.open||0)+(want?1:-1)*dt*1.52,0,1)
  }
- if(G.time>(G.meet||0)&&G.nightTrip<0&&!G.alert){
+ if(G.time>(G.meet||0)&&G.nightTrip<0&&!G.alert&&!G.table){
  G.meet=G.time+8;let idle=G.people.filter(a=>!a.moving&&!a.task);
  for(let a of idle){let b=idle.find(b=>b!==a&&Math.abs(b.x-a.x)<84);if(!b)continue;
  a.dir=b.x>a.x?1:-1;b.dir=-a.dir;bond(a,b);if(a.feed&&!b.feed&&paid({bread:1})){b.feed=true;a.act='pass';say(a,'Разделим хлеб');say(b,'Благодарю!');break}say(a,['Как дорога?','Возьми хлеб','Кладка крепка?'][G.day%3],2.2);

@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 const state=i=>fs.readFileSync('/tmp/jstate-'+i+'.json','utf8');
-const html=fs.readFileSync('build/index.html','utf8').replace('jerusalem.arches.v6.', 'jerusalem.qa.interactions.');
+const html=fs.readFileSync('build/index.html','utf8').replace('jerusalem.cedars.v7.', 'jerusalem.qa.interactions.');
 const prog=`
 try{
  let score=0;function test(ok,text){if(!ok)throw Error(text);score++}

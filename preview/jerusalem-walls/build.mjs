@@ -1,9 +1,9 @@
 import fs from 'node:fs';
 const read=f=>fs.readFileSync('src/'+f,'utf8');
-const parts=['math','pixel','people','mount','valley','street','data','city','life','guide','world','acoustics','book','ui'];
+const parts=['math','pixel','people','mount','valley','cedars','costume','street','data','city','life','guide','world','acoustics','book','ui'];
 const sheets=['hills','district','actors'];
 const js=parts.map(f=>read(f+'.js')).join('\n').replace('/*EMBED_SHEETS*/',()=>sheets.map(k=>'loadSheet("'+k+'","data:image/png;base64,'+fs.readFileSync('assets/'+k+'.png').toString('base64')+'");').join('\n'));
-const images=Object.fromEntries(['street','ridge','shops','riders','hammer','grove','family'].map(k=>[k,'data:image/webp;base64,'+fs.readFileSync('assets/'+k+'.webp').toString('base64')]));
+const images=Object.fromEntries(['street','ridge','shops','riders','hammer','grove','family','hands','quarter','workyards','pivot','jennet'].map(k=>[k,'data:image/webp;base64,'+fs.readFileSync('assets/'+k+'.webp').toString('base64')]));
 const bundle=js.replace('/*SHEETS*/{}',()=>JSON.stringify(images));
 new Function(bundle);
 const html=read('index.html').replace('/*JS*/',()=>bundle).replace('/*CSS*/',()=>read('style.css')).replace('@@SONG@@','data:audio/mpeg;base64,'+fs.readFileSync('assets/towers.mp3').toString('base64'));

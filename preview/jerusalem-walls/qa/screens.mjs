@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-const html=fs.readFileSync('build/index.html','utf8').replace('jerusalem.arches.v6.', 'jerusalem.qa.v3.');
+const html=fs.readFileSync('build/index.html','utf8').replace('jerusalem.cedars.v7.', 'jerusalem.qa.v3.');
 const frame=(file,w,h)=>'<body style="margin:0"><iframe width="'+w+'" height="'+h+'" style="border:0" src="'+file+'"></iframe>';
 const state=i=>fs.readFileSync('/tmp/jstate-'+i+'.json','utf8');
 for(let i=1;i<=20;i++){
@@ -15,7 +15,7 @@ fs.writeFileSync('build/test.html',html.replace(init,()=> 'resize();'+fs.readFil
 let bench=html.replace(init,()=>`
 resize();
 let metrics=[],startTime,prevTime,ms=[],ix=0,spans=[];
-let cases=[['контроль',${state(1)},1],['город',${state(19)},1],['ночь',${state(8)},1.32],['дозор',${state(11)},.8]];
+let cases=[['контроль',${state(1)},1],['город',${state(19)},1],['ночь',${state(8)},1.7],['дозор',${state(11)},.8]];
 function testSet(){
  let [tag,game,z]=cases[ix];
  mode=0;music=false;zoom=z;resize();
@@ -45,4 +45,3 @@ testSet();requestAnimationFrame(probe);recoverFrames()
 fs.writeFileSync('build/bench.html',bench);
 fs.writeFileSync('build/small.html',frame('stage11.html',667,320));
 fs.writeFileSync('build/profile.html',frame('bench.html',844,390)+'<script>setInterval(()=>document.title=document.querySelector("iframe").contentDocument.title,200)</script>');
-

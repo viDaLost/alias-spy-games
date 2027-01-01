@@ -23,18 +23,48 @@ function audioCut(tag,first){
  lastClip=G.time;lastTag=tag
 }
 if(motion){
- fresh();doOrder(command());
- for(let i=0;i<60*18;i++){
- if(i>=612){drive=i<704?1:i<731?0:i<848?-1:i<942?1:i<1010?-1:0;G.r.boost=i>748}
- step(1/60);
- let r=G.r,clip=({turn:'Поворот',walk:'Шаг',trot:'Рысь',brake:'Торможение',rest:'Покой'})[r.clip];
- audioCut('Дорога',!i);paint(ctx,W,H);
- c.fillStyle='#141327de';c.fillRect(0,H-26,W,26);
- c.font='bold 12px DejaVu Sans';c.fillStyle='#ffde9a';c.textAlign='left';
- c.fillText('Кадр '+String(i+1).padStart(4,'0')+'   ·   '+(i/60).toFixed(2)+' с    ·    '+clip,12,H-9);
- c.textAlign='right';c.fillStyle='#fff5cb';
- c.fillText('v  '+round(r.actual)+' пикс/с    ·    путь  '+round(r.distance)+' пикс',W-12,H-9);
- push(ctx.getImageData(0,0,W,H).data)
+ // Each cut starts from an ordinary campaign save. No detached actors,
+ // post-production camera moves or interpolated video frames.
+ const view=createCanvas(384,177),pc=view.getContext('2d');
+ let frame=0;ctx.imageSmoothingEnabled=false;
+ for(let [stateId,watch,seconds,tag] of [
+  [0,null,5.7,'Возвращение • четверо у костра'],
+  [-1,null,4.8,'Дорога • смена направления'],
+  [5,2,6,'Давид • камень и зубило'],
+  [6,'meal',4.5,'Хлеб для семьи'],
+  [16,3,5.4,'Пшеничный двор'],
+  [10,0,3.8,'Кладка у ворот'],
+  [11,null,5,'Закрытие ворот и отбой']
+ ]){
+  watchSeat=null;queue=[];W=view.width;H=view.height;
+  if(stateId===-1)fresh(false);
+  else if(stateId)restore(take(stateId));
+  else{fresh();doOrder(command())}
+  if(watch==='meal'){
+   for(let j=0;j<480&&!G.shared;j++){
+    if(j%24===0&&G.r.aim==null&&!G.task)doOrder(command());
+    step(1/60)
+   }
+   if(!G.table)throw Error('Table missing');
+   watch=G.table.guests.find(i=>G.people[i].role==='free')??G.table.guests[0]
+  }
+  if(watch!=null){
+   watchSeat={id:watch,camera:G.people[watch].x};followView(1);
+   tag+=watch===2?'':' • '+observer().name
+  }
+  for(let i=0;i<round(60*seconds);i++){
+   if(stateId===-1){drive=i<76?1:i<153?-1:i<243?1:0;G.r.boost=i>97&&i<199}
+   if(stateId===11&&[20,95,160].includes(i))doOrder(command());
+   step(1/60);followView(1/60);
+   audioCut(tag,!i);paint(pc,view.width,view.height);
+   ctx.drawImage(view,0,0,768,354);
+   ctx.fillStyle='#141327de';ctx.fillRect(0,328,768,26);
+   ctx.font='bold 12px DejaVu Sans';ctx.fillStyle='#ffde9a';ctx.textAlign='left';
+   ctx.fillText(tag,12,345);ctx.textAlign='right';ctx.fillStyle='#fff5cb';
+   let text=watch!=null?reportJob(observer()):stateId===11?(G.alert?.retreat?'Отступление':'Дозор'):'Ход • '+Math.abs(round(G.r.actual))+' пикс/с';
+   ctx.fillText(text+'    ·    Кадр '+String(++frame).padStart(4,'0'),756,345);
+   push(ctx.getImageData(0,0,768,354).data)
+  }
  }
 }else play(0,()=>{
  let r=G.r,n=count(),site=projects()[0],j=site?.job,d=G.nightTrip;
@@ -59,6 +89,7 @@ if(motion){
  G.recovering?'Разбор завала':
  G.hewer!=null&&G.people[G.hewer].task?.phase===1?'Мастер и зубило':
  G.hewer!=null&&G.people[G.hewer].task?.phase===2?'Блоки на склад':
+ G.table&&Math.abs(G.table.x-r.x)<180?'Хлеб на столе':
  G.task?.type==='field'?'Урожай у стен':
  G.pack&&G.pack.grain?'Зерно на склад':
  !G.era&&j&&site.t==='temple'?'Основание храма':
@@ -73,7 +104,7 @@ if(motion){
  n===11&&j?.delivered&&Math.abs(r.x-site.x)<165?'Последний участок':'';
  if(!tag){queue=[];return}
  let index=cuts[tag]=(cuts[tag]||0)+1;
- if(index===1){console.log(round(G.time),tag);state(Object.keys(cuts).length-(cuts.road||0),JSON.stringify(G))}
+ if(index===1){console.log(round(G.time),tag);if(!motion&&tag!=='Хлеб на столе')state(Object.keys(cuts).length-(cuts.road||0)-(cuts['Хлеб на столе']?1:0),JSON.stringify(G))}
  if(short||index>(G.parade?195:80)){queue=[];return}
  audioCut(tag,index===1);
  paint(ctx,W,H);

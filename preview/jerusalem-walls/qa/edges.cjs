@@ -2,7 +2,7 @@ const fs=require('node:fs'),vm=require('node:vm'),{createCanvas}=require('@napi-
 const read=f=>fs.readFileSync(f,'utf8');
 const document={createElement(){return createCanvas(1,1)}};
 require('./photos.cjs')(document);
-const src=['math','pixel','people','mount','valley','street','data','city','life','guide','world'].map(k=>read('src/'+k+'.js')).join('\n')+'\nObject.assign(valleySheets,document.valley);\n';
+const src=['math','pixel','people','mount','valley','cedars','costume','street','data','city','life','guide','world'].map(k=>read('src/'+k+'.js')).join('\n')+'\nObject.assign(valleySheets,document.valley);\n';
 vm.runInNewContext(src+`
 let tests=0;
 for(let [w,h] of [[557,262],[228,492],[698,242]]){

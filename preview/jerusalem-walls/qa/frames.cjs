@@ -3,7 +3,7 @@ const document={createElement:()=>createCanvas(1,1)};
 require('./photos.cjs')(document);
 let w=+process.argv[2]||768,h=+process.argv[3]||354;
 let dir=process.argv[4]||'',read=f=>fs.readFileSync(dir+'src/'+f+'.js','utf8');
-let src=['math','pixel','people','mount','valley','street','data','city','life','guide','world'].map(read).join('\n')+'\nObject.assign(valleySheets,document.valley);\n';
+let src=['math','pixel','people','mount','valley','cedars','costume','street','data','city','life','guide','world'].map(read).join('\n')+'\nObject.assign(valleySheets,document.valley);\n';
 let states=[1,2,5,8,11,15,16,19,20].map(i=>JSON.parse(fs.readFileSync('/tmp/jstate-'+i+'.json','utf8')));
 let ctx=createCanvas(w,h).getContext('2d');vm.runInNewContext(src+`
 for(let i=0;i<states.length;i++){

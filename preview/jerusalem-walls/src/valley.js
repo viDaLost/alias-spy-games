@@ -174,12 +174,12 @@ function lanternPools(left,right){
   if(!valleyHas(k))continue;
   const lights=({gate:[[-65,-109],[61,-109]],house:[[31,-98],[40,-98],[-44,-74]],market:[[-38,-59],[55,-64]],mill:[[-33,-102],[-22,-102],[-11,-102]],cut:[[-12,-93],[2,-93]],saw:[[-54,-96],[-32,-96]],bake:[[-49,-81],[-27,-81]],kiln:[[-27,-68],[0,-68]],store:[[-17,-100],[15,-100]]})[k]||[];
   for(let [dx,dy] of lights){
-   const u=s.x+dx,v=Y+dy;
+   const u=nearPlot(s)+dx,v=Y+dy;
    glow(u,v,22+sin(T*5+u)*2,'#ff9b2b98');rect(u-2,v-4,5,8,'#e97c30');rect(u-1,v-4,3,7,'#ffd174');rect(u-1,v-2,2,4,'#ffef9f');
    rect(u-2,v,5,1,'#783943')
   }
   for(const d of s.wall?[-38,38]:[-15]){
-   const u=s.x+d;
+   const u=nearPlot(s)+d;
    glow(u,Y-23,60,'#ff8b3163');torch(u,Y-26);
    poly('#ffab403d',u-3,Y-19,u+4,Y-19,u+26,Y+18,u-27,Y+18);
    el(u,Y+12,23,3,'#ffbb563d')

@@ -258,8 +258,8 @@ function saddleFrame(r){
 function articulatedLeg(r,front,near,up){
  const f=r.feet?.[(near?0:2)+(front?1:0)];
  const dx=f?.dx??(near?-3:3),lift=f?.lift||0,b=clamp(lift/7.6,0,1);
- let hip=front?13:-16,hx=hip+dx,hy=-3-lift;
- let knee=(front?13:-18)+(front?.55:.66)*dx+(front?4:-2.1)*b,ky=-11-.45*lift-up*.25,
+ let hip=front?(valleySheets.jennet?11:13):-16,hx=hip+dx,hy=-3-lift;
+ let knee=(front?hip:-18)+(front?.55:.66)*dx+(front?4:-2.1)*b,ky=-11-.45*lift-up*.25,
  elbow=(front?10:-13)+.29*dx+(front?-1:1)*b,ey=-17-up*.72-b;
  let ankle=hx-1.2-b*.56,ay=hy-2.65;
  const stripe=near?'#fff0c2':'#cf926c',tan=near?'#d59b6d':'#874e46',warm=near?'#ffe2ac':'#95604f';
@@ -270,8 +270,12 @@ function articulatedLeg(r,front,near,up){
   stroke(ankle,ay,hx,hy,2,tan)
  }
  if(near){
+  // Shade the inside of the thigh; ivory outside edge leads into the sock.
+  seg(hip-2,-22-up,elbow-2,ey,'#9f5739',2);
+  seg(hip+1,-22-up,elbow+1,ey,'#edb573',2);
+  seg(elbow-1,ey,knee-1,ky,'#bd7249');
   seg(elbow+1,ey-2,knee+1,ky,stripe);seg(knee+1,ky,ankle+1,ay,stripe);
-  rect(knee-1,ky-1,2,2,'#af725e')
+  rect(knee-1,ky-1,2,2,'#af725e');rect(ankle-1,ay,2,2,'#ac6544')
  }
  rect(hx-2,hy,4,3,'#211b2c');rect(hx+2,hy+1,1,2,'#392432');
  rect(hx,hy,2,1,'#a76a54');
@@ -348,6 +352,31 @@ function wayfarer(r,id,ringX,ringY,w,q,t){
 }
 
 
+// Interstitial drawings pivot about the saddle, not the sprite center.
+// The old heading is visible for the first two keys. Physics stays responsive.
+function mountedTurn(r,u){
+ if(!valleySheets.pivot||u>=.963)return false;
+ const j=u<.193||u>.821?0:u<.37||u>.636?1:2;
+ const flip=u<.408?-1:1;
+ const w=[81,77,74][j],h=[74,74,75][j],pivot=[40,39,37][j];
+ let frame=makeSprite(art,'pivot-shade'+G.era+'-'+j,w,h,()=>{
+  c.drawImage(smallPlate('pivot'+G.era+'-'+j,'pivot',[j*136,G.era?136:0,136,136],w,h),0,0);
+  c.globalCompositeOperation='source-atop';
+  band(0,0,w,h,'#441d3221','#48132f20','#26163546');
+  c.globalCompositeOperation='source-over'
+ });
+ local(round((u-.5)*3),0,()=>{
+  draw(frame,-pivot,-h+1);
+  // Eye glint, travel pack and lantern share anchors with each drawing.
+  if(j===2){rect(-4,-39,1,1,honey);rect(4,-39,1,1,honey)}
+  if(G.pack||G.haul||G.delivery!=null)wares([-18,-16,-13][j],-25,G.pack||'block');
+  if(night){
+   let a=[10,8,7][j],b=[-35,-34,-32][j];
+   seg(a,-44,a+1,b-2,ink);rect(a-2,b-2,6,7,ink);rect(a-1,b,4,4,amber);rect(a,b,2,3,linen);glow(a,b,25,'#ff912a88')
+  }
+ },flip);
+ return true
+}
 function donkey(r,x,y){
  if(!plates.actors)return drawnMount(r,x,y);
  const id=saddleFrame(r),w=r.weight||0,q=r.trot||0,t=(r.cycle||0)*2*PI;
@@ -358,8 +387,13 @@ function donkey(r,x,y){
  local(x,y,()=>{
  if(r.turn>0&&!off){
  let u=clamp(1-r.turn/.203,0,1);
+ if(mountedTurn(r,u))return;
  if(u>.3&&u<.7){turnFrame(r,G.era?'#14808a':'#ae3343',G.era?'#83e3cf':'#f78849',G.era?'#113e5d':'#61213b',round(sin(u*PI)*2));return}
  let z=Math.min(u,1-u)/.3;c.scale((u<.5?-1:1)*(1-.32*z*z),1)
+ }
+ if(valleySheets.jennet){
+  hillDonkey(r,w,q,t,up);
+  return
  }
  if(id<20){
  let endX=-29-round(3*sin(t)+w*5+q*4),endY=-10-round(sin(t+1)*1.6+q*8);
@@ -395,3 +429,51 @@ function donkey(r,x,y){
  },r.dir||1)
 }
 
+// Torso and neck have a common socket under the front edge of the pad.
+// The muzzle travels on the neck arc and the reins end on the physical bit.
+// Feet are solved by gait(). No baked legs in these body drawings.
+const bitPoints=[[26,-36],[27,-37],[27,-30],[27,-27],[23,-10],[21,-5]];
+function jennetPiece(j){
+ return smallPlate('jennet'+j,'jennet',[j%3*160,Math.floor(j/3)*128,160,128],80,64)
+}
+function hillDonkey(r,w,q,t,up){
+ const graze=clamp(r.graze||0,0,1);
+ let j=0,angle=(.068-.022*q)*w*sin(t*2+.6)+.028*(1-w)*sin(T*2.7);
+ if(graze>.03){
+  if(graze<.22)angle=graze*.88;
+  else if(graze<.36){j=2;angle=(graze-.3)*1.12}
+  else if(graze<.64){j=3;angle=(graze-.4)*1.57}
+  else if(graze<.86){j=4;angle=(graze-.77)*1.48}
+  else{j=5;angle=(graze-.98)*1.18-.043*(1+sin(T*9))}
+ }else if(!w&&G.alert&&!G.alert.retreat){j=1;angle=sin(T*4)*.03}
+ angle=round(angle*27)/27;
+ let [mx,my]=bitPoints[j];
+ const cx=8,cy=-30,dx=mx-cx,dy=my-cy;
+ mx=round(cx+dx*cos(angle)-dy*sin(angle));my=round(cy+dy*cos(angle)+dx*sin(angle));
+ let k=sin(T*3.1+sin(T*.69)+t),flick=Math.pow(Math.max(0,sin(T*1.63)),6);
+ let endX=-23-round(k*2+w*(8+5*q)+flick*8),endY=-10-round(sin(T*3.4)*1.3+w*4+q*7+6*flick);
+ thread(-18,-31-up,-24,-32-up,endX,endY,ink,3);thread(-18,-31-up,-24,-31-up,endX,endY,'#aa6545',2);
+ cutout(ink,endX+2,endY-4,endX+2,endY,endX-2,endY+5,endX-5,endY+5,endX-3,endY+2);
+ seg(endX,endY,endX-3,endY+4,'#894437');seg(endX-1,endY,endX-4,endY+3,'#562936',2);
+ articulatedLeg(r,false,false,up);articulatedLeg(r,true,false,up);
+ let body=makeSprite(art,'runner'+j+'/'+angle,87,68,()=>{
+  c.translate(40,67);c.imageSmoothingEnabled=false;
+  // Keep the shoulder overlap below the ear line as the head grazes.
+  c.drawImage(jennetPiece(0),0,23,54,41,-40,-41,54,41);
+  c.save();
+  c.translate(cx,cy);c.rotate(angle);c.translate(-cx,-cy);
+  c.drawImage(jennetPiece(j),49,0,31,64,9,-64,31,64);
+  c.restore()
+ });
+ draw(body,-40,-67-up);
+ articulatedLeg(r,false,true,up);articulatedLeg(r,true,true,up);
+ if(!prefs.reduce&&w>.35)for(let k=0;k<8;k++){
+  let a=((r.cycle||0)*2+k/8)%1;
+  rect(-19-a*22,-2-a*9+sin(k)*2,2+a*3,1+a*2,night?'#ffcd8834':'#ffd59560')
+ }
+ local(0,-up,()=>{
+  if(graze>.96)for(let h=0;h<3;h++)seg(mx+2,my+1,mx+8+sin(T*9+h)*2,my+2-h*2,h?'#8c842b':'#a09838');
+  if(j===0&&sin(T*1.58+.93)>.997)rect(mx-1,my-7,4,1,'#774237');
+  wayfarer(r,0,mx,my,w,q,t)
+ })
+}

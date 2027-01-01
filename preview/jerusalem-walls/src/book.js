@@ -31,9 +31,11 @@ function storytelling(){
 }
 function resident(a){
  menu='person';handlers=[];townProfile(a);
- let icon=makeSprite(art,'person'+a.i+a.role,52,52,()=>roadPerson({...a,x:24,dir:1,moving:false,act:'idle',pack:''},{age:a.age,role:a.i%2?'Мать':'Отец',color:a.color},48,true)).toDataURL();
- let msg='<img alt="" src="'+icon+'">'+head(roles[a.role]+' • '+a.age+' лет')+line(a.goal+'<br>До цели '+Math.ceil(Math.abs(a.x-a.to)/10)+' м · Опыт '+a.skill+' · Усталость '+round(a.fatigue)+'%')+line('Дом • '+zones[a.home][0]+'. '+(a.feed?'Сегодня сыт.':'Нужны вода и хлеб. Трудится медленнее.'))+
- button('Поехать к жителю',action(()=>go(a.x)));
+ let distance=Math.ceil(Math.abs(a.x-a.to)/10);
+ let msg='<div class="bio">'+badge(a)+'<div>'+head(roles[a.role]+' • '+a.age+' лет')+line(reportJob(a)+(distance&&a.moving?' · ещё '+distance+' м':''))+'</div></div>'+
+ row(button('Наблюдать',()=>followCitizen(a),'gold',!canObserve(a))+button('Поехать к жителю',action(()=>go(a.x))))+
+ (a.task?line(workDetail(a)):'')+
+ line('Дом • '+zones[a.home][0]+'. '+(a.feed?'Сегодня сыт.':'Нужны вода и хлеб. Трудится медленнее.')+'<br>Опыт '+a.skill+' · Усталость '+round(a.fatigue)+'%');
  if(a.task&&!a.task.hewing&&!a.task.returning&&(a.task.build||a.task.phase<2))msg+=button(a.task.build?'Передать стройку другому':'Отменить поручение',action(()=>{cancelOrder(a);notify(a.task?.returning?'Груз вернётся на склад вместе с работником':'Поручение снято')}));
  let f=G.people.filter(b=>townProfile(b).kin===a.kin&&b!==a);
  let friends=Object.entries(a.links).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([i,n])=>G.people[i].name+' ×'+n);
@@ -97,9 +99,10 @@ function openTab(key){
  }else if(key==='folk'){
  title='Жители • '+G.people.length+'   /   Монеты • '+G.stock.coin;
  txt=button('Найти следующую семью',action(()=>{let o=familyGoal();if(o)doOrder(o);else notify('На открытых тропах все семьи в городе.')}))+
- button('Общий стол • 2 хлеба',action(share),'',G.stock.bread<2||G.nightTrip>=0)+
+ button(G.table?'Стол накрыт • к семье':'Общий стол • 2 хлеба',action(G.table?()=>go(G.table.x):share),'',!G.table&&(G.stock.bread<2||G.nightTrip>=0||!!G.alert))+
  (G.level>=4&&!G.relief?tile(G.aid?'Отложить помощь':'Вернуть семье хозяйство','Западный двор • 2 балки и 3 кирпича. Дополнительно 3 меры зерна за урожай.',action(()=>{G.aid=!G.aid;if(G.aid)go(command().x)})):'')+
- row(G.people.map(a=>tile(a.name+' • '+roles[a.role],a.goal,()=>resident(a))).join(''))
+ line('Выберите жителя и нажмите «Наблюдать», чтобы увидеть его работу вблизи.')+
+ row(G.people.map(a=>button(badge(a)+'<span>'+a.name+' • '+roles[a.role]+'<small>'+reportJob(a)+'</small></span>',()=>resident(a),'personRow')).join(''))
  }else if(key==='wall'){
  title='Кольцо стен • '+count()+' / 12';
  txt=line('Выберите участок, и указатель приведёт к нужным материалам. Второй ярус на готовой стене даёт +1 к дозору.')+
