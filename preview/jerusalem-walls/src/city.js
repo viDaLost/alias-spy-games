@@ -59,6 +59,7 @@ function commit(s,t=s.t){
 function finish(s){
  let worker=G.people[s.job?.worker];
  if(worker?.task?.build&&worker.task.site===s.id&&worker.task.wall===!!s.wall){worker.task=null;worker.pack='';worker.transfer=null}
+ for(let a of G.people)if(a.relay?.site===s.id&&a.relay.wall===!!s.wall)releaseRelay(a);
  delete s.job;s.l++;
  if(s.wall){G.focus=-1;if(s.l===1)notify(zones[s.id][0]+' • '+zones[s.id][2],true);else notify('Дозор усилен • '+titleOf(s),true)}
  else notify(titleOf(s)+' • ступень '+s.l,true);
@@ -130,7 +131,7 @@ function follow(dt){
  let home=G.families===1?1:e.x<0?3:10;
  for(let j=0;j<4;j++){
  let m=e.members[j];personIn(m.x,j<2?'free':j===2?'child':'elder',home);
- Object.assign(G.people.at(-1),{traveller:j,age:[47,34,8,66][j],color:paints[6-j],dir:m.dir,stride:m.stride,v:m.v,arriving:true})
+ Object.assign(G.people.at(-1),{traveller:j,age:[47,34,8,66][j],color:paints[6-j],dir:m.dir,stride:m.stride,v:m.v,lane:m.lane,laneY:m.laneY,arriving:true})
  }
  G.esc=null;G.hints=[];notify('Все четверо у ворот. Им нужен дом.',true);learn(1);
  if(G.families===1&&!drive&&Math.abs(r.x-e.base)<90)go(G.plots[1].x)
@@ -278,6 +279,7 @@ const fee=k=>({free:0,chief:8,cart:6,guard:5})[k]??3;
 const jobLevel=k=>['farm','mill','bake','carry','build','free'].includes(k)?2:['cut','saw','kiln'].includes(k)?3:['cart','vine'].includes(k)?4:k==='guard'?5:6;
 function hire(a,k){
  if(!a||a.student||a.tutor||['elder','child'].includes(a.role)||a.task||k===a.role||jobLevel(k)>G.level||!paid({coin:fee(k)}))return false;
+ if(a.relay)releaseRelay(a);
  if(k==='guard')G.trainedGuard=true;a.role=k;a.equip=homeBase(a.x);a.skill=0;a.think=0;a.rest=0;a.pack='';a.goal='Ищет работу';G.hired=true;notify(a.name+' • '+roles[k],true);return true
 }
 function helpBuild(s){

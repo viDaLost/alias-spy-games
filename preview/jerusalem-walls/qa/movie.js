@@ -30,16 +30,28 @@ if(motion){
  for(let [stateId,watch,seconds,tag] of [
   [0,null,5.7,'Возвращение • четверо у костра'],
   [-1,null,4.8,'Дорога • смена направления'],
+  [3,2,7,'У первого дома'],
   [5,2,6,'Давид • камень и зубило'],
   [6,'meal',4.5,'Хлеб для семьи'],
   [16,3,5.4,'Пшеничный двор'],
   [10,0,3.8,'Кладка у ворот'],
-  [11,null,5,'Закрытие ворот и отбой']
+  [11,null,5,'Закрытие ворот и отбой'],
+  [20,'east',12.4,'После посвящения • Восточная дорога']
  ]){
+  // Separate capture processes for low-memory render hosts. The offsets in
+  // the burned-in frame counter are identical to the single-process pass.
+  let reel=[0,-1,3].includes(stateId)?1:[5,6,16].includes(stateId)?2:3;
+  if(part&&reel!==part){frame+=round(60*seconds);continue}
   watchSeat=null;queue=[];W=view.width;H=view.height;
   if(stateId===-1)fresh(false);
   else if(stateId)restore(take(stateId));
   else{fresh();doOrder(command())}
+  const east=watch==='east';
+  if(east){
+   while(G.parade)step(1/60);
+   if(!G.free)throw Error('Missing free development');
+   G.story=0;watch=null;W=768;H=354;go(siteX(11))
+  }
   if(watch==='meal'){
    for(let j=0;j<480&&!G.shared;j++){
     if(j%24===0&&G.r.aim==null&&!G.task)doOrder(command());
@@ -56,8 +68,9 @@ if(motion){
    if(stateId===-1){drive=i<76?1:i<153?-1:i<243?1:0;G.r.boost=i>97&&i<199}
    if(stateId===11&&[20,95,160].includes(i))doOrder(command());
    step(1/60);followView(1/60);
-   audioCut(tag,!i);paint(pc,view.width,view.height);
-   ctx.drawImage(view,0,0,768,354);
+   audioCut(tag,!i);
+   if(east)paint(ctx,768,354);
+   else{paint(pc,view.width,view.height);ctx.drawImage(view,0,0,768,354)}
    ctx.fillStyle='#141327de';ctx.fillRect(0,328,768,26);
    ctx.font='bold 12px DejaVu Sans';ctx.fillStyle='#ffde9a';ctx.textAlign='left';
    ctx.fillText(tag,12,345);ctx.textAlign='right';ctx.fillStyle='#fff5cb';

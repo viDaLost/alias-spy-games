@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-let page=fs.readFileSync('build/index.html','utf8').replace('jerusalem.cedars.v7.', 'jerusalem.qa.edge.');
+let page=fs.readFileSync('build/index.html','utf8').replace('jerusalem.courts.v8.', 'jerusalem.qa.edge.');
 let test=`
 resize(); music=false; begin();mode=0;let asserts=0;
 function check(v,m){if(!v)throw Error(m);asserts++}

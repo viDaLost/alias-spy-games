@@ -1,5 +1,5 @@
 // Generate a local, frame-by-frame study at the actual 60 Hz simulation ticks.
-// argv[2] is a checkout of 9272341's preview/jerusalem-walls directory.
+// argv[2] is a checkout of 7159a0e's preview/jerusalem-walls directory.
 const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const {createCanvas}=require('@napi-rs/canvas');
 const document={createElement:()=>createCanvas(1,1)};
@@ -7,8 +7,8 @@ require('./photos.cjs')(document);
 const w=120,h=84,count=480;
 const tracks=[],meta=[];
 for (let edition of [0,1]){
- const root=edition?'.':process.argv[2]||'../arches';
- const src=['math','pixel','people','mount','valley',...(edition?['cedars','costume']:[]),'street','data','city','life','guide','world'].map(k=>fs.readFileSync(path.join(root,'src',k+'.js'),'utf8')).join('\n');
+ const root=edition?'.':process.argv[2]||'../cedars';
+ const src=['math','pixel','people','mount','valley','cedars','costume','street','data','city','life','guide','world'].map(k=>fs.readFileSync(path.join(root,'src',k+'.js'),'utf8')).join('\n');
  const strip=createCanvas(24*w,20*h),sheet=strip.getContext('2d');
  const frame=createCanvas(w,h),pencil=frame.getContext('2d');
  pencil.imageSmoothingEnabled=false;
@@ -32,7 +32,7 @@ for (let edition of [0,1]){
  tracks.push(strip.toDataURL('image/png'))
 }
 const html=fs.readFileSync('qa/study.html','utf8').replace('/*@data*/',()=>JSON.stringify({tracks,meta}));
-fs.writeFileSync('build/Cedars-Study.html',html);
+fs.writeFileSync('build/Courts-Study.html',html);
 let last='',list=[];
 for(let i=0;i<meta.length;i++)if(last!==meta[i][2])list.push([i,last=meta[i][2]]);
 if(meta.length!==count)throw Error('Missing frames');

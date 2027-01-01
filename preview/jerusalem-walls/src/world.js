@@ -292,7 +292,7 @@ const previous=new WeakMap();
 let fraction=1;
 function remember(o){
  let p=previous.get(o);if(!p)previous.set(o,p={feet:[]});
- p.x=o.x;p.cam=o.cam;p.dir=o.dir;p.cycle=o.cycle;
+ p.x=o.x;p.laneY=o.laneY;p.cam=o.cam;p.dir=o.dir;p.cycle=o.cycle;
  if(o.feet)for(let i=0;i<4;i++){let f=p.feet[i]??={};f.dx=o.feet[i].dx;f.lift=o.feet[i].lift}
 }
 function atFrame(o,k='x'){
@@ -304,33 +304,48 @@ function frameMount(r){
  let cycle=((p.cycle??r.cycle)+((1+r.cycle-(p.cycle??r.cycle))%1)*fraction)%1;
  return {...r,cycle,feet:r.feet.map((f,i)=>({...f,dx:p.feet[i].dx+(f.dx-p.feet[i].dx)*fraction,lift:p.feet[i].lift+(f.lift-p.feet[i].lift)*fraction}))}
 }
+function streetFeet(a){return Y+(Number.isFinite(a.laneY)?atFrame(a,'laneY'):a.traveller!=null?0:4)}
+function pickResident(x,y){
+ let chosen=null,best=Infinity;
+ for(let a of G.people){
+  if(!onStreet(a))continue;
+  const dx=Math.abs(atFrame(a)-x),up=streetFeet(a)-y;
+  const height=a.age<14?33:a.act==='sit'?38:46;
+  if(dx>13||up< -3||up>height+3)continue;
+  let score=dx+Math.abs(up-height*.5)*.24-(a.laneY||0)*.05;
+  if(score<best){best=score;chosen=a}
+ }
+ return chosen
+}
 function drawCrowd(left,right){
  let people=G.people.filter(a=>a.x>=left-96&&a.x<=right+96&&onStreet(a));
  let e=G.esc;
  for(let s of G.country.filter(s=>s.t==='family'&&unlocked(s)&&!s.done&&s.x>left-108&&s.x<right+108&&s.id!==e?.id)){
  for(let i=0;i<4;i++)people.push({traveller:i,i:G.people.length+i,x:caravanLine(s,i),dir:s.x<0?1:-1,act:i===1?'listen':'sit',age:[47,34,8,66][i],color:paints[6-i]})
  }
- if(e)for(let i=0;i<4;i++)people.push({...e.members?.[i],traveller:i,i:G.people.length+i,x:e.members?.[i]?atFrame(e.members[i]):e.x-22*i*e.dir,age:[47,34,8,66][i],act:'listen',color:paints[6-i]});
- let lanes=[-1e4,-1e4,-1e4],labels=[];
- for(let a of people.sort((a,b)=>a.x-b.x)){
- if(watchSeat&&a===observer()&&Math.abs(a.x-G.r.x)<42)continue;
- let close=Math.abs(a.x-G.r.x)<42;
- let row=atTable(a)?0:(a.row??(close?2:0));if(a.x-lanes[row]<=19||close&&row===0)row=lanes.findIndex((k,i)=>a.x-k>19&&(!close||i>0));if(row<0)row=lanes.indexOf(Math.min(...lanes));
- a.row=row;
- lanes[row]=a.x;let y=Y+6-row*8;
+ if(e)for(let i=0;i<4;i++)people.push({...e.members?.[i],laneY:e.members?.[i]?.laneY==null?0:atFrame(e.members[i],'laneY'),traveller:i,i:G.people.length+i,x:e.members?.[i]?atFrame(e.members[i]):e.x-22*i*e.dir,age:[47,34,8,66][i],act:'listen',color:paints[6-i]});
+ let labels=[];
+ for(let a of people.sort((a,b)=>streetFeet(a)-streetFeet(b)||a.i-b.i)){
+ if(watchSeat&&a===observer())continue;
+ let y=streetFeet(a);
  citizen(a,atFrame(a),y);
  if(!watchSeat&&!G.alert&&a.until>G.time&&!(a.after>G.time)&&labels.every(x=>Math.abs(a.x-x)>112)&&Math.abs(a.x-G.r.x)>43){labels.push(a.x);noteAt(a.words,a.x,y-48)}
  }
- if(G.table&&G.table.x>=left-88&&G.table.x<right+88)sharedBoard(G.table);
+ if(G.table&&!(observer()&&atTable(observer()))&&G.table.x>=left-88&&G.table.x<right+88)sharedBoard(G.table);
  if(G.alert){
  let a=G.alert,u=raidDistance(a),stride=a.retreat?(u-a.withdraw):((a.first?163:315)-u),heading=a.retreat?a.side:-a.side;
  let x=a.x+a.side*u;
  if(x>left-190&&x<right+190){
  for(let j=[3,5,4][a.kind];j>=0;j--){
- let px=x+a.side*j*(a.kind===1?22:27),py=Y+7-j%2*7;
- let moving=a.retreat||u>73||u<73;
- let z=moving?round(sin(stride*.39+j)):0;
- citizen({i:8+j,role:j%2?'chief':'build',face:[4,9,6,8,3,5][j],color:['#962832','#653151','#923942','#733446'][j%4],age:31,dir:heading,stride:stride+j*9,moving,act:'brace'},px,py);
+ let flank=a.kind===1?26:a.kind===2?31:28;
+ let px=x+a.side*j*flank,py=Y+6-j%2*7;
+ let moving=a.retreat||Math.abs(u-73)>.05;
+ // Last files turn away first. Each raises or lowers a shield to his own rhythm.
+ let turn=a.retreat&&5-a.time<(6-j)*.059;
+ let look=turn?-heading:heading;
+ let beat=stride/36*PI*2+j*1.87;
+ let z=moving?-round(1.7*Math.abs(sin(beat))):round(.64*sin(2.8*T+j));
+ citizen({i:8+j,role:j%2?'chief':'build',face:[4,9,6,8,3,5][j],color:['#962832','#653151','#923942','#733446'][j%4],age:31,dir:look,stride:stride+j*10.7,moving,act:'brace'},px,py);
  local(px,py+z,()=>{
  glyph(-7,-45,['.....aaah...','....aahbb...','...hbbbmmb..','..hhmmmmmmb.','.hmmmbllblmb','immmblblblmmi','ibmmlmlmblmmi','iaaaaaaaaaaai','ibrrrhrrrrrbi','.bbbhbb..bi.'],{i:ink,a:amber,h:honey,b:'#6e2636',m:'#853540',l:'#d84335',r:'#ef4737'});
  for(let k=0;k<8;k++)rect(-6-k,-34+k+sin(k*.59+T*7+j)*1.5,2,4,'#c42837');
@@ -339,11 +354,15 @@ function drawCrowd(left,right){
  for(let k=0;k<30;k++){let yy=-67+sin(k*.29+T*4)*2;
  rect(-8-k,yy,1,16-k%3,k%8===0?'#971630':'#d92f39');rect(-8-k,yy+1,1,1,'#ffb554');if(k>6&&k<18)rect(-8-k,yy+3+Math.abs(k-12),1,2,honey)}
  }else{seg(12,-4,9,-45,oak,2);rect(9,-45,2,3,amber)}
- disk(8,-16,10,12,ink);disk(8,-16,9,11,'#cc814c');disk(8,-16,7,9,'#932539');
+ let front=a.kind===1?'#704275':a.kind===2?'#704041':'#932539';
+ let raise=moving?round(sin(beat))-1:round(-5-2*sin(T*2+j));
+ local(0,raise,()=>{
+ disk(8,-16,10,12,ink);disk(8,-16,9,11,'#cc814c');disk(8,-16,7,9,front);
  for(let k=0;k<12;k++){let a=PI*k/6;rect(8+8*cos(a),-16+10*sin(a),1,1,honey)}
  poly('#ffbf64',3,-16,8,-22,13,-16,8,-10);el(8,-16,3,4,'#492139');rect(7,-18,2,2,honey);
+ });
  if(moving){let f=(T*1.7+j*.13)%1;el(-10-f*16,-3-f*9,2+f*7,1+f*3,'#ffbb6b49')}
- },heading)
+ },look)
  }
  noteAt(a.retreat?'Отступают':['Чужой отряд','Гонцы у дороги','Отряд у пролома'][a.kind],clamp(x,left+48,right-48),Y-84)
  }
@@ -435,7 +454,7 @@ function paint(ctx,w,h){
  for(let w of G.walls.filter(w=>w.l&&Math.abs(w.x-camera)<W*.6)){
  if(!valleySheets.quarter&&light<.8&&w.id!==0){if(plates.district&&[0,2,6,9,11].includes(w.id))for(let side of [-1,1])torch(w.x+56*side,Y-46-w.l*2);else torch(w.x-55,Y-82-w.id%4*6)}
  }
- districtLights(left,right);lanternPools(left,right);
+ districtMotion(left,right);districtLights(left,right);lanternPools(left,right);
  for(let s of projects()){
  let v=s.job.progress;rect(s.x-23,Y-104,46,5,ink);rect(s.x-22,Y-103,44*v,3,honey)
  }
@@ -451,14 +470,20 @@ function paint(ctx,w,h){
  if(G.level>=4&&left<-2030)smallLife(-2160,Y+8,4);
  roadScenery(left,right);
  drawCrowd(left,right);
- if(!watchSeat||Math.abs(G.r.x-camera)<W/2+68)donkey(frameMount(G.r),atFrame(G.r),Y+14);
- if(watchSeat){
-  let who=observer();
-  if(who){
-   let x=atFrame(who);
-   el(x,Y+6-(who.row||0)*8,13,2,'#ffdf735a');
-   if(Math.abs(x-G.r.x)<42)citizen(who,x,Y+9)
+ const focus=observer();
+ if(!focus)donkey(frameMount(G.r),atFrame(G.r),Y+14);
+ else{
+  // At close range the camera looks past the rider. Do not mask the
+  // volunteer or their partner. Their world-space positions are unchanged.
+  const x=atFrame(focus),y=streetFeet(focus);
+  let d=Math.abs(x-atFrame(G.r));
+  if(focus.relay)d=Math.min(d,Math.abs(atFrame(G.people[focus.relay.mason])-atFrame(G.r)));
+  const visibility=clamp((d-48)/36,0,1);
+  if(visibility>0&&Math.abs(G.r.x-camera)<W/2+68){
+   c.save();c.globalAlpha=visibility;donkey(frameMount(G.r),atFrame(G.r),Y+14);c.restore()
   }
+  el(x,y,13,2,'#ffdf735a');citizen(focus,x,y);
+  if(G.table&&atTable(focus))sharedBoard(G.table)
  }
  if(G.strike&&G.time-G.strike.t<.51&&at(G.strike.x,47)&&!G.task){
  let x=G.r.x+38*G.r.dir,dt=G.time-G.strike.t;
@@ -473,7 +498,7 @@ function paint(ctx,w,h){
  });
  waterLine(camera);closeBank(camera);
  local(-left,0,()=>{
- if(!G.parade&&!G.title&&!watchSeat){
+ if(!G.parade&&!G.title&&!watchSeat&&!G.stroll){
  let q=streetOrder(command()),x=q.x??G.r.x,y=Y-79+sin(T*3)*3;
  roadSigns(left,right,q);
  if(q.road!=null)y=roadSignY(q.road)-24;
@@ -713,7 +738,11 @@ function roadScenery(left,right){
  timber(-19,-36,5,36);timber(13,-36,5,36);
  for(let j=0;j<3;j++)timber(-23,-35+j*10,44,5);
  for(let j=-1;j<2;j++){let x=j*13;seg(x,-9,x+5,-36,ink,3);seg(x,-10,x+5,-35,amber,2);rect(x-1,-35,12,6,ink);rect(x,-35,10,3,'#ded4b3')}
- if(i===5)for(let k of [-12,8]){el(k,-16,10,12,ink);el(k,-17,9,10,sea);el(k,-17,5,6,amber)}
+ if(i===5)for(let k of [-12,8]){
+  disk(k,-16,10,12,ink);disk(k,-17,9,10,'#b67743');disk(k,-17,7,9,'#205069');disk(k,-17,4,5,amber);
+  for(let h of [-1,1]){rect(k+h*5,-21,1,1,honey);rect(k+h*5,-14,1,1,honey)}
+  rect(k-2,-20,2,2,honey);rect(k+2,-17,1,3,'#9b5434')
+ }
  }
  })
  }
@@ -767,33 +796,40 @@ function roadSigns(l,r,q){
 // Inhabitants on the upper lane are silhouettes of the larger crowd. They
 // only appear at open workshops, during the shift and in the absence of a horn.
 function workingLane(left,right){
- if(!plates.actors||night||G.alert||G.nightTrip>=0||G.parade)return;
- let active=G.hour>=6&&G.hour<19;
- if(!active)return;
- for(let s of G.country){
- if(!unlocked(s)||s.x<left-114||s.x>right+114||!['field','vine'].includes(s.t))continue;
- if(G.families<1)continue;
- for(let d of [-1,1]){
- let n=(T*.37+s.id*.78+d*.23)%1,v=n<.68?Math.floor(n*18)%6:5;
- cel((d===1?224:230)+v,s.x+d*56,Y-3,1.36,-d)
+ if(!plates.actors||!valleySheets.hands||night||G.alert||G.nightTrip>=0||G.parade||G.hour<6||G.hour>=19)return;
+ // These figures are the background shift. They do not spawn work orders or goods.
+ function smallArt(x,y,i,role,act,dir,travel=0,load=''){
+  if(G.people.some(a=>Math.abs(a.x-x)<23&&onStreet(a)&&a.laneY<1))return;
+  let moving=travel!==0,scale=role==='guard'?.79:.69;
+  let v={i,role,face:(i*7+3)%12,act,dir,stride:Math.abs(travel)/scale,moving,age:32,workType:role,pack:load};
+  if(moving)v.v=dir*36;
+  local(x,y,()=>{
+   c.scale(scale,scale);
+   guildPerson(v,0,0,act)
+  })
  }
+ if(G.families)for(let s of G.country){
+  if(!unlocked(s)||s.x<left-114||s.x>right+114||!['field','vine'].includes(s.t))continue;
+  for(let d of [-1,1]){
+   let i=41+s.id*2+d,t=(T+i*1.94)%8;
+   smallArt(s.x+d*56,Y-3,i,s.t==='vine'?'vine':'farm',t<5?'bend':'listen',-d)
+  }
  }
  for(let s of G.plots){
- if(s.x<left-120||s.x>right+120)continue;
- let t=T+2.17*s.id;
- if(s.job?.delivered&&s.job.progress>.3)cel((s.id%2?236:241)+[0,1,2,2,3,4,0,0][Math.floor(t*8)%8],s.x+28,Y-6-round(35*s.job.progress),1.31,-1);
- if((s.t==='market'||s.t==='store')&&s.l&&G.families){
- let a=t%10,d=a<5?1:-1,k=(a%5),move=k<3;
- let x=s.x+round(d*(-57+Math.min(3,k)*38));
- cel((s.id%2?264:273)+(move?Math.floor(k*10)%9:1),x,Y-4,1.44,d);
- }
+  if(s.x<left-120||s.x>right+120)continue;
+  let t=T+2.17*s.id;
+  if(s.job?.delivered&&s.job.progress>.3&&!G.people.some(b=>b.relay&&b.relay.site===s.id&&!b.relay.wall))
+   smallArt(s.x+26,Y-5-round(35*s.job.progress),27+s.id,'build','hammer',-1);
+  if((s.t==='market'||s.t==='store')&&s.l&&G.families){
+   let a=t%10,d=a<5?1:-1,k=(a%5),move=k<3;
+   let x=nearPlot(s)+round(d*(-57+Math.min(3,k)*38));
+   smallArt(x,Y-4,38+s.id,'carry',move?'idle':'listen',d,move?k*38:0,k<3.35?(s.t==='store'?'wood':'grape'):'')
+  }
  }
  for(let s of G.walls){
- if(!s.l||s.x<left-84||s.x>right+84||!G.era)continue;
- if(s.job?.delivered||s.l>1){
- let t=T+s.id*1.77,a=t%7,d=a<3.5?1:-1,step=a%3.5;
- cel((s.id%2?246:255)+(step<2.8?Math.floor(step*9)%9:1),s.x+d*(-32+Math.min(2.8,step)*23),Y-9,1.36,d)
- }
+  if(!s.l||s.x<left-84||s.x>right+84||!G.era||!s.job?.delivered&&s.l<2)continue;
+  let t=T+s.id*1.77,a=t%7,d=a<3.5?1:-1,f=a%3.5;
+  smallArt(s.x+d*(-32+Math.min(2.8,f)*23),Y-9,51+s.id,'guard','brace',d,f<2.8?f*23:0)
  }
 }
 // A bounded set of independent time functions. Animals stay in their home

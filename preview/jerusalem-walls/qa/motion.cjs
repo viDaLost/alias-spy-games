@@ -5,11 +5,11 @@ require('./photos.cjs')(document);
 let b=createCanvas(1242,810),o=b.getContext('2d');o.imageSmoothingEnabled=false;
 o.fillStyle='#101328';o.fillRect(0,0,b.width,b.height);
 o.fillStyle='#ffe19b';o.font='bold 22px DejaVu Sans';
-o.fillText('I  —  Золотые ворота       II  —  Кедровый двор        •        Разворот после 1,20 с',20,35);
+o.fillText('I  —  Кедровый двор       II  —  Город мастеров        •        Разворот после 1,20 с',20,35);
 let instants=[0,25,48,65,72,79,81,83,86,88,90,92];
 for(let col of [0,1]){
  let dir=col?'':process.argv[2]||'/tmp/before/';
- const src=['math','pixel','people','mount','valley',...(col?['cedars','costume']:[]),'street','data','city','life','guide','world'].map(k=>fs.readFileSync(dir+'src/'+k+'.js','utf8')).join('\n')+'\nObject.assign(valleySheets,document.valley);\n';
+ const src=['math','pixel','people','mount','valley','cedars','costume','street','data','city','life','guide','world'].map(k=>fs.readFileSync(dir+'src/'+k+'.js','utf8')).join('\n')+'\nObject.assign(valleySheets,document.valley);\n';
  let ctx=createCanvas(544,264).getContext('2d');
  vm.runInNewContext(src+`
  fresh(false);G.hour=10;G.r.dir=1;G.r.x=-1560;G.r.cam=-1560;W=544;H=264;

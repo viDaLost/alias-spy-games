@@ -147,3 +147,19 @@ body{font-size:14px}button{padding:7px 10px;min-height:39px}#compass,#alarm{top:
  #watched{max-width:56vw;font-size:14px}
 }
 
+
+#stroll{position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,#0f102663,transparent 19%,transparent 69%,#100e24c5)}
+#stroll button{pointer-events:auto;font-size:14px;border:1px solid #e8c67f55;border-radius:26px;background:#14152bd9;padding:5px 16px}
+.ridgebar,.walkbar{position:absolute;display:flex;align-items:center;justify-content:center;left:var(--x);right:var(--x);gap:10px}
+.ridgebar{top:var(--top)}
+.walkbar{bottom:var(--b);text-align:center;text-shadow:0 2px 3px #070621}
+.walkbar>div{width:min(69vw,425px)}
+#stroll .walkbar button{font:36px/1 Georgia,serif;width:48px;height:48px;padding:0 0 7px;background:#ffd287;color:#341a2c;box-shadow:0 2px 0 #b45531,inset 0 0 0 3px #ffe4a3}
+#walkIndex{display:block;color:#ffde8e;letter-spacing:1.6px;font-size:11px;text-transform:uppercase;font-weight:650}
+#hereWalk{display:block;font:600 clamp(17px,4.7vh,24px)/1.35 Georgia,serif;color:#fff4d3}
+#walkHint{font-size:13px;font-weight:500;display:block}
+@media(max-width:670px){#stroll button{font-size:13px;padding:6px 10px}.ridgebar,.walkbar{gap:5px}
+#cover .row{gap:8px}#cover button{font-size:14px;padding:9px 16px;min-width:132px}}
+@media(max-height:360px){#walkHint{font-size:11px}#walkIndex{font-size:10px}.walkbar{bottom:5px}}
+@media(max-width:380px){#stroll button{font-size:12px;padding:4px 8px}#walkHint{font-size:12px}}
+

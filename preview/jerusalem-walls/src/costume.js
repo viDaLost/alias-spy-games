@@ -54,6 +54,7 @@ function joint(x,y,u,v,r,k){
  let d=(r-1)>>1;seg(x-d,y-d,u-d,v-d,k,r)
 }
 function tradeParcel(a){
+ if(a.relay&&(a.relay.phase||a.relay.p>0))return a.relay.kind;
  let kind=a.hand?.kind||a.pack;
  if(!kind)return '';
  let t=a.task,product=t?.phase===2||a.hand?.pickup&&t?.phase===1;
@@ -141,7 +142,7 @@ function workingTool(kind,hx,hy,n,pose){
 }
 function guildKey(a,act){
  const task=a.task,k=task?.hewing?'cut':task?.type||a.workType||a.role;
- if(a.hand||a.pack||a.moving||a.arriving||act==='sit'||act==='brace')return '';
+ if(a.hand||a.pack||a.relay||a.moving||a.arriving||act==='sit'||act==='brace')return '';
  if(act==='hammer'||task?.build&&task?.phase===2)return k==='saw'&&!task?.build?'saw':'hammer';
  if(act==='listen'||act==='play'||act==='idle')return '';
  if(!task&&!a.workType&&!a.tutor&&!a.student)return '';
@@ -156,12 +157,17 @@ function guildPerson(a,x,y,act){
  if(!valleySheets.hands||!a.role||a.role==='child'||a.role==='elder')return false;
  let face=citizenLook(a),id=uniform[a.role]??face;
  const load=tradeParcel(a),job=guildKey(a,act);
- const span=sandalCycle(a),r=(a.stride||0)/span;
- let f=a.moving?Math.floor((((r%1)+1)%1)*24):0;
+ const span=sandalCycle(a),r=a.pace??((a.stride||0)/span);
+ let travelN=round((a.posture?.travel??+!!a.moving)*6);
+ let workN=job?round((a.posture?.work??1)*6):0;
+ let f=travelN?Math.floor((((r%1)+1)%1)*24):0;
  let n=job?Math.floor(blowCycle(T,a.i)*12)%12:0;
  let sit=round((a.posture?.sit??+(act==='sit'&&!a.moving))*4);
  let weight=round((a.posture?.carry??+!!load)*4);
- let gift=a.hand?round(8*(a.hand.pickup?1-a.hand.p:a.hand.p)):0;
+ let pass=a.relay,extend=pass?.phase===2?round(pass.p*6):0;
+ let reach=a.hand?(a.hand.pickup?1-a.hand.p:a.hand.p):pass?.phase===0&&pass.p?1-pass.p:0;
+ let gift=round(8*(reach*reach*(3-2*reach)));
+ let flutter=round(1.45*sin(T*3.3+a.i*4.4)+.48*sin(T*7+a.i));
  let speech=a.until>T&&!(a.after>T)||a.act==='listen'&&!a.task;
  let gesture=!a.moving&&!job&&!load&&!sit&&speech?round(2*sin(T*6+a.i)):0;
  let run=Math.abs(a.v)>81,dir=a.dir||1;
@@ -169,14 +175,16 @@ function guildPerson(a,x,y,act){
  let bite=act==='dine'&&!a.moving?round(6*(1+sin(T*2.7+a.i*2.83))):-1;
  let pull=!a.hand&&(a.role==='cart'||a.towing);
  let breath=round(.67*sin(T*2.35+a.i*2.13)),blink=sin(T*1.98+a.i*21.6)>.992;
- let dark=light<.32,nearLamp=dark&&Math.abs(G.r.x-x)<74;
- let sprite=actorCell(['crew',face,id,f,+a.moving,+run,act,job,n,sit,load,weight,gift,gesture,+blink,breath,+dark,+nearLamp,span,+bundle,+pull,bite].join(':'),()=>{
+ let dark=light<.54,fire=dark?poolOfLight(x):0;
+ let sprite=actorCell(['crew',face,id,f,+a.moving,+run,act,job,n,sit,load,weight,gift,gesture,+blink,breath,+dark,fire,span,+bundle,+pull,bite,travelN,workN,extend,flutter].join(':'),()=>{
   c.translate(30,48);c.imageSmoothingEnabled=false;
-  let v=f/24,k=sin(v*PI*2),travel=a.moving?1:0;
+  let v=f/24,k=sin(v*PI*2),travel=travelN/6;
+  let intensity=workN/6;
   let pose=craftKeys[job==='bread'?'bake':job]?.[n]||craftKeys.field[n];
   let bow=job==='hammer'?pose[4]:job==='field'||job==='kiln'?round(3+2*sin(PI*n/12)):0;
-  let dip=sit*2+gift+bow,lean=round(gift*.54+bow*.81+weight*.57+(run?3:0)+travel);
-  let bounce=travel?round(Math.abs(k)*(weight?1:run?3:2)):0;
+  bow=round(bow*intensity);
+  let dip=sit*2+gift+bow+round(extend*.45),lean=round(gift*.54+bow*.81+weight*.57+(run?3:0)+travel+extend*.5);
+  let bounce=round(travel*Math.abs(k)*(weight?1:run?3:2));
   let rest=sit/4,tilt=dip-bounce;
   let step=span*.25-Math.abs(f-12)*span/24;
   let hue=face===8?'#94452d':'#ca7846';
@@ -186,11 +194,11 @@ function guildPerson(a,x,y,act){
    let t=(v+(leg===1?0:.5))%1;
    let toe=travel?(t<.5?span*(.25-t):span*.25*(-cos((t-.5)*2*PI))):leg*3;
    let up=t>.5?sin((t-.5)*2*PI)*travel*(run?5:load?2.3:3.3):0;
-   toe+=rest*6;
+   toe=toe*travel+(1-travel)*leg*3+rest*6;
    let knee=round(toe*.43+up*.79+rest*4+leg);
    sandal(toe,up,knee,round(-8-up*.7+rest*3+gift*.23),hue,leg<0,rest)
   }
-  let hx=travel?round(step*.84):0,hy=travel?-16-round(Math.abs(step)*.47):-16+breath;
+  let hx=round(step*.84*travel),hy=travel?-16-round(Math.abs(step)*.47*travel):-16+breath;
   if(bite>=0){hx=12-round(bite*.5);hy=-19-bite}
   else if(sit){hx=7;hy=-12}
   else if(pull){hx=1;hy=-13+bounce}
@@ -199,7 +207,8 @@ function guildPerson(a,x,y,act){
   else if(gesture){hx=7+gesture;hy=-24-gesture*2}
   if(job){hx=pose[0];hy=pose[1]}
   if(job==='mill'){hx=14+round(cos(n*PI/6)*6);hy=-23+round(sin(n*PI/6)*2)}
-  if(load){hx=8+round(gift*.34);hy=-17+round(gift*.7)}
+  if(job&&workN<6){hx=round(3+(hx-3)*intensity);hy=round(-18+(hy+18)*intensity)}
+  if(load){hx=8+round(gift*.34+extend*.56);hy=-17+round(gift*.7+extend*.61)}
   let backX=load?hx+6:job?11:travel?-hx+2:6,backY=load?hy-1:job?-15:hy;
   if(job==='hammer'){backX=15;backY=-13-tilt}
   if(job==='mill'){backX=9;backY=-16}
@@ -214,6 +223,15 @@ function guildPerson(a,x,y,act){
   drawHead(face,lean,tilt+(travel?0:breath),blink);
   if(id===10&&face!==10){
    disk(lean,-42+tilt,6,4,'#714128');rect(lean-6,-42+tilt,13,2,amber);rect(lean-4,-44+tilt,8,1,honey)
+  }
+  if([1,3,4,5,6,9,11].includes(id)){
+   // The top of the scarf is sewn to the collar. Only its tail is free.
+   let [silk,shade]=fabrics[id];
+   for(let j=0;j<14;j++){
+    let xx=lean-5-j,yy=-36+tilt+round(j*(.93-travel*.57)+flutter*sin(j*.36)*j*.12);
+    rect(xx,yy,2,4,shade);rect(xx,yy,2,2,silk);
+    if(j===3||j===11)rect(xx,yy,1,3,honey)
+   }
   }
   if(bundle){
    // A folded blanket and water flask stay with the travellers until home.
@@ -249,7 +267,8 @@ function guildPerson(a,x,y,act){
   }
   if(dark){
    c.globalCompositeOperation='source-atop';
-   rect(-29,-48,59,52,nearLamp?'#f9982926':'#192e694f');
+   rect(-29,-48,59,52,['#192e694f','#3a2f5c41','#80424031','#f9982926'][fire]);
+   if(fire>=2)band(-21,-47,45,38,'#ffa23721','#ffcc760a','#451e2400');
    c.globalCompositeOperation='source-over'
   }
  });
@@ -297,6 +316,7 @@ function badge(a){
 }
 function reportJob(a){
  let t=a.task;
+ if(a.relay)return a.goal;
  if(a.hand)return a.hand.pickup?'Поднимает груз':'Передаёт груз';
  if(t?.returning)return 'Возвращает материалы';
  if(t?.hewing&&t.phase===1&&!a.moving)return 'Обтёсывает камень';
@@ -308,6 +328,7 @@ function reportJob(a){
 }
 function workDetail(a){
  let t=a.task;
+ if(a.relay)return ['Берёт из общей партии','Несёт мастеру','Передаёт из рук в руки'][a.relay.phase]+' · '+({wood:'дерево',stone:'камень',brick:'кирпич'})[a.relay.kind];
  if(atTable(a))return 'Во дворе собрались • '+G.table.met.length+' из '+G.table.guests.length;
  if(!t)return a.blocked&&a.blocked!==a.goal?a.blocked:a.feed?'Сыт • усталость '+round(a.fatigue)+'%':'Нужны хлеб и вода';
  if(t.build){
@@ -317,4 +338,19 @@ function workDetail(a){
  if(t.hewing)return '4 камня → 4 блока';
  let inputs=textCost(t.input),out=textCost(t.out);
  return (inputs?inputs+' → ':'')+out
+}
+
+// Four levels share cache entries as a pedestrian moves through neighboring pools.
+function poolOfLight(x){
+ let d=Math.abs(G.r.x-x);
+ const i=clamp(round((x-siteX(0))/216),0,11);
+ for(let j=Math.max(0,i-1);j<=Math.min(11,i+1);j++){
+  let s=G.plots[j],m=G.walls[j];
+  if(s.l)d=Math.min(d,Math.abs(nearPlot(s)-15-x));
+  if(!m.l||!gates.includes(j))continue;
+  let u=j?wallMetrics(m):null;
+  let k=u?u.x+u.dir*(gateSockets[u.name]?.[0]||0)*u.w:m.x;
+  d=Math.min(d,Math.abs(Math.abs(x-k)-31))
+ }
+ return d<23?3:d<41?2:d<67?1:0
 }

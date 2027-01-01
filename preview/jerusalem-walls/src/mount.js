@@ -330,6 +330,11 @@ function wayfarer(r,id,ringX,ringY,w,q,t){
  });
  }
  let hx=off?4:10+lean,hy=off?-34:-42-bob+round((r.graze||0)*4);
+ if(fine&&!off){
+  const fast=q>.53&&r.weight>.48&&r.clip!=='brake';
+  hx=round(lean*.53)+(night?6:fast?10:12);
+  hy=-37-round(bob*.5)+(night?-7:fast?-9:-10)
+ }
  let slack=6+(1-w)*5;
  thread(hx,hy,(ringX+hx)/2-2,Math.max(hy,ringY)+slack,ringX,ringY,ink,2);
  thread(hx,hy,(ringX+hx)/2-2,Math.max(hy,ringY)+slack,ringX,ringY,amber);

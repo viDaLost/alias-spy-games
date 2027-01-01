@@ -34,7 +34,8 @@ function resident(a){
  let distance=Math.ceil(Math.abs(a.x-a.to)/10);
  let msg='<div class="bio">'+badge(a)+'<div>'+head(roles[a.role]+' • '+a.age+' лет')+line(reportJob(a)+(distance&&a.moving?' · ещё '+distance+' м':''))+'</div></div>'+
  row(button('Наблюдать',()=>followCitizen(a),'gold',!canObserve(a))+button('Поехать к жителю',action(()=>go(a.x))))+
- (a.task?line(workDetail(a)):'')+
+ (a.task||a.relay?line(workDetail(a)):'')+
+ (a.helped?line('Совместные стройки • '+a.helped):'')+
  line('Дом • '+zones[a.home][0]+'. '+(a.feed?'Сегодня сыт.':'Нужны вода и хлеб. Трудится медленнее.')+'<br>Опыт '+a.skill+' · Усталость '+round(a.fatigue)+'%');
  if(a.task&&!a.task.hewing&&!a.task.returning&&(a.task.build||a.task.phase<2))msg+=button(a.task.build?'Передать стройку другому':'Отменить поручение',action(()=>{cancelOrder(a);notify(a.task?.returning?'Груз вернётся на склад вместе с работником':'Поручение снято')}));
  let f=G.people.filter(b=>townProfile(b).kin===a.kin&&b!==a);

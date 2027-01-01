@@ -1,10 +1,10 @@
-const canvas=$('world'),ctx=canvas.getContext('2d',{alpha:false,willReadFrequently:true}),storage='jerusalem.cedars.v7.',song=$('song');
+const canvas=$('world'),ctx=canvas.getContext('2d',{alpha:false,willReadFrequently:true}),storage='jerusalem.courts.v8.',song=$('song');
 let music=true,sound,painted=0,lastPaint=0,lastSave=0,lastTap=0,lastHint=-1,hintTime=0,hot='',lastHorn=0;
 function loadGame(k='auto'){
  try{let s=JSON.parse(localStorage.getItem(storage+k));return s?.id===1&&s.r&&s.walls?.length===12?s:null}catch{return null}
 }
 function persist(k='auto'){
- if(!running)return false;try{localStorage.setItem(storage+k,JSON.stringify(G));return true}catch{return false}
+ if(!running||G.stroll)return false;try{localStorage.setItem(storage+k,JSON.stringify(G));return true}catch{return false}
 }
 let master,musicBus;
 const controlSets=['Смешанное','Жесты','Кнопки','Клавиатура'];
@@ -48,7 +48,7 @@ function setZoom(v){zoom=clamp(v,.8,1.7);resize();saveSettings()}
 function soundFx(){cue('tap',G.r.x,.75,3)}
 function resize(){
  let a=innerWidth/innerHeight;
- H=watchSeat?round(a<1?Math.max(230,136/a):176):round(clamp(a<1?530:Math.min(766,Math.max(620,innerWidth))/a,327,552)/zoom);
+ H=G?.stroll?round(a<1?clamp(276/a,400,656):Math.max(302,Math.min(435,766/a))):watchSeat?round(a<1?Math.max(230,136/a):176):round(clamp(a<1?530:Math.min(766,Math.max(620,innerWidth))/a,327,552)/zoom);
  W=round(H*a);$('game').dataset.mode=mode;canvas.width=W;canvas.height=H;
  for(let k of art.keys())if(k.startsWith('sky'))art.delete(k);if(art.size>220)art.clear();cacheY=0;dirty=true;if(G)normaliseRoad()
 }
@@ -61,10 +61,11 @@ const icon=k=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
  hammer:'M3 21l9-12 3 3-9 10zM6 6l5-4 10 8-4 5z',box:'M2 8l10-6 10 6v10l-10 5-10-5zM2 8l10 5 10-5M12 13v10'
  }[k]||'M4 12h16M14 6l6 6-6 6')+'"/></svg>';
 function cover(){
+ $('stroll').hidden=true;
  endView();running=false;closeBook();fresh(false);G.title=true;G.hour=17.98;G.r.x=-1190;G.r.cam=-1148;G.r.dir=1;G.people[0].x=-1074;G.people[1].x=-1016;G.walls[0].l=1;G.plots[1].l=2;
  G.walls[4].l=1;G.plots[3].l=2;G.plots[5].l=1;$('game').hidden=true;$('cover').hidden=false;
  let old=loadGame();
- handlers=[];$('cover').innerHTML='<svg class="seal" viewBox="0 0 100 50" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 45h90M22 44V23h5v5h5v-5h5v12h5V17h6v4h5v-4h5v18h5V23h5v5h5v-5h5v21M46 44v-6a4 4 0 0 1 8 0v6M32 20Q50 1 68 20M50 0v8M28 5l5 8M72 5l-5 8M85 17l-5 2M15 17l5 2"/></svg><div class="kicker">Библейские игры</div><h1>Иерусалим</h1><h2>Камень за камнем</h2><div class="row">'+(old?button('Продолжить',()=>begin(old),'gold'):'')+button(old?'Начать заново':'Начать путь',()=>{if(old){begin(old);openTab('reset')}else begin()},old?'':'gold')+'</div>';
+ handlers=[];$('cover').innerHTML='<svg class="seal" viewBox="0 0 100 50" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 45h90M22 44V23h5v5h5v-5h5v12h5V17h6v4h5v-4h5v18h5V23h5v5h5v-5h5v21M46 44v-6a4 4 0 0 1 8 0v6M32 20Q50 1 68 20M50 0v8M28 5l5 8M72 5l-5 8M85 17l-5 2M15 17l5 2"/></svg><div class="kicker">Библейские игры · Город мастеров</div><h1>Иерусалим</h1><h2>Камень за камнем</h2><div class="row">'+(old?button('Продолжить',()=>begin(old),'gold'):'')+button(old?'Начать заново':'Начать путь',()=>{if(old){begin(old);openTab('reset')}else begin()},old?'':'gold')+button('Прогулка по городу',startWalk)+'</div>';
 }
 function begin(s){
  endView();closeBook();running=true;fraction=1;lag=0;mark=performance.now();lastHint=-1;hot='';lastHorn=0;
@@ -76,12 +77,14 @@ function begin(s){
 function html(id,v){let a=$(id);if(a.memo!==v){a.innerHTML=v;a.memo=v}}
 function updateHud(){
  if(!running||menu)return;
+ if(G.stroll){walkInfo();return}
  let r=G.r,story=command(),q=streetOrder(story),near=q.x==null||at(q.x),dist=story.x==null||at(story.x)?0:Math.ceil(Math.abs(story.x-r.x)/10),dir=q.x<r.x?'←':'→',going=r.aim!=null;
  let hh=String(Math.floor(G.hour)).padStart(2,'0'),mm=String(Math.floor(G.hour%1*6)*10).padStart(2,'0');
  html('clock',hh+':'+mm+'  ×'+G.speed);
  let guest=G.table?.guests.find(i=>canObserve(G.people[i]));
- $('demo').hidden=G.hewer==null&&guest==null||!!watchSeat||!!G.alert;
- html('demo',G.hewer!=null?'Рассмотреть работу':'За общий стол');
+ let volunteer=G.people.find(a=>a.relay&&canObserve(a));
+ $('demo').hidden=G.hewer==null&&guest==null&&!volunteer||!!watchSeat||!!G.alert;
+ html('demo',G.hewer!=null?'Рассмотреть работу':guest!=null?'За общий стол':'Вместе с мастером');
  if(watchSeat){observeHud();return}
  html('book',icon('book')+'Город '+G.level);
  html('stock',['coin','bread','water','people','wall'].map(k=>'<span>'+icon(k)+(k==='people'?G.people.length:k==='wall'?count()+'/12':G.stock[k])+'</span>').join(''));
@@ -152,6 +155,7 @@ function advance(now){
  remember(G.r);for(let p of G.people)remember(p);
  if(G.esc?.members)for(let p of G.esc.members)remember(p);
  step(quantum);lag-=quantum;
+ if(G.stroll)walkSky(quantum);
  if(press&&G.time>=press.next){
  let j=press.site.job;
  if(!j||!at(press.site.x)||G.r.aim!=null||G.alert&&!G.alert.retreat){press=null}
@@ -189,7 +193,8 @@ function observeHud(){
  let t=a.task,km=Math.ceil(Math.abs(a.x-a.to)/10);
  html('route',(km&&a.moving?'Ещё '+km+' м · ':'')+workDetail(a));
  let k=null;
- if(a.hand)k=a.hand.p;
+ if(a.relay)k=(a.relay.phase+(a.relay.phase===1?clamp(1-Math.abs(a.to-a.x)/35,0,1):a.relay.p))/3;
+ else if(a.hand)k=a.hand.p;
  else if(t?.build){let j=(t.wall?G.walls:G.plots)[t.site].job;k=j?.progress}
  else if(t?.hewing&&t.phase===1)k=t.work/3.2;
  else if(t&&t.work>0&&t.phase===1)k=t.work*(1+Math.min(14,a.skill)*.035)/3.7;
@@ -211,7 +216,11 @@ document.addEventListener('click',e=>{
  let item=e.target.closest('button[data-b]');if(item){cue('tap',G.r.x,.65,3);handlers[item.dataset.b]?.();return}
  if(!running||menu||G.parade)return;
  let id=e.target.closest('button')?.id;
- if(id==='demo'){followCitizen(G.people[G.hewer??G.table?.guests.find(i=>canObserve(G.people[i]))]);return}
+ if(G.stroll){walkClick(id);return}
+ if(id==='demo'){
+  let p=G.people[G.hewer??G.table?.guests.find(i=>canObserve(G.people[i]))]||G.people.find(a=>a.relay&&canObserve(a));
+  if(p)followCitizen(p);return
+ }
  if(watchSeat){
   if(id==='return'){endView();render()}
   else if(id==='watched'){let a=observer();endView();resident(a)}
@@ -245,7 +254,7 @@ function spacing(){
  let [p,q]=touches.values();return Math.max(12,Math.hypot(p.x-q.x,p.y-q.y))
 }
 document.addEventListener('pointerdown',e=>{
- if(!running||menu||G.parade||mode===3||watchSeat)return;
+ if(!running||menu||G.parade||mode===3&&!G.stroll||watchSeat)return;
  if(e.target.closest('#do')&&mode!==1&&pressBuild(e.pointerId)){e.preventDefault();ignoreClick=Infinity;return}
  if(e.target===canvas){
  e.preventDefault();canvas.setPointerCapture?.(e.pointerId);
@@ -259,6 +268,7 @@ document.addEventListener('pointerdown',e=>{
 document.addEventListener('pointermove',e=>{
  let s=touches.get(e.pointerId);if(!s||menu)return;
  s.x=e.clientX;s.y=e.clientY;
+ if(G.stroll)return;
  if(pinch&&touches.size>=2){
  let z=clamp(round(pinch.z*spacing()/pinch.d*10)*.1,.8,1.7);
  if(Math.abs(z-zoom)>.07)setZoom(z);return
@@ -275,6 +285,11 @@ for(let evt of ['pointerup','pointercancel','lostpointercapture'])document.addEv
  if(t.ride){if(evt==='pointerup'&&drive&&G.r.held<.14)go(G.r.x+drive*43);drive=0;return}
  if(evt!=='pointerup'||menu||G.parade)return;
  let dx=e.clientX-t.ox,dy=e.clientY-t.oy;
+ if(G.stroll){
+  if(Math.abs(dx)>34){walkTo(dx<0?1:-1);return}
+  let x=G.r.x+(e.clientX/innerWidth-.5)*W;
+  let wall=nearest(x,G.walls);walkTarget(wall.id);return
+ }
  if(mode===1&&Math.abs(dy)>29&&Math.abs(dx)<Math.abs(dy)){if(dy>0)execute();else openTab('near');return}
  let rect=canvas.getBoundingClientRect(),x=Math.round(atFrame(G.r,'cam'))-Math.floor(W/2)+(e.clientX-rect.left)*W/rect.width,y=(e.clientY-rect.top)*H/rect.height;
  // Decorative margins are not hit targets. Clamp only the destination, never the pick ray.
@@ -286,13 +301,19 @@ for(let evt of ['pointerup','pointercancel','lostpointercapture'])document.addEv
  if(i>=0){if(at(stops[i].x))doOrder(roadOrder(i));else routeStop(i);persist();return}
  }
  if(mode!==2&&!G.families&&!G.esc&&Math.abs(x-G.country[4].x)<82){go(G.country[4].x);return}
- let a=nearest(x,G.people.filter(onStreet).filter(a=>Math.abs(y-(Y+6-(a.row||0)*8)+17)<24));
- if(y>Y-43&&y<Y+7&&a&&Math.abs(a.x-x)<12&&Math.abs(x-G.r.x)>13){resident(a);return}
+ let a=pickResident(x,y);
+ if(a&&Math.abs(x-G.r.x)>13){resident(a);return}
  if(mode===2)return;
  if(at(x,23)&&y>Y-72&&y<Y+30)openTab('near');else{G.roam=true;G.roadPin=null;go(x)}
 });
 document.addEventListener('keydown',e=>{
  if(e.repeat||!running)return;
+ if(G.stroll){
+  if(e.code==='Escape')walkClick('leaveWalk');
+  if(['KeyD','ArrowRight'].includes(e.code))walkTo(1);
+  if(['KeyA','ArrowLeft'].includes(e.code))walkTo(-1);
+  return
+ }
  if(watchSeat){if(['Escape','Space','KeyE'].includes(e.code)){e.preventDefault();endView();render()}return}
  if(e.key==='Escape'){if(menu&&!G.story&&!G.intro)closeBook();else if(!menu)openTab('pause');return}
  if(menu||G.parade||mode===1||mode===2)return;
@@ -309,7 +330,8 @@ window.addEventListener('resize',resize);
 window.addEventListener('blur',()=>{drive=0;press=null;pressId=null;ignoreClick=0;touches.clear();pointer=-1;pinch=null;persist()});
 window.addEventListener('pagehide',()=>persist());
 document.addEventListener('visibilitychange',()=>{mark=performance.now();lag=0;drive=0;press=null;pressId=null;ignoreClick=0;persist();if(document.hidden)song.pause();else if(running)setMusic(music)});
-resize();cover();requestAnimationFrame(tick);recoverFrames()
+resize();cover();requestAnimationFrame(tick);recoverFrames();
+if(new URLSearchParams(location.search).get('walk')==='1')startWalk()
 
 
 
@@ -336,3 +358,58 @@ function firstHint(q){
  if(G.lastLesson!==h?.[0]){G.hideStep=false;G.lastLesson=h?.[0];if(h)G.hints=[]}
  return h
 }
+
+// The walk lives in memory and never enters a campaign slot. Reuse the same
+// rider, doors, production and sun as the campaign, with a choice of lighting.
+function startWalk(){
+ endView();closeBook();fresh(false);
+ let i=8;
+ Object.assign(G,{stroll:{to:i,then:false,light:1},era:1,level:7,free:true,families:4,hour:11.2,shared:true,hired:true,hammer:true,carriage:1,relief:true,opening:0,log:[],hints:[]});
+ add({oil:10,grain:16,grape:9,rock:11,wood:12,clay:12,water:23,flour:16,bread:26,beam:6,brick:10,coin:14});
+ for(let s of G.country)if(s.t==='family')s.done=true;
+ for(let s of G.plots)if(s.t)s.l=s.t==='temple'?1:2;
+ for(let s of G.walls){s.l=1;s.open=0}
+ Object.assign(G.r,{dir:1,x:siteX(i),cam:siteX(i),v:0,aim:null});
+ G.people=[];
+ for(let [j,role] of ['build','carry','cut','farm','vine','bake','guard','cart','mill','kiln','child','elder','saw','guard','free','chief','child','free'].entries()){
+  let home=[1,1,6,2,9,3,7,10,2,8,8,9,7,11,8,5,4,0][j];
+  personIn(siteX(home)+[32,-52,83,-19][j%4],role,home);
+  let a=G.people[j];a.meal=G.day;a.skill=j%4;a.rest=0
+ }
+ fraction=1;lag=0;mark=performance.now();press=null;drive=0;touches.clear();pinch=null;
+ $('cover').hidden=true;$('game').hidden=true;$('stroll').hidden=false;
+ running=true;resize();setMusic(music);render()
+}
+function walkInfo(){
+ let t=G.stroll,i=nearest(G.r.x,G.walls).id;
+ html('walkIndex','Участок '+(i+1)+' из 12');
+ html('hereWalk',zones[i][0]);
+ html('walkHint',G.r.aim!=null?'Едем дальше · '+zones[t.to][0]:t.then?'Здесь трудились · '+zones[i][1]:zones[i][2]);
+ html('thenWalk',t.then?'Восстановить':'До стройки');
+ html('hourWalk','Свет · '+['Рассвет','День','Закат','Ночь'][t.light]);
+ $('prevWalk').disabled=t.to===0;$('nextWalk').disabled=t.to===11;
+ dirty=false
+}
+function walkSky(dt){
+ let desired=[6.05,11.2,17.8,21.5][G.stroll.light];
+ let delta=(desired-G.hour+36)%24-12;
+ G.hour=(G.hour+24+clamp(delta,-dt*9,dt*9))%24
+}
+function walkClick(id){
+ if(id==='leaveWalk'){
+  running=false;press=null;touches.clear();pinch=null;song.pause();G.stroll=null;cover();resize();paint(ctx,W,H);return
+ }
+ if(id==='prevWalk'||id==='nextWalk')walkTo(id==='nextWalk'?1:-1);
+ if(id==='hourWalk')G.stroll.light=(G.stroll.light+1)%4;
+ if(id==='thenWalk'){
+  G.stroll.then=!G.stroll.then;
+  for(let s of G.walls)s.l=G.stroll.then?0:1;
+  cue('timber',G.r.x,.7);backplate=null
+ }
+ dirty=true
+}
+function walkTarget(i){
+ let t=G.stroll;t.to=clamp(i,0,11);
+ go(siteX(t.to));cue('tap',G.r.x,.65,3);dirty=true
+}
+function walkTo(d){walkTarget(G.stroll.to+d)}

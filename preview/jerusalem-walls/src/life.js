@@ -159,6 +159,7 @@ function inhabitant(a,dt){
  let start=(a.trait===0?5:6)+(a.i%5)*.24,end=19+(a.i%4)*.43,home=siteX(a.home)+[56,85,-35,-62,-90,111,25,-25,54,-58,110,-95][a.i%12];
  let cart=a.role==='cart',speed=(cart?103*(built(9)?1.3:1):a.age<14?66:a.age>60?41:a.task?.build?84:70)*(a.feed?1:.76)*(a.trait===2?1.09:1)*(G.missions?.includes(0)&&Math.abs(a.x)>1340?1.18:1)*(a.pack&&!cart?.83:1);
  let alarm=G.alert&&!G.alert.retreat&&G.alert;
+ if(a.relay&&(G.delay>G.time||a.task||a.equip!=null||a.role!=='free'||alarm||a.tutor||a.student||G.prayer>G.time||G.table?.guests.includes(a.i)||G.nightTrip>=0||G.parade||!relaySite(a)))releaseRelay(a);
  if(alarm&&(a.role==='guard'||alarm.actions.includes(0)&&a.role==='build'||alarm.actions.includes(4)||alarm.actions.includes(5)&&cart)){
  let guard=a.role==='guard'||a.role==='build'&&alarm.actions.includes(0);
  if(a.task?.build&&a.task.phase===0&&!a.task.returning){
@@ -183,6 +184,7 @@ function inhabitant(a,dt){
  a.act='sit';a.goal='Вместе в молитве';walk(a,siteX(5)+(a.i%8-4)*23,speed,dt);return
  }
  const urgent=projects().some(s=>s.job.worker===-1&&bestWorker(s)===a);
+ if(!urgent&&!alarm&&!(G.delay>G.time)&&(a.relay||G.hour>=start&&G.hour<=end)&&teamWork(a,dt,speed))return;
  if(!urgent&&(G.hour<start||G.hour>end)){
  a.act='sit';a.goal='Ночной отдых';a.fatigue=Math.max(0,a.fatigue-dt*3);walk(a,home,speed,dt);return
  }
@@ -193,21 +195,12 @@ function inhabitant(a,dt){
  }
  if(!urgent&&(a.rest>G.time||a.fatigue>=55)){
  if(a.fatigue>=55){a.rest=G.time+(a.trait===1?4:6);a.fatigue=Math.max(0,a.fatigue-28-4*best('house'))}
- a.goal='Отдых в тени';a.act='sit';walk(a,home,speed,dt);return
+ a.goal='Отдых в тени';a.act='sit';walk(a,bench(a,home),speed,dt);return
  }
  if(G.time>=a.think||urgent){
  a.think=G.time+1.8+(a.i%3)*.65;assign(a);if(a.task)return;
- let nearby=G.people.find(b=>b.task?.build&&b.act==='hammer'&&!b.moving&&Math.abs(b.x-a.x)<145);
- if(nearby&&a.role==='free'){
- a.visit=nearby.x+29;a.act='pass';a.goal='Помогает • '+nearby.name;
- if(Math.abs(a.x-a.visit)<5){
- let u=nearby.task,job=(u.wall?G.walls:G.plots)[u.site].job;
- if(job){job.progress=Math.min(.99,job.progress+.07);bond(a,nearby)}
- }
- walk(a,a.visit,speed,dt);return
- }
  let child=a.age<14,guard=a.role==='guard',k=Math.floor(G.time/19+a.i*.3);
- a.visit=guard?(a.i%2?siteX(0):siteX(11)):home+(child?sin(k)*94:k%3?15:86);
+ a.visit=bench(a,guard?(a.i%2?siteX(0):siteX(11)):home+(child?sin(k)*94:k%3?15:86));
  a.act=child?'play':guard?'brace':a.age>60?'sit':k%2?'listen':'weave';
  if(a.task?.build&&a.task.phase===0&&!a.task.returning){
  let j=(a.task.wall?G.walls:G.plots)[a.task.site].job;
@@ -225,18 +218,26 @@ function life(dt){
   G.table=null
  }
  for(let a of G.people){
- let d=a.stride;inhabitant(a,dt);
+ let d=a.stride,span=sandalCycle(a);
+ let cycle=a.pace??d/span,oldHeading=a.dir;
+ inhabitant(a,dt);
+ if(a.dir!==oldHeading&&a.moving)cycle=Math.floor(cycle)+((1.5-cycle%1)%1);
+ a.pace=cycle+Math.max(0,a.stride-d)/span;
  // Pose weights use the same fixed clock as orders, even off camera.
  const posture=a.posture??={sit:0,carry:0};
+ posture.travel=clamp((posture.travel||0)+(a.moving?dt*9:-dt*8),0,1);
+ let usingTool=!a.moving&&!a.hand&&!a.pack&&(a.act==='hammer'||a.task?.phase===1&&a.task?.type);
+ posture.work=clamp((posture.work||0)+(usingTool?dt*6:-dt*8),0,1);
  let seated=(a.act==='sit'||a.act==='dine')&&!a.moving&&!a.pack&&!a.hand;
  posture.sit=clamp(posture.sit+(seated?dt*4.8:-dt*7),0,1);
- posture.carry=clamp(posture.carry+(a.pack||a.hand?.pickup?dt*5:-dt*6),0,1);
- if(a.stride!==d&&Math.floor(2*d/sandalCycle(a))!==Math.floor(2*a.stride/sandalCycle(a)))cue(a.role==='cart'?'wheel':'step',a.x,.48);
+ posture.carry=clamp(posture.carry+(a.pack||a.hand?.pickup||a.relay?.phase>0?dt*5:-dt*6),0,1);
+ if(a.stride!==d&&Math.floor(2*cycle)!==Math.floor(2*a.pace))cue(a.role==='cart'?'wheel':'step',a.x,.48);
  if(!a.hand&&a.act==='hammer'&&!a.moving){
  let n=Math.floor(blowCycle(G.time,a.i)-.5);
  if(a.hit!==n){cue(a.role==='saw'?'timber':'chisel',a.x);a.hit=n}
  }
  }
+ passOnStreet(dt);
  for(let i of gates){
  let s=G.walls[i];if(!s.l)continue;
  let want=!(G.alert?.actions.includes(1)&&Math.abs(G.alert.x-s.x)<111)&&(at(s.x,86)||G.people.some(a=>a.moving&&Math.abs(a.x-s.x)<58));
@@ -244,7 +245,7 @@ function life(dt){
  s.wasOpen=want;s.open=clamp((s.open||0)+(want?1:-1)*dt*1.52,0,1)
  }
  if(G.time>(G.meet||0)&&G.nightTrip<0&&!G.alert&&!G.table){
- G.meet=G.time+8;let idle=G.people.filter(a=>!a.moving&&!a.task);
+ G.meet=G.time+8;let idle=G.people.filter(a=>!a.moving&&!a.task&&!a.relay);
  for(let a of idle){let b=idle.find(b=>b!==a&&Math.abs(b.x-a.x)<84);if(!b)continue;
  a.dir=b.x>a.x?1:-1;b.dir=-a.dir;bond(a,b);if(a.feed&&!b.feed&&paid({bread:1})){b.feed=true;a.act='pass';say(a,'Разделим хлеб');say(b,'Благодарю!');break}say(a,['Как дорога?','Возьми хлеб','Кладка крепка?'][G.day%3],2.2);
  b.after=G.time+2.2;say(b,['Тихо у ворот','Благодарю!','Ещё ряд!'][G.day%3],4.6);break}
@@ -280,4 +281,106 @@ function step(dt){
  wildlife();follow(dt);life(dt);danger(dt);roadStep(dt);if(emitSound)streetAudio(dt);
  if(G.time>=G.commission){commission();G.commission=G.time+2}
 
+}
+
+// A helper can move one item WITHIN an already delivered batch. Stock never changes
+// here. The foreman owns the work order, and completion invalidates any loose cues.
+function relaySite(a){
+ let h=a.relay;if(!h)return null;
+ let s=(h.wall?G.walls:G.plots)[h.site],j=s?.job,b=G.people[h.mason];
+ if(!j||!j.delivered||j.worker!==h.mason||j.assisted||!b?.task?.build||b.task.site!==h.site||b.task.wall!==h.wall)return null;
+ return s
+}
+function releaseRelay(a){
+ if(!a.relay)return;
+ a.relay=null;a.think=0;a.act='listen';
+ a.goal='Ищет новое дело';a.visit=a.x
+}
+function teamWork(a,dt,speed){
+ if(a.role!=='free'||a.hold>G.time||a.fatigue>51)return false;
+ if(!a.relay){
+  if(G.time<(a.nextRelay||0))return false;
+  // Only volunteer if there is time to walk there and finish the handoff.
+  const s=projects().find(s=>{
+   let j=s.job,b=G.people[j.worker];
+   return j.delivered&&!j.assisted&&j.progress<.68&&b?.task?.build&&b.task.phase===2&&
+    Math.abs(s.x+20-a.x)<145&&!G.people.some(p=>p.relay?.mason===b.i)
+  });
+  if(!s)return false;
+  let j=s.job;
+  a.relay={mason:j.worker,site:s.id,wall:!!s.wall,kind:j.cargo.brick?'brick':j.cargo.block||j.cargo.rock?'stone':'wood',phase:0,p:0}
+ }
+ let h=a.relay,s=relaySite(a);
+ if(!s){releaseRelay(a);return false}
+ let b=G.people[h.mason],x=s.x+(h.phase===0?20:-15);
+ a.goal=['Идёт к разгруженной партии','Подносит материал','Передаёт материал'][h.phase]+' • '+b.name;
+ a.act=h.phase===0?'bend':'pass';
+ if(!walk(a,x,speed*(h.phase===1?.79:1),dt))return true;
+ a.dir=-1;
+ if(h.phase===1){h.phase=2;return true}
+ h.p=clamp(h.p+dt/(h.phase===0?.37:.5),0,1);
+ if(h.p<1)return true;
+ if(h.phase===0){h.phase=1;h.p=0;return true}
+ if(Math.abs(b.x-a.x)>36||b.moving||G.delay>G.time)return true;
+ s.job.assisted=true;s.job.progress=Math.min(.99,s.job.progress+.085);
+ bond(a,b);a.fatigue+=2;a.nextRelay=G.time+6;
+ a.helped=(a.helped||0)+1;G.teamwork=(G.teamwork||0)+1;
+ say(a,'Держи!',1.15);say(b,'Благодарю!',2.6);b.after=G.time+1.15;
+ cue(h.kind==='wood'?'timber':'chisel',x,.48);releaseRelay(a);return true
+}
+
+// A persistent depth lane, reserved before the crossing, shared by observation,
+// picking and painting. No order, cargo distance or worker x is affected.
+function passOnStreet(dt){
+ let residents=G.people, group=G.esc?.members;
+ if(group)residents=residents.concat(group);
+ let rider=G.r;
+ for(let i=0;i<residents.length;i++){
+  const a=residents[i],v=a.moving?a.v||0:0;
+  let foot=a.laneY??(a.i==null?0:4),prev=a.lane??4;
+  let meet=Math.abs(a.x-rider.x+(v-rider.v)*.21)<51||Math.abs(a.x-rider.x)<41;
+  let seat=atTable(a),base=seat?6:a.i==null?0:meet?-5:4;
+  const hand=a.relay?.phase>0?G.people[a.relay.mason]:null;
+  let conflicts=0;
+  // Stable resident IDs break ties. One crossing can't switch both walkers.
+  for(let k=0;k<i;k++){
+   let b=residents[k],dx=b.x-a.x;
+   if(Math.abs(dx)>95)continue;
+   let transit=b.role==='cart'||a.role==='cart'?39:23;
+   let dv=(b.moving?b.v||0:0)-v;
+   if(Math.abs(dx)>transit&&Math.abs(dx+dv*.265)>transit&&dx*(dx+dv*.265)>0)continue;
+   let n=b.lane??4;
+   if(n>=2)conflicts|=1;else if(n>=-7)conflicts|=2;else if(n>=-16)conflicts|=4;else conflicts|=8
+  }
+  let choices=meet?[-5,-14,-21,4]:[4,-5,-14,-21];
+  let slot=y=>y>=2?1:y>=-7?2:y>=-16?4:8;
+  let target=base;
+  if(!seat&&conflicts){
+   if(!(slot(prev)&conflicts)&&(!meet||prev<0))target=prev;
+   else target=choices.find(y=>!(slot(y)&conflicts))??-5;
+   a.passUntil=G.time+.27
+  }else if(!seat&&a.passUntil>G.time&&(!meet||prev<0))target=prev;
+  if(hand)target=hand.lane??4;
+  a.lane=target;
+  const delta=target-foot;
+  a.sway=(a.sway||0)+clamp(delta*13-(a.sway||0),-590*dt,590*dt);
+  a.sway=clamp(a.sway,-43,43);
+  a.laneY=Math.abs(delta)<.045||delta*a.sway>0&&Math.abs(a.sway*dt)>=Math.abs(delta)?target:foot+a.sway*dt;
+  if(a.laneY===target)a.sway=0
+ }
+}
+
+// Residents reserve a place in the shade until their next decision. Never
+// displace a worker from the service point or move a seated guest for a passer-by.
+function bench(a,wish){
+ if(a.seat?.at===wish&&a.seat.until>G.time)return a.seat.x;
+ let sign=a.i%2?-1:1;
+ let x=wish;
+ for(let d of [0,24,-24,48,-48,72,-72]){
+  x=wish+sign*d;
+  if(G.people.some(b=>a!==b&&Math.abs((b.seat?.until>G.time&&!b.task?b.seat.x:b.to)-x)<21))continue;
+  if(projects().some(s=>Math.abs(s.x-40-x)<37))continue;
+  break
+ }
+ a.seat={x,at:wish,until:G.time+4.5};return x
 }

@@ -109,12 +109,18 @@ function liftCourse(img,x,y,p){
 }
 function valleySite(s,x,p,k,ghost){
  let isGate=s.wall&&s.id===0;
+ if(!s.wall&&!p&&['house','bake'].includes(k)&&valleySheets.ashes){
+  let k2=k==='house'?'mendedHouse':'oldKiln',w=k==='house'?157:145,h=round(w*.8);
+  let img=plate(k2,w,h);longShadow(img,k2,x,Y-1,.64);draw(img,x-w/2,Y-h-1);return true
+ }
  if(!s.wall&&!p&&k==='house'&&valleyHas('broken')){draw(plate('broken',148,88),x-74,Y-89);return true}
  if(s.wall&&!isGate)return false;
- if(isGate)k=p?'gate':'ruin';
+ if(isGate)k=p?'gate':valleySheets.ashes?'westRuin':'ruin';
  if(!valleyHas(k)||!p&&!isGate)return false;
  let lev=Math.max(1,s.l||0);
  let [,,,,,w,h]=valleyRects[k];
+ const scale=recess(s);
+ w=round(w*scale);h=round(h*scale);
  const img=plate(k,w,h);
  if(ghost)c.save(),c.globalAlpha=.52;
  let y=Y-1;
@@ -125,8 +131,8 @@ function valleySite(s,x,p,k,ghost){
   timber(x-w*.43,z+p*2,w*.86,4)
  }else if(p&&p<8){
   if(isGate&&p<6){
-   let a=plate('ruin',199,116);
-   draw(a,x-99,y-116)
+   let a=valleySheets.ashes?plate('westRuin',200,166):plate('ruin',199,116);
+   draw(a,x-round(a.width/2),y-a.height)
   }
   liftCourse(img,x,y,p);
  }else{
@@ -153,7 +159,7 @@ function valleySite(s,x,p,k,ghost){
    }
   }
   if(k==='kiln'||k==='bake'){
-   let dx=k==='bake'?45:-18,dy=k==='bake'?25:23;
+   let dx=(k==='bake'?45:-18)*scale,dy=(k==='bake'?25:23)*scale;
    glow(x+dx,y-dy,30+sin(T*7)*4,'#ff7b2391');
    for(let i=0;i<6;i++)rect(x+dx-7+i*3,y-dy+4,2,-2-round(3*(1+sin(T*8+i*13))),i%2?honey:amber);
    if(!prefs.reduce)for(let i=0;i<9;i++){
@@ -174,7 +180,7 @@ function lanternPools(left,right){
   if(!valleyHas(k))continue;
   const lights=({gate:[[-65,-109],[61,-109]],house:[[31,-98],[40,-98],[-44,-74]],market:[[-38,-59],[55,-64]],mill:[[-33,-102],[-22,-102],[-11,-102]],cut:[[-12,-93],[2,-93]],saw:[[-54,-96],[-32,-96]],bake:[[-49,-81],[-27,-81]],kiln:[[-27,-68],[0,-68]],store:[[-17,-100],[15,-100]]})[k]||[];
   for(let [dx,dy] of lights){
-   const u=nearPlot(s)+dx,v=Y+dy;
+   const u=nearPlot(s)+dx*recess(s),v=Y+dy*recess(s);
    glow(u,v,22+sin(T*5+u)*2,'#ff9b2b98');rect(u-2,v-4,5,8,'#e97c30');rect(u-1,v-4,3,7,'#ffd174');rect(u-1,v-2,2,4,'#ffef9f');
    rect(u-2,v,5,1,'#783943')
   }
@@ -199,19 +205,35 @@ function seatedPose(r,q,gx,gy,bob){
   thread(ax,ay,20,-28+gy,24+gx,-37+gy,amber)
  }
  let size=61,px=round(-sx*size/128)-1,py=top-round(sy*size/128);
- let image=makeSprite(art,'seated:'+z+':'+G.era,size,size,()=>{
-  c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';
-  c.drawImage(valleySheets.riders,z*128,G.era?128:0,128,128,0,0,size,size);
-  c.imageSmoothingEnabled=false
+ // Keep the seat and the knot of the mantle fixed. Only the free edge
+ // on the windward side changes. Cache the eight distinct wind keys.
+ let material=smallPlate('rider'+G.era+'-'+z,'riders',[z*128,G.era?128:0,128,128],size,size);
+ let wind=prefs.reduce?0:Math.floor(T*(1.55+q*.5)*8)%8;
+ let image=makeSprite(art,'seated:'+z+':'+G.era+':'+wind+':'+ +(q>.5),size+6,size+8,()=>{
+  c.translate(3,4);c.imageSmoothingEnabled=false;
+  for(let i=0;i<27;i++){
+   let f=(1-i/27),p=wind*PI*.25+i*.175;
+   let dy=prefs.reduce?0:round((sin(p)*2.1-.7*cos(p*2)-(q>.5?1:0))*f);
+   c.drawImage(material,i,0,1,size,i,dy,1,size)
+  }
+  c.drawImage(material,27,0,34,size,27,0,34,size);
+  // A line of sun catches the woven edge of the leading sleeve and the belt.
+  if(z!==2){
+   let a=z===1?32:30,b=z===1?27:24;
+   seg(a,b,a+1,b+3,'#fff2c0');rect(a+2,b+4,3,1,'#ffd991')
+  }
  });
- if(!prefs.reduce){
-  let dx=px+8,dy=py+30+round(sin(T*4)*1.5);
-  let edge=G.era?'#2a4d65':'#89283a';
-  thread(dx+11,dy-5,dx,dy+2,dx-3-q*7,dy+sin(T*5)*2,edge,2);
-  thread(dx+8,dy-6,dx+1,dy,dx-3-q*7,dy+sin(T*5)*2,amber)
+ draw(image,px-3,py-4);
+ const bx=px+[27,34,24][z],by=py+(z===1?6:2);
+ pilgrimHead(bx,by,!!G.era,z===2);
+ let pinX=bx+7,pinY=by+14;
+ rect(pinX-1,pinY,3,3,ink);rect(pinX,pinY,2,2,honey);rect(pinX,pinY,1,1,linen);
+ if(z===2){
+  let x=px+50,y=py+30;
+  rect(x-1,y,3,3,'#ffe58f');rect(x,y,1,3,linen);
+  glow(x,y,29+3*sin(T*6),'#ff962780');
+  glow(bx+11,by+9,13,'#ff994750')
  }
- draw(image,px,py);
- if(z===2){glow(18,-42,33,'#ff93258f');rect(18,top-7,2,3,linen)}
  return true
 }
 // End of the downstroke is phase zero, the same instant life() sends its strike sound.
@@ -332,4 +354,26 @@ function immigrant(a,x,y){
   if(id===3)seg(10,-11,9+round(2*sin(f*.196)),-1,oak,2)
  },a.dir||1);
  return true
+}
+
+
+// Separate profile keys are drawn at the final pixel resolution. The red
+// cloak belongs to the return, the blue mantle to the governor's night ride.
+function pilgrimHead(x,y,blue,lamp){
+ const palette={i:'#231827',v:'#54323c',c:'#8a4c39',d:'#af5b3b',
+  g:'#e59a52',h:'#ffcb7a',w:'#ffebba',p:'#ffd991',a:'#aa5737',l:'#a18072',
+  k:'#482733',q:'#785148',s:'#f19751'};
+ glyph(x,y,blue?[
+  '....iiii.....','..iikvkvii...','.ikqkqkqvvi..','.ivvkvkghhhi.',
+  'ikvqghwwpppi.','ikghwwgagssi.','iivgkcasivgi.',
+  'ikvvcascikis.','.ivkkaasasspi','.iikvqakkgkii',
+  '..ivklqlsaai.','...iikqllgli.','.....ikqqvi..','......iiii...'
+ ]:[
+  '....iiiii....','..iigwwwhii..','.igwwwpppgvi.','.gwwphggggaa.',
+  'iggacccvhggvi','iccqghppgphgi','igghwikagssi.',
+  'ighhivdsivki.','ihhivcdsacsgi','ghivvaksiigii',
+  'hivkkkicagsi.','.iivqkvvkkvi.','...ikkkqqki..','.....iiiii...'
+ ],palette);
+ if(sin(T*2.13+(blue?1:0))>.993)rect(x+9,y+7,2,1,'#c57346');
+ if(lamp)rect(x+11,y+8,1,1,honey)
 }

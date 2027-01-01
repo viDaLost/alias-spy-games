@@ -8,7 +8,7 @@ const path=require('node:path');
  const errors=[];
  const page=await browser.newPage({viewport:{width:375,height:720},reducedMotion:'reduce',hasTouch:true,isMobile:true});
  page.on('pageerror',e=>errors.push(e.message));
- await page.goto('file://'+path.resolve('build/Cedars-Study.html'));
+ await page.goto('file://'+path.resolve('build/Courts-Study.html'));
  await page.waitForFunction(()=>document.querySelector('#num').textContent.includes('/ 480'));
  assert.equal(await page.locator('canvas').count(),2);
  for(let [state,frame] of [['Шаг',36],['Рысь',146],['Торможение',182],['Разворот',202],['Покой',318],['У травы',410]]){

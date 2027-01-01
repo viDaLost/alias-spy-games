@@ -8,7 +8,7 @@ const path=require('node:path');
  const page=await browser.newPage({viewport:{width:844,height:390},hasTouch:true,isMobile:true});
  page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
  const base='file://'+path.resolve('build')+'/';
- const goto=async file=>{await page.goto(base+file+'.html');await page.waitForFunction(()=>Object.keys(valleySheets).length===12&&Object.keys(plates).length===3)};
+ const goto=async file=>{await page.goto(base+file+'.html');await page.waitForFunction(()=>Object.keys(valleySheets).length===14&&Object.keys(plates).length===3)};
  const tap=id=>page.locator('#'+id).tap({timeout:4000});
  const screen=k=>page.screenshot({path:'/tmp/test7-'+k+'.png'});
  await goto('stage5');
