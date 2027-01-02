@@ -19,7 +19,7 @@
 //     подсунутый из кеша, — это чужой прогресс и просроченные права.
 
 /* build:precache */
-const VERSION = '5bd599c3fd';
+const VERSION = 'ed5dd20a03';
 const PRECACHE = [
   'index.html',
   'install.html',

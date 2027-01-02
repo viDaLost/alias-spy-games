@@ -41,13 +41,13 @@ applyTheme(preference==='dark'||(!preference&&window.matchMedia?.('(prefers-colo
 const fmt=n=>n.toLocaleString('ru-RU'), fraction=(n,total)=>n===total?100:Math.min(99,Math.floor(100*n/total));
 const key=pic=>'scripture-pixels-v1-'+accountScope+pic.storageId;
 let catalogue=paintings;
-let wide=false, pageNumber=0, previousColor=-1;
+let squares=false, side=8, pageNumber=0, previousColor=-1;
 const pageSize=16;
-function toggleBrush(){
-  if(!pic||pointers.size)return;
-  wide=!wide;
-  $('#wide').setAttribute('aria-pressed',wide);
-  toast(wide?'Широкая кисть • только выбранный цвет':'Точная кисть • по одной клетке')
+function toggleSquares(){
+  if(!pic||pointers.size||finished(pic))return;
+  squares=!squares;
+  updatePanel();drawSoon();
+  toast(squares?'Коснись своего номера, чтобы залить его в одном квадрате':'Веди по своему номеру до границы другого цвета')
 }
 function showPage(n){
   pageNumber=n;
@@ -73,10 +73,14 @@ function save(){
 function toast(msg,delay=2300){
   let t=$('#toast');t.hidden=false;t.textContent=msg;clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.hidden=true,delay)
 }
-function preview(pic,scale=1){
+function preview(pic,scale=1,mono=false){
   const c=document.createElement('canvas'),g=c.getContext('2d');
   c.width=pic.w*scale;c.height=pic.h*scale;
-  pic.cells.forEach((v,i)=>{g.fillStyle=pic.colors[v];g.fillRect((i%pic.w)*scale,Math.floor(i/pic.w)*scale,scale,scale)});
+  const colors=mono?pic.colors.map(hex=>{
+    const v=Math.round(lum(hex));
+    return 'rgb('+v+','+v+','+v+')'
+  }):pic.colors;
+  pic.cells.forEach((v,i)=>{g.fillStyle=colors[v];g.fillRect((i%pic.w)*scale,Math.floor(i/pic.w)*scale,scale,scale)});
   c.setAttribute('aria-hidden','true');return c
 }
 let kidsMode=false;
@@ -153,7 +157,7 @@ function cardFor(item,hero){
     const tag=badge||(earned?'★ Получено':'');
     b.innerHTML='<figure>'+(tag?'<span class="tag '+(item.w<100?'mini':'')+'">'+tag+'</span>':'')+'</figure><div class="info"><b>'+item.title+'</b><div class="meta"><span>'+icon('grid',14)+item.w+' × '+item.h+'</span><span aria-label="'+colorCount(item.colors.length)+'">'+icon('palette',15)+item.colors.length+'</span></div></div>'
   }
-  b.querySelector('figure').prepend(preview(item.original||item));
+  b.querySelector('figure').prepend(preview(item.original||item,1,!finished(item)));
   if(active(item)){
     const meter=document.createElement('div');meter.className='track';
     meter.innerHTML='<div style="width:'+100*item.count/item.cells.length+'%"></div>';b.append(meter)
@@ -167,9 +171,10 @@ function box(content){
 }
 function help(){
   const rules=[
-    ['brush','Выбери цвет и проведи пальцем по подсвеченным клеткам с его номером. Другие цвета останутся нетронутыми.'],
-    ['brush','Широкая кисть закрашивает только выбранный номер вокруг пальца. Для точной работы выключи её кнопкой с кисточкой.'],
-    ['brush','Удерживай палец на подсвеченной клетке, чтобы залить всю соседнюю область одного цвета.'],
+    ['grid','Выбери цвет. В режиме «Квадраты» коснись клетки с этим номером. Закрасятся все такие клетки только внутри одного квадрата. Проведи пальцем, чтобы сдвинуть картину.'],
+    ['brush','Нажми на сетку, чтобы перейти к кисти. Веди по своему номеру. На другом цвете мазок остановится. Чтобы продолжить, подними палец и начни новый мазок.'],
+    ['brush','В режиме кисти удерживай палец на нужной клетке, чтобы залить соседние клетки того же номера, соединённые сторонами.'],
+    ['palette','В галерее картина станет цветной, когда ты закрасишь её полностью. Обычный и детский режимы сохраняют прогресс отдельно.'],
     ['plus','Увеличь картину двумя пальцами или кнопкой «+», чтобы увидеть мелкие номера.'],
     ['hand','Перемещай картину двумя пальцами или тяни за место, где нет выбранного цвета. Номера под счётчиком переключают страницы палитры.'],
     ['light','Подсказка стоит 10 звёзд. Подтверди покупку, чтобы найти незакрашенную клетку выбранного цвета. Приближение бесплатно.'],
@@ -208,7 +213,7 @@ function openGame(item,push=true){
   startBoard();
   if(finished(pic))storyBox();
   else if(pic.kids&&!pic.count)toast('Найди синие клетки с цифрой '+(color+1),2600)
-  else if(z<11&&wide)toast('Веди кистью по тёмным участкам',2600)
+  else if(squares)toast('Нажми на № '+(color+1)+' · заливка в одном квадрате',3000)
   else if(!pic.count)toast('Веди по клеткам № '+(color+1)+' или удерживай для заливки',3400)
 }
 function goHome(){
@@ -227,11 +232,12 @@ window.addEventListener('popstate',()=>{
 });
 function startBoard(){
   pointers.clear();gesture=null;historyStack=[];stroke=[];focusCell=-1;
+  $('#squareMark').hidden=true;
   remaining=pic.colors.map(()=>0);
   pic.cells.forEach((v,i)=>{if(!pic.done[i])remaining[v]++});
   color=remaining[pic.chosen]?pic.chosen:Math.max(0,remaining.findIndex(n=>n>0));
-  wide=!pic.classic&&!pic.kids;
-  $('#wide').setAttribute('aria-pressed',wide);
+  squares=!pic.classic&&!pic.kids;
+  side=pic.kids?4:pic.w<=64?8:pic.w===112?14:16;
   previousColor=-1;
   const pages=$('#pages');pages.replaceChildren();pages.hidden=pic.colors.length<=pageSize;
   for(let i=0;i<pic.colors.length;i+=pageSize){
@@ -260,11 +266,12 @@ function updatePanel(){
   });
   $('#bar').style.width=100*pic.count/pic.cells.length+'%';$('#percent').textContent=pic.count&&pct===0?'<1%':pct+'%';
   $('#undo').disabled=!historyStack.length;$('#hint').disabled=done;
-  $('#wide').disabled=done;$('#paintPanel').hidden=done;$('#finish').hidden=!done;
+  $('#squares').setAttribute('aria-pressed',squares);
+  $('#squares').disabled=done;$('#paintPanel').hidden=done;$('#finish').hidden=!done;
   if(done)return;
   if(color!==previousColor){showPage(Math.floor(color/pageSize));previousColor=color}
-  $('#current').textContent='Цвет № '+(color+1);
-  $('#remaining').textContent='Осталось клеток · '+fmt(remaining[color]);
+  $('#current').textContent=(squares?'Квадраты':'Кисть')+' · № '+(color+1);
+  $('#remaining').textContent=squares?'Осталось квадратов · '+countSquares():'Осталось клеток · '+fmt(remaining[color]);
   [...$('#palette').children].forEach((b,i)=>{
     b.setAttribute('aria-pressed',i===color);
     b.setAttribute('aria-label','Цвет '+(i+1)+', осталось '+remaining[i]);
@@ -343,7 +350,7 @@ function draw(){
     ctx.fillRect(X-4,Y-4,pic.w*z+8,pic.h*z+8);ctx.restore()
   }
   $('#numberZoom').hidden=z>=11||finished(pic)||H-pic.h*z<93;
-  if(z<7||finished(pic)){drawOverview();return}
+  if(z<7||finished(pic)){drawOverview();drawSquares();return}
   let size=Math.min(26,Math.round(z*(pic.kids ? .66 : .56))),labels=z>=(pic.kids?8:11),grid=finished(pic)?0:1/dpr;
   ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='600 '+size+'px Arial,sans-serif';
   let sx=Math.max(0,Math.floor(-X/z)),sy=Math.max(0,Math.floor(-Y/z));
@@ -363,6 +370,7 @@ function draw(){
       }
     }
   }
+  drawSquares();
   if(focusCell>=0&&!done[focusCell]){
     const t=Math.max(0,(highlightEnd-performance.now())/180);
     let x=X+(focusCell%w)*z,y=Y+Math.floor(focusCell/w)*z;
@@ -379,26 +387,48 @@ function paint(i){
   if(!valid(i))return;
   pic.done[i]=1;pic.count++;remaining[color]--;stroke.push(i);drawSoon()
 }
-// The radius is measured in screen pixels and shrinks to a single
-// numbered cell at high zoom. A tap never paints a different number.
-function dab(x,y,apply){
-  if(!wide){
-    const i=hit(x,y);
-    if(!valid(i))return false;
-    if(apply)paint(i);
-    return true
+// Board coordinates keep the same square boundaries at every zoom level.
+function squareOrigin(index){
+  const col=index%pic.w,row=Math.floor(index/pic.w);
+  return [col-col%side,row-row%side]
+}
+function countSquares(){
+  const columns=Math.ceil(pic.w/side);
+  const seen=new Set();
+  for(let i=0;i<pic.cells.length;i++)if(valid(i)){
+    seen.add(Math.floor(i/(pic.w*side))*columns+Math.floor((i%pic.w)/side))
   }
-  const px=(x-X)/z,py=(y-Y)/z,r=Math.max(.72,24/z);
-  let found=false;
-  for(let row=Math.max(0,Math.floor(py-r));row<=Math.min(pic.h-1,py+r);row++){
-    for(let col=Math.max(0,Math.floor(px-r));col<=Math.min(pic.w-1,px+r);col++){
-      const i=row*pic.w+col;
-      if(!valid(i)||(col+.5-px)**2+(row+.5-py)**2>r*r)continue;
-      if(!apply)return true;
-      found=true;paint(i)
-    }
+  return seen.size
+}
+function fillSquare(index){
+  if(!valid(index))return;
+  const [col,row]=squareOrigin(index);
+  for(let y=row;y<Math.min(row+side,pic.h);y++)
+    for(let x=col;x<Math.min(col+side,pic.w);x++)paint(y*pic.w+x)
+}
+function showSquareResult(x,y){
+  const mark=$('#squareMark');
+  if(!mark.animate||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
+  mark.getAnimations().forEach(animation=>animation.cancel());
+  mark.textContent='✓ '+stroke.length;
+  mark.style.left=Math.max(36,Math.min(W-36,x))+'px';
+  mark.style.top=Math.max(54,y-18)+'px';
+  mark.hidden=false;
+  mark.animate([{opacity:1,translate:'0 0'},{opacity:1,offset:.55},{opacity:0,translate:'0 -20px'}],
+    {duration:650,easing:'ease-out'}).onfinish=()=>{mark.hidden=true}
+}
+function drawSquares(){
+  if(!squares||finished(pic))return;
+  ctx.save();
+  ctx.fillStyle='rgba(29,34,98,.38)';
+  for(let x=side;x<pic.w;x+=side)ctx.fillRect(X+x*z-.75,Y,1.5,pic.h*z);
+  for(let y=side;y<pic.h;y+=side)ctx.fillRect(X,Y+y*z-.75,pic.w*z,1.5);
+  if(gesture?.mode==='pending'&&valid(gesture.index)){
+    const [x,y]=squareOrigin(gesture.index);
+    ctx.strokeStyle='#ffbb2a';ctx.lineWidth=3;
+    ctx.strokeRect(X+x*z,Y+y*z,Math.min(side,pic.w-x)*z,Math.min(side,pic.h-y)*z)
   }
-  return found
+  ctx.restore()
 }
 function fillArea(index){
   if(!valid(index))return;
@@ -420,7 +450,7 @@ function finishStroke(){
   pic.stamp=Date.now();
   if(!remaining[color]&&!finished(pic)){
     do{color=(color+1)%remaining.length}while(!remaining[color]);
-    toast('Следующий цвет · № '+(color+1),1400)
+    toast('Цвет готов! Дальше № '+(color+1),1500)
   }
   save();updatePanel();drawSoon();
   if(finished(pic)){focusCell=-1;$('#toast').hidden=true;const added=award(pic);renderWallet();storyBox(added)}
@@ -446,11 +476,12 @@ board.onpointerdown=e=>{
   const point=pos(e);pointers.set(e.pointerId,point);
   clearTimeout(holdTimer);
   if(pointers.size===2){
-    finishStroke();gesture={mode:'pinch',...pair()};return
+    finishStroke();gesture={mode:'pinch',...pair()};drawSoon();return
   }
   let index=hit(point.x,point.y);
   gesture={mode:'pending',index,...point};
   const pending=gesture;
+  if(squares){drawSoon();return}
   if(valid(index))holdTimer=setTimeout(()=>{
     if(gesture!==pending||gesture.mode!=='pending'||!valid(index))return;
     gesture.mode='filled';fillArea(index);
@@ -460,7 +491,7 @@ board.onpointerdown=e=>{
 function move(e){
   if(!gesture||!pointers.has(e.pointerId))return;
   const pt=pos(e),g=gesture;pointers.set(e.pointerId,pt);
-  if(g.mode==='filled')return;
+  if(g.mode==='filled'||g.mode==='stopped')return;
   if(g.mode==='pinch'){
     let next=pair(),old=z;
     z=Math.min(max,Math.max(min,z*next.d/g.d));
@@ -469,13 +500,20 @@ function move(e){
   }
   const dx=pt.x-g.x,dy=pt.y-g.y,dist=Math.hypot(dx,dy);
   if(g.mode==='pending'){
-    if(dist<3)return;
-    g.mode=dab(g.x,g.y,false)?'draw':'pan'
+    if(dist<(squares?7:3))return;
+    clearTimeout(holdTimer);
+    g.mode=!squares&&valid(g.index)?'draw':'pan'
   }
   if(g.mode==='pan'){X+=dx;Y+=dy;clamp()}
   else{
-    const n=Math.max(1,Math.ceil(dist/(wide?Math.max(6,z*.25):z*.25)));
-    for(let i=0;i<=n;i++)dab(g.x+dx*i/n,g.y+dy*i/n,true)
+    // Interpolate fast swipes. The first foreign number ends this stroke,
+    // even if the pointer subsequently comes back to the selected colour.
+    const n=Math.max(1,Math.ceil(dist/(z*.25)));
+    for(let i=0;i<=n;i++){
+      const index=hit(g.x+dx*i/n,g.y+dy*i/n);
+      if(index<0||pic.cells[index]!==color){g.mode='stopped';break}
+      paint(index)
+    }
   }
   Object.assign(g,pt)
 }
@@ -487,13 +525,16 @@ function release(e){
     move(e);
     if(gesture.mode==='pending'){
       const {x,y,index}=gesture;
-      if(!dab(x,y,true)&&index>=0&&!pic.done[index]){
+      if(valid(index)){
+        if(squares){fillSquare(index);showSquareResult(x,y)}
+        else paint(index)
+      }else if(index>=0&&!pic.done[index]){
         if(z<14)zoom(19/z,x,y);
         else toast('Здесь нужен цвет № '+(pic.cells[index]+1),1100)
       }
     }
   }
-  pointers.delete(e.pointerId);finishStroke();
+  pointers.delete(e.pointerId);finishStroke();drawSoon();
   gesture=pointers.size?{mode:'pan',...pointers.values().next().value}:null
 }
 function endGesture(){clearTimeout(holdTimer);pointers.clear();gesture=null;finishStroke()}

@@ -49,11 +49,12 @@
     <div class="row progress"><button id="gameBalance" onclick="walletBox()" aria-label="Баланс звёзд"></button><div class="track"><div id="bar"></div></div><b id="percent"></b></div>
   </div>
   <div id="field"><canvas id="board" aria-label="Поле раскраски"></canvas>
+    <span id="squareMark" aria-hidden="true" hidden></span>
     <button id="numberZoom" onclick="zoom(19/z)" hidden>Показать номера</button></div>
   <div id="dock">
     <div class="row controls">
       <button class="icon" id="undo" data-icon="undo" onclick="undoStroke()" aria-label="Отменить ход"></button>
-      <button class="icon" data-icon="brush" id="wide" aria-label="Широкая кисть" onclick="toggleBrush()"></button>
+      <button class="icon" data-icon="grid" id="squares" aria-label="Заливка по квадратам" title="Заливка по квадратам" onclick="toggleSquares()"></button>
       <div class="row zoom">
         <button data-icon="minus" aria-label="Отдалить" onclick="zoom(.72)"></button>
         <button id="fit" data-icon="fit" aria-label="Показать целиком" onclick="fit()"></button>

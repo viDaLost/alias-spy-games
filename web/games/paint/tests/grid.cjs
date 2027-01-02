@@ -34,23 +34,47 @@ for(const item of childBoards.concat(paintings)){
   const no=pic.cells.findIndex(x=>x!==color);paint(no);assert.equal(pic.count,0);
   assert.equal(new Set(pic.cells).size,pic.colors.length);
   assert.equal(pic.cells.length,pic.w*pic.h);
-  for(const broad of [true,false]){
-    if(wide!==broad)toggleBrush();
+  for(const bulk of [true,false]){
+    if(squares!==bulk)toggleSquares();
     const i=pic.cells.findIndex((k,i)=>valid(i));
     const finger=point(10,X+(i%pic.w+.5)*z,Y+(Math.floor(i/pic.w)+.5)*z);
+    const wrong=point(10,X+(no%pic.w+.5)*z,Y+(Math.floor(no/pic.w)+.5)*z);
+    board.onpointerdown(wrong);release(wrong);assert.equal(pic.count,0);fit();
+    const chosen=color;
+    if(bulk){
+      board.onpointerdown(finger);move(point(10,finger.clientX+60,finger.clientY));
+      release(finger);assert.equal(pic.count,0);fit()
+    }
     board.onpointerdown(finger);release(finger);assert(pic.done[i]);
-    if(!broad)assert.equal(pic.count,1);
-    assert(pic.done.every((t,k)=>!t||pic.cells[k]===color));
+    if(!bulk)assert.equal(pic.count,1);
+    else {
+      const [x,y]=squareOrigin(i);
+      pic.done.forEach((value,k)=>{
+        const col=k%pic.w,row=Math.floor(k/pic.w);
+        assert.equal(!!value,pic.cells[k]===chosen&&col>=x&&col<x+side&&row>=y&&row<y+side)
+      })
+    }
+    assert(pic.done.every((t,k)=>!t||pic.cells[k]===chosen));
     undoStroke();assert.equal(pic.count,0);
   }
-  toggleBrush();
+  // A fast swipe across another number cannot resume on the far side.
+  const start=pic.cells.findIndex((v,i)=>i%pic.w+2<pic.w&&v!==pic.cells[i+1]&&v===pic.cells[i+2]);
+  if(start>=0){
+    const saved=color;select(pic.cells[start]);pointAt(start);
+    const px=X+(start%pic.w+.5)*z,py=Y+(Math.floor(start/pic.w)+.5)*z;
+    const from=point(11,px,py),to=point(11,px+z*2,py);
+    board.onpointerdown(from);move(to);release(to);
+    assert.equal(pic.count,1);assert(pic.done[start]);assert(!pic.done[start+2]);
+    undoStroke();select(saved);fit()
+  }
+  toggleSquares();
   fillArea(pic.cells.indexOf(color));finishStroke();undoStroke();assert.equal(pic.count,0);
   for(let turn=0;turn<pic.colors.length;turn++){
     const c=color;
     assert.equal(pageNumber,Math.floor(c/pageSize));
     assert(!$('#palette').children[c].hidden);
     for(let i=0;i<pic.cells.length;i++){
-      if(valid(i))dab(X+(i%pic.w+.5)*z,Y+(Math.floor(i/pic.w)+.5)*z,true)
+      if(valid(i))fillSquare(i)
     }
     assert.equal(remaining[c],0);
     assert(stroke.every(i=>pic.cells[i]===c));
