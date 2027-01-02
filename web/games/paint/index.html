@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ru"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#13132b">
+<title>Краски Писания · Библейские игры</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="gallery">
+  <header class="row">
+    <div class="brand"><svg width="37" height="32" viewBox="0 0 18 16" shape-rendering="crispEdges" aria-hidden="true">
+      <path fill="#7964e7" d="M0 4H18V14H11V15H7V14H0Z"/><path fill="#bbb0ff" d="M1 3H17V13H11V14H7V13H1Z"/>
+      <path fill="#fff5da" d="M2 2H7V3H8V4H10V3H11V2H16V12H11V13H7V12H2Z"/>
+      <path fill="#efab56" d="M8 4h2v9H8zM3 5h4v1H3zM3 7h4v1H3zM3 9h3v1H3z"/>
+      <path fill="#e05b78" d="M11 3h3v7h-1V9h-1v1h-1z"/>
+    </svg><div>Библейские игры</div></div>
+    <div class="row tools"><span id="score"></span><button class="icon" data-icon="help" aria-label="Как играть" onclick="help()"></button></div>
+  </header>
+  <h1>Краски Писания</h1>
+  <p class="subtitle">Раскрашивай библейские истории по пикселям</p>
+  <nav aria-label="Картины"><button>Все</button><button>В работе</button><button>Готовые</button></nav>
+  <section id="cards"></section>
+</main>
+<main id="game" hidden>
+  <div class="head">
+    <header class="row">
+      <button class="icon" data-icon="back" aria-label="К картинам" onclick="goHome()"></button>
+      <button class="title" onclick="storyBox()"><b id="name"></b><span id="ref"></span></button>
+      <button class="icon" data-icon="help" aria-label="Как играть" onclick="help()"></button>
+    </header>
+    <div class="row progress"><div class="track"><div id="bar"></div></div><b id="percent"></b></div>
+  </div>
+  <div id="field"><canvas id="board" aria-label="Поле раскраски"></canvas></div>
+  <div id="dock">
+    <div class="row controls">
+      <button class="icon" id="undo" data-icon="undo" onclick="undoStroke()" aria-label="Отменить ход"></button>
+      <div class="row zoom">
+        <button data-icon="minus" aria-label="Отдалить" onclick="zoom(.72)"></button>
+        <button id="fit" data-icon="fit" aria-label="Показать целиком" onclick="fit()"></button>
+        <button data-icon="plus" aria-label="Приблизить" onclick="zoom(1.4)"></button>
+      </div>
+      <button class="icon" id="hint" data-icon="light" onclick="hint()" aria-label="Найти клетку"></button>
+    </div>
+    <div id="paintPanel">
+      <div class="row caption"><b id="current"></b><span id="remaining"></span></div>
+      <div id="palette"></div>
+    </div>
+    <button class="primary" id="finish" onclick="storyBox(true)" hidden>Готовая картина</button>
+  </div>
+</main>
+<div id="toast" role="status" hidden></div>
+<dialog id="modal" aria-labelledby="boxTitle">
+  <button class="icon close" data-icon="x" aria-label="Закрыть" onclick="modal.close()"></button><article></article>
+</dialog>
+<script src="art.js"></script>
+<script src="play.js"></script>
+</body></html>

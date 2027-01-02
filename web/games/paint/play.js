@@ -1,0 +1,342 @@
+'use strict';
+const $=q=>document.querySelector(q), gallery=$('#gallery'), game=$('#game'), modal=$('#modal'), board=$('#board'), ctx=board.getContext('2d');
+const paths={
+  back:'M20 12H4m7-7-7 7 7 7',help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 5 2.2Q12 12 12 14m0 3v.1',
+  x:'M6 6l12 12M6 18 18 6',undo:'M9 5 3 11l6 6m-6-6h11a6 6 0 0 1 6 6v2',
+  fit:'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5',plus:'M4 12h16M12 4v16',minus:'M4 12h16',
+  light:'M9 18c0-4-4-4-4-9a7 7 0 1 1 14 0c0 5-4 5-4 9zm1 3h4',check:'M4 12l5 5L20 6',
+  book:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',down:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
+  brush:'M9 14 19 3a1.5 1.5 0 0 1 2 2L11 16m-2-2c-5-1-3 5-6 6 7 2 10-3 6-6Z',
+  hand:'M7 12V6a1.75 1.75 0 1 1 3.5 0v5-7a1.75 1.75 0 1 1 3.5 0v7-5a1.75 1.75 0 1 1 3.5 0v6-3a1.75 1.75 0 1 1 3.5 0v6a7 7 0 0 1-7 7h-1c-4 0-5-2-7-5l-3-5q0-3 4 0l1 2'
+};
+function icon(id,s=22){
+  const special={
+    star:'<path fill="#f3a347" d="M10 1h4v5h3v2h6v5h-3v3h-3v6h-4v-2h-2v2H6v-6H4v-3H1V8h6V6h3z"/><path fill="#ffdf61" d="M10 1h4v5h3v2h6v3h-4v3h-3v5h-2v-2h-4v2H7v-5H5v-3H1V8h6V6h3z"/><path fill="#fff5bb" d="M10 6h2v3h-2zM6 9h4v2H6z"/>',
+    play:'<path fill="currentColor" d="M6 3h3v2h3v2h3v2h3v2h3v3h-3v2h-3v2h-3v2H9v2H6z"/>'
+  };
+  return '<svg aria-hidden="true" width="'+s+'" height="'+s+'" viewBox="0 0 24 24">'+(special[id]||'<path stroke="currentColor" stroke-width="2.1" fill="none" stroke-linecap="round" stroke-linejoin="round" d="'+paths[id]+'"/>')+'</svg>'
+}
+document.querySelectorAll('[data-icon]').forEach(b=>b.innerHTML=icon(b.dataset.icon));
+const fmt=n=>n.toLocaleString('ru-RU'), fraction=(n,total)=>n===total?100:Math.min(99,Math.floor(100*n/total));
+const key=pic=>'scripture-pixels-v1-'+pic.id;
+let storageOK=true, tab=0, homeScroll=0, toastTimer;
+function load(pic){
+  pic.done=new Uint8Array(pic.cells.length);pic.count=0;pic.stamp=0;pic.chosen=0;
+  try{
+    const v=JSON.parse(localStorage.getItem(key(pic)));
+    if(!v||typeof v.bits!=='string'||v.bits.length!==pic.cells.length)return;
+    for(let i=0;i<v.bits.length;i++)if(v.bits[i]==='1'){pic.done[i]=1;pic.count++}
+    pic.stamp=v.stamp;pic.chosen=v.chosen||0
+  }catch{storageOK=false}
+}
+function save(){
+  if(!pic)return;
+  pic.chosen=color;
+  try{localStorage.setItem(key(pic),JSON.stringify({bits:pic.done.join(''),stamp:pic.stamp,chosen:color}))}
+  catch{storageOK=false;toast('Браузер не смог сохранить прогресс')}
+}
+function toast(msg,delay=2300){
+  let t=$('#toast');t.hidden=false;t.textContent=msg;clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.hidden=true,delay)
+}
+function preview(pic,scale=1){
+  const c=document.createElement('canvas'),g=c.getContext('2d');
+  c.width=pic.w*scale;c.height=pic.h*scale;
+  pic.cells.forEach((v,i)=>{g.fillStyle=pic.colors[v];g.fillRect((i%pic.w)*scale,Math.floor(i/pic.w)*scale,scale,scale)});
+  c.setAttribute('aria-hidden','true');return c
+}
+const tabs=document.querySelectorAll('nav button');
+tabs.forEach((b,i)=>b.onclick=()=>{tab=i;showGallery()});
+const finished=pic=>pic.count===pic.cells.length, active=pic=>pic.count>0&&!finished(pic);
+function showGallery(){
+  $('#score').innerHTML=icon('star',21)+paintings.filter(finished).length+' / '+paintings.length;
+  tabs.forEach((b,i)=>b.setAttribute('aria-pressed',i===tab));
+  let cards=$('#cards');cards.replaceChildren();
+  let list=paintings.filter(x=>tab===0||[null,active,finished][tab](x));
+  if(tab===1)list.sort((a,b)=>b.stamp-a.stamp);
+  if(!list.length){
+    cards.innerHTML='<div class="empty">'+icon(tab===1?'brush':'star',40)+'<p>'+(tab===1?'Здесь появятся начатые картины.':'Закончи первую картину, чтобы получить звезду.')+'</p><button onclick="tabs[0].click()">Выбрать картину</button></div>';
+    return
+  }
+  for(const item of list){
+    let b=document.createElement('button'),hero=item===paintings[0],pct=fraction(item.count,item.cells.length);
+    b.className='card'+(hero?' main':'');
+    const badge=finished(item)?icon('star',17)+' Готово':active(item)?(pct?pct+'%':'<1%'):'';
+    b.innerHTML='<figure>'+(badge?'<span>'+badge+'</span>':'')+'</figure><div class="info"><b>'+item.title+'</b><span class="meta">'+item.w+' × '+item.h+'<i></i>'+item.colors.length+' цветов</span></div>'+(hero?'<div class="play">'+icon('play',25)+'</div>':'')+(active(item)?'<div class="track"><div style="width:'+pct+'%"></div></div>':'');
+    b.querySelector('figure').prepend(preview(item));
+    b.onclick=()=>openGame(item);cards.append(b)
+  }
+}
+function box(content){
+  modal.querySelector('article').innerHTML=content;
+  if(!modal.open)modal.showModal();
+  modal.scrollTop=0
+}
+function help(){
+  const rules=[
+    ['brush','Выбери цвет и проведи пальцем по подсвеченным клеткам с его номером. Другие цвета останутся нетронутыми.'],
+    ['brush','Удерживай палец на подсвеченной клетке, чтобы залить всю соседнюю область одного цвета.'],
+    ['plus','Увеличь картину двумя пальцами или кнопкой «+», чтобы увидеть мелкие номера.'],
+    ['hand','Для перемещения тяни за пустое место или за клетку другого цвета. Двумя пальцами можно двигать откуда угодно.'],
+    ['light','Лампочка покажет незакрашенную клетку выбранного цвета.'],
+    ['book','Нажми на название над картиной, чтобы прочесть библейскую историю.']
+  ];
+  box('<h2 id="boxTitle">Как играть</h2>'+rules.map(([k,t])=>'<p class="row">'+icon(k,24)+t+'</p>').join('')+'<aside>'+(storageOK?'Прогресс сохраняется в этом браузере.':'Сохранение в этом браузере недоступно.')+'</aside><button class="primary" onclick="modal.close()">Понятно</button>')
+}
+function storyBox(){
+  let win=finished(pic);
+  box('<h2 id="boxTitle">'+(win?'Картина готова!':pic.title)+'</h2><aside class="row">'+(win?icon('star')+pic.title+' · ':'')+pic.ref+'</aside><p>'+pic.story+'</p><p><b>'+pic.question+'</b></p>'+(win?'<button class="primary" onclick="download()">'+icon('down')+'Сохранить PNG</button><button class="secondary" onclick="goHome()">К картинам</button>':'<button class="primary" onclick="modal.close()">Продолжить</button>')+(pic.count?'<button class="secondary" onclick="confirmReset()">Начать заново</button>':''));
+  if(win)modal.querySelector('article').prepend(preview(pic))
+}
+function confirmReset(){
+  box('<h2 id="boxTitle">Начать заново?</h2><p>Только картина «'+pic.title+'» будет очищена. Это действие нельзя отменить.</p><button class="primary" onclick="modal.close()">Отмена</button><button class="secondary" onclick="resetPicture()">Очистить картину</button>')
+}
+function resetPicture(){
+  modal.close();pic.count=0;pic.done.fill(0);pic.chosen=0;pic.stamp=0;startBoard();save()
+}
+function download(){
+  const a=document.createElement('a');a.href=preview(pic,Math.ceil(1600/pic.w)).toDataURL('image/png');a.download=pic.id+'-pixel.png';modal.append(a);a.click();a.remove()
+}
+let pic=null,color=0,remaining=[],historyStack=[],stroke=[],focusCell=-1,highlightEnd=0;
+function openGame(item,push=true){
+  if(gallery.hidden===false)homeScroll=window.scrollY;
+  if(push)history.pushState({paint:item.id},'','#'+item.id);
+  pic=item;gallery.hidden=true;game.hidden=false;window.scrollTo(0,0);
+  $('#name').textContent=pic.title;$('#ref').innerHTML=icon('book',15)+pic.ref;
+  startBoard();
+  if(finished(pic))storyBox();
+  else if(z<11)toast('Нажми «+», чтобы увидеть номера клеток',3600)
+  else if(!pic.count)toast('Веди по клеткам № '+(color+1)+' или удерживай для заливки',3400)
+}
+function goHome(){
+  if(modal.open)modal.close();
+  if(history.state?.paint)history.back();
+  else{history.replaceState(null,'',location.pathname+location.search);leave()}
+}
+function leave(){
+  if(modal.open)modal.close();
+  endGesture();save();pic=null;game.hidden=true;gallery.hidden=false;$('#toast').hidden=true;
+  showGallery();window.scrollTo(0,homeScroll)
+}
+window.addEventListener('popstate',()=>{
+  let next=paintings.find(x=>'#'+x.id===location.hash);
+  leave();if(next)openGame(next,false)
+});
+function startBoard(){
+  pointers.clear();gesture=null;historyStack=[];stroke=[];focusCell=-1;
+  remaining=pic.colors.map(()=>0);
+  pic.cells.forEach((v,i)=>{if(!pic.done[i])remaining[v]++});
+  color=remaining[pic.chosen]?pic.chosen:Math.max(0,remaining.findIndex(n=>n>0));
+  const palette=$('#palette');palette.replaceChildren();
+  pic.colors.forEach((hex,i)=>{
+    const b=document.createElement('button');b.className='swatch';b.style.backgroundColor=hex;
+    b.style.color=lum(hex)>147?'#151426':'#fff';b.onclick=()=>select(i);palette.append(b)
+  });
+  updatePanel();resize(true)
+}
+function select(i){
+  if(pointers.size||!remaining[i])return;
+  color=i;focusCell=-1;$('#toast').hidden=true;updatePanel();drawSoon();save()
+}
+function updatePanel(){
+  const done=finished(pic),pct=fraction(pic.count,pic.cells.length);
+  $('#bar').style.width=100*pic.count/pic.cells.length+'%';$('#percent').textContent=pct+'%';
+  $('#undo').disabled=!historyStack.length;$('#hint').disabled=done;
+  $('#paintPanel').hidden=done;$('#finish').hidden=!done;
+  if(done)return;
+  $('#current').textContent='Цвет № '+(color+1);
+  $('#remaining').textContent='Осталось клеток · '+fmt(remaining[color]);
+  [...$('#palette').children].forEach((b,i)=>{
+    b.setAttribute('aria-pressed',i===color);
+    b.setAttribute('aria-label','Цвет '+(i+1)+', осталось '+remaining[i]);
+    b.disabled=!remaining[i];
+    if(b.dataset.complete!==String(b.disabled)){b.innerHTML=b.disabled?icon('check',18):i+1;b.dataset.complete=b.disabled}
+  })
+}
+function lum(s){return [0.299,.587,.114].reduce((n,k,i)=>n+k*parseInt(s.substr(i*2+1,2),16),0)}
+// Camera uses CSS pixels. Render only visible cells on the physical pixel grid.
+let W=0,H=0,dpr=1,z=1,min=1,max=64,X=0,Y=0,raf=0,gray=[];
+function resize(reset=false){
+  if(!pic)return;
+  const w=board.clientWidth,h=board.clientHeight;
+  if(!w||!h)return;
+  if(w===W&&h===H&&!reset)return;
+  let cx=(W/2-X)/z,cy=(H/2-Y)/z,wasFit=z<=min+.01;
+  W=w;H=h;dpr=Math.min(window.devicePixelRatio||1,3);
+  board.width=Math.round(W*dpr);board.height=Math.round(H*dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  min=Math.min((W-20)/pic.w,(H-20)/pic.h);max=Math.max(min,66);
+  gray=pic.colors.map(s=>{const v=Math.round(200+lum(s)*.21);return 'rgb('+v+','+v+','+Math.min(255,v+3)+')'});
+  if(reset||wasFit)fit();else{z=Math.max(min,z);X=W/2-cx*z;Y=H/2-cy*z;clamp()}
+}
+function fit(){z=min;X=(W-pic.w*z)/2;Y=(H-pic.h*z)/2;clamp()}
+function clamp(){
+  const bound=(x,width,size)=>size<=width?(width-size)/2:Math.min(16,Math.max(width-16-size,x));
+  X=bound(X,W,pic.w*z);Y=bound(Y,H,pic.h*z);drawSoon()
+}
+function zoom(f,x=W/2,y=H/2){
+  let old=z;z=Math.min(max,Math.max(min,z*f,f>1&&z<11?16:0));X=x-(x-X)*z/old;Y=y-(y-Y)*z/old;clamp()
+}
+function hint(){
+  const {w,cells,done}=pic;
+  let best=Infinity,index=-1;
+  cells.forEach((v,i)=>{
+    if(v!==color||done[i])return;
+    const d=Math.hypot(X+(i%w+.5)*z-W/2,Y+(Math.floor(i/w)+.5)*z-H/2);
+    if(d<best){best=d;index=i}
+  });
+  if(index<0)return;
+  $('#toast').hidden=true;
+  z=Math.max(z,Math.min(32,Math.min(W,H)/9));
+  X=W/2-(index%w+.5)*z;Y=H/2-(Math.floor(index/w)+.5)*z;
+  focusCell=index;highlightEnd=performance.now()+2400;clamp()
+}
+function drawSoon(){if(!raf)raf=requestAnimationFrame(draw)}
+function draw(){
+  raf=0;if(!pic||!W||!H)return;
+  const {cells,done,colors,w,h}=pic;
+  ctx.clearRect(0,0,W,H);
+  let size=Math.min(24,Math.floor(z*.56)),labels=z>=11,grid=finished(pic)?0:1/dpr;
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='600 '+size+'px Arial,sans-serif';
+  let sx=Math.max(0,Math.floor(-X/z)),sy=Math.max(0,Math.floor(-Y/z));
+  const round=v=>Math.round(v*dpr)/dpr;
+  ctx.fillStyle='#b8b8c5';ctx.fillRect(round(X),round(Y),round(w*z),round(h*z));
+  for(let y=sy;y<Math.min(h,(H-Y)/z);y++){
+    let top=round(Y+y*z),bottom=round(Y+(y+1)*z);
+    for(let x=sx;x<Math.min(w,(W-X)/z);x++){
+      const i=y*w+x,v=cells[i],hi=v===color&&!done[i];
+      let left=round(X+x*z),right=round(X+(x+1)*z);
+      ctx.fillStyle=done[i]?colors[v]:hi?'#555071':gray[v];
+      const gap=done[i]?0:grid;
+      ctx.fillRect(left,top,right-left-gap,bottom-top-gap);
+      if(!done[i]&&labels){
+        ctx.fillStyle=hi?'#fff':'#666477';
+        ctx.fillText(v+1,(left+right-gap)/2,(top+bottom-gap)/2+.45,z-1)
+      }
+    }
+  }
+  if(focusCell>=0&&!done[focusCell]&&performance.now()<highlightEnd){
+    const t=(highlightEnd-performance.now())/180;
+    let x=X+(focusCell%w)*z,y=Y+Math.floor(focusCell/w)*z;
+    ctx.strokeStyle='#ffb51e';ctx.lineWidth=3;ctx.strokeRect(x,y,z,z);
+    ctx.beginPath();ctx.arc(x+z/2,y+z/2,z*(.95+.19*Math.sin(t)),0,2*Math.PI);ctx.stroke();drawSoon()
+  }
+}
+function hit(x,y){
+  let a=Math.floor((x-X)/z),b=Math.floor((y-Y)/z);
+  return a<0||b<0||a>=pic.w||b>=pic.h?-1:b*pic.w+a
+}
+function valid(i){return i>=0&&!pic.done[i]&&pic.cells[i]===color}
+function paint(i){
+  if(!valid(i))return;
+  pic.done[i]=1;pic.count++;remaining[color]--;stroke.push(i);drawSoon()
+}
+function fillArea(index){
+  if(!valid(index))return;
+  const stack=[index],w=pic.w;
+  while(stack.length){
+    const i=stack.pop();
+    if(!valid(i))continue;
+    paint(i);
+    if(i%w>0)stack.push(i-1);
+    if(i%w<w-1)stack.push(i+1);
+    if(i>=w)stack.push(i-w);
+    if(i<pic.done.length-w)stack.push(i+w)
+  }
+}
+function finishStroke(){
+  if(!stroke.length||!pic)return;
+  historyStack.push({color,indices:stroke});stroke=[];
+  if(historyStack.length>120)historyStack.shift();
+  pic.stamp=Date.now();
+  if(!remaining[color]&&!finished(pic)){
+    do{color=(color+1)%remaining.length}while(!remaining[color]);
+    toast('Следующий цвет · № '+(color+1),1400)
+  }
+  save();updatePanel();drawSoon();
+  if(finished(pic)){focusCell=-1;$('#toast').hidden=true;storyBox()}
+}
+function undoStroke(){
+  if(pointers.size||!historyStack.length)return;
+  const last=historyStack.pop();color=last.color;
+  last.indices.forEach(i=>{pic.done[i]=0;pic.count--;remaining[color]++});
+  $('#toast').hidden=true;save();updatePanel();drawSoon()
+}
+// A pending touch becomes either a brush stroke or a pinch without a stray dot.
+const pointers=new Map();
+let gesture=null,holdTimer;
+function pos(e){const rect=board.getBoundingClientRect();return {x:e.clientX-rect.left,y:e.clientY-rect.top}}
+function pair(){
+  const [a,b]=pointers.values();
+  return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.max(3,Math.hypot(a.x-b.x,a.y-b.y))}
+}
+board.onpointerdown=e=>{
+  if(e.button!==0||pointers.size>=2)return;
+  e.preventDefault();board.setPointerCapture(e.pointerId);
+  $('#toast').hidden=true;
+  const point=pos(e);pointers.set(e.pointerId,point);
+  clearTimeout(holdTimer);
+  if(pointers.size===2){
+    finishStroke();gesture={mode:'pinch',...pair()};return
+  }
+  let index=hit(point.x,point.y);
+  gesture={mode:'pending',index,...point};
+  const pending=gesture;
+  if(valid(index))holdTimer=setTimeout(()=>{
+    if(gesture!==pending||gesture.mode!=='pending'||!valid(index))return;
+    gesture.mode='filled';fillArea(index);
+    toast('Залито клеток · '+stroke.length,1000)
+  },430)
+};
+function move(e){
+  if(!gesture||!pointers.has(e.pointerId))return;
+  const pt=pos(e),g=gesture;pointers.set(e.pointerId,pt);
+  if(g.mode==='filled')return;
+  if(g.mode==='pinch'){
+    let next=pair(),old=z;
+    z=Math.min(max,Math.max(min,z*next.d/g.d));
+    X=next.x-(g.x-X)*z/old;Y=next.y-(g.y-Y)*z/old;
+    Object.assign(g,next);clamp();return
+  }
+  const dx=pt.x-g.x,dy=pt.y-g.y,dist=Math.hypot(dx,dy);
+  if(g.mode==='pending'){
+    if(dist<3)return;
+    g.mode=valid(g.index)?'draw':'pan'
+  }
+  if(g.mode==='pan'){X+=dx;Y+=dy;clamp()}
+  else{
+    const n=Math.max(1,Math.ceil(dist/(z*.25)));
+    for(let i=0;i<=n;i++)paint(hit(g.x+dx*i/n,g.y+dy*i/n))
+  }
+  Object.assign(g,pt)
+}
+board.onpointermove=move;
+function release(e){
+  if(!pointers.has(e.pointerId))return;
+  clearTimeout(holdTimer);
+  if(e.type==='pointerup'){
+    move(e);
+    if(gesture.mode==='pending'){
+      const {x,y,index}=gesture;
+      if(valid(index))paint(index);
+      else if(index>=0&&!pic.done[index]){
+        if(z<14)zoom(19/z,x,y);
+        else toast('Здесь нужен цвет № '+(pic.cells[index]+1),1100)
+      }
+    }
+  }
+  pointers.delete(e.pointerId);finishStroke();
+  gesture=pointers.size?{mode:'pan',...pointers.values().next().value}:null
+}
+function endGesture(){clearTimeout(holdTimer);pointers.clear();gesture=null;finishStroke()}
+board.onpointercancel=board.onpointerup=board.onlostpointercapture=release;
+board.addEventListener('wheel',e=>{
+  e.preventDefault();const {x,y}=pos(e);zoom(Math.exp(-e.deltaY*.002),x,y)
+},{passive:false});
+board.oncontextmenu=e=>e.preventDefault();
+new ResizeObserver(()=>resize()).observe(board);
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&pic){endGesture();save()}});
+window.addEventListener('pagehide',()=>{endGesture();save()});
+paintings.forEach(load);showGallery();
+let initial=paintings.find(x=>'#'+x.id===location.hash);
+if(initial)openGame(initial,false);
+if(!storageOK)toast('Сохранение в этом браузере недоступно');
