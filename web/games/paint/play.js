@@ -101,6 +101,9 @@ function colorCount(n){return n+' '+({one:'цвет',few:'цвета'}[plural.se
 function showGallery(){
   const boards=kidsMode?paintings.map(x=>childById.get(x.id)):paintings;
   const wins=boards.filter(finished).length;
+  if(playerCurrent())paintHost?.AppPresenceContext?.setGameState?.('paint',{
+    phase:'menu',kids:kidsMode,completed:wins
+  });
   $('#normalMode').setAttribute('aria-pressed',!kidsMode);
   $('#kidsMode').setAttribute('aria-pressed',kidsMode);
   $('#modeNote').hidden=!kidsMode;
@@ -251,6 +254,10 @@ function select(i){
 }
 function updatePanel(){
   const done=finished(pic),pct=fraction(pic.count,pic.cells.length);
+  if(playerCurrent())paintHost?.AppPresenceContext?.setGameState?.('paint',{
+    phase:done?'finished':'playing',kids:!!pic.kids,subject:subjectOf(pic).id,
+    percent:pct,completed:(pic.kids?childBoards:paintings).filter(finished).length
+  });
   $('#bar').style.width=100*pic.count/pic.cells.length+'%';$('#percent').textContent=pic.count&&pct===0?'<1%':pct+'%';
   $('#undo').disabled=!historyStack.length;$('#hint').disabled=done;
   $('#wide').disabled=done;$('#paintPanel').hidden=done;$('#finish').hidden=!done;

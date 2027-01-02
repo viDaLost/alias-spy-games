@@ -132,3 +132,26 @@ await stats.webSocketMessage(world,JSON.stringify({type:'presence',game:'',visib
 live=stats.liveSnapshot();
 assert.equal(live.onlineUsers.find(user=>user.id==='22222').gameState,null);
 console.log('Azbuka room counts and bounded World progress are present in verified live snapshots.');
+
+async function reportPaint(gameState) {
+  await stats.webSocketMessage(world,JSON.stringify({type:'presence',game:'paint',visible:true,roomId:'ABC234',gameState}));
+  const snapshot=stats.liveSnapshot();
+  assert.equal(snapshot.currentGames.paint,1);
+  assert.equal(snapshot.activeRoomsByGame.paint,undefined);
+  const painter=snapshot.onlineUsers.find(user=>user.id==='22222');
+  assert.equal(painter.roomId,'');
+  return painter.gameState;
+}
+assert.deepEqual(await reportPaint({phase:'playing',subject:'ark',title:'forged',kids:true,completed:3,
+  percent:42.9,pixels:[1,2],wallet:1000}),{
+  phase:'playing',subject:'ark',title:'Ноев ковчег',size:'large',kids:true,completed:3,total:30,percent:42,
+});
+assert.equal(await reportPaint({phase:'playing',subject:'unknown'}),null);
+assert.equal((await reportPaint({phase:'finished',subject:'well',completed:31})).percent,100);
+assert.deepEqual(await reportPaint({phase:'menu',subject:'ark',percent:62,completed:70}),{
+  phase:'menu',kids:false,completed:30,total:30,
+});
+await stats.webSocketMessage(world,JSON.stringify({type:'presence',game:'',visible:true}));
+assert.equal(stats.liveSnapshot().currentGames.paint,undefined);
+assert.equal(stats.liveSnapshot().onlineUsers.find(user=>user.id==='22222').gameState,null);
+console.log('Paint reports only bounded progress, without rooms, pixel data or stale pictures.');

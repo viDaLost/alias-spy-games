@@ -1,6 +1,6 @@
 import baseV6, { AppStats as BaseAppStats } from './index-v6.js';
 import { ROOM_GAMES } from './room-games.js';
-import { worldPresence } from './game-presence.js';
+import { gamePresence } from './game-presence.js';
 
 // Navigation changes are pushed immediately. This wider stale window only
 // protects the low-frequency safety heartbeat from normal mobile timer jitter.
@@ -85,7 +85,7 @@ function normalizeAttachment(value = {}) {
     platform: sanitizePlatform(value.platform),
     game: sanitizeGame(value.game),
     roomId: sanitizeRoomId(value.roomId),
-    gameState: worldPresence(sanitizeGame(value.game),value.gameState),
+    gameState: gamePresence(sanitizeGame(value.game),value.gameState),
     visible: value.visible !== false,
     updatedAt: Number(value.updatedAt || 0),
   };

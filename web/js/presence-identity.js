@@ -23,7 +23,7 @@
   let explicitRoom = '';
   let explicitRoomGame = '';
   let explicitGame = '';
-  let worldState = null;
+  let activity = null;
   let reconnectAttempt = 0;
   let connecting = false;
 
@@ -130,9 +130,12 @@
       }
     },
     setGameState(game, state) {
-      if (game !== 'bible-world' || currentGame() !== game) return;
-      worldState = state;
-      sendPresence();
+      if (!['bible-world', 'paint'].includes(game) || currentGame() !== game) return;
+      const previous = activity?.game === game ? activity.state : null;
+      activity = { game, state };
+      // The context timer batches strokes. Navigation and completion are immediate.
+      if (game !== 'paint' || previous?.phase !== state?.phase ||
+          previous?.subject !== state?.subject || previous?.kids !== state?.kids) sendPresence();
     },
     snapshot() {
       return { game: currentGame(), roomId: currentRoomId() };
@@ -238,8 +241,8 @@
     if (document.hidden || pageLeaving) return;
     const game = currentGame();
     const roomId = currentRoomId();
-    if (game !== 'bible-world') worldState = null;
-    const gameState = worldState;
+    if (activity?.game !== game) activity = null;
+    const gameState = activity?.state ?? null;
     const signature = `${game}|${roomId}|${JSON.stringify(gameState)}`;
     if (!force && signature === lastPresence) return;
     if (socket?.readyState !== WebSocket.OPEN) {

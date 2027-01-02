@@ -17,7 +17,7 @@
     ['bible-wordsearch', 'Поиск слов'], ['sacred-word', 'Священное слово'],
     ['bible-geography', 'Библейская география'],
     ['kids-ark-pairs', 'Найди пару'], ['biblical-match-three', 'Библейские сокровища'],
-    ['moses-nile', 'Моисей: Путь по Нилу'],
+    ['paint', 'Краски Писания'], ['moses-nile', 'Моисей: Путь по Нилу'],
     ['twelve-tribes', 'Двенадцать колен'], ['promised-land', 'Земля обетованная'],
     ['bible-azbuka', 'Библейская азбука'], ['bible-world', 'Где я в Библии?'],
   ];
@@ -249,6 +249,19 @@
     return `<div class="admin-live-v3__observe-none">${escapeText(phaseLabel(state.phase))} · ${level} · Локация ${Number(state.round)}/${Number(state.rounds)}${state.single?' (отдельная)':''} · ${Number(state.score)}/${Number(state.maxScore)} очков · Подсказки ${Number(state.hints)}/3</div>`;
   }
 
+  function renderPaintPresence(state) {
+    if (!state) return '';
+    const parts = [state.kids ? 'Детский режим' : 'Обычный режим'];
+    if (state.phase === 'menu') {
+      parts.push('Выбирает картину');
+    } else {
+      const size = {mini:'Мини', medium:'Средняя', large:'Большая'}[state.size];
+      parts.push(state.title, size, Number(state.percent) + '%');
+    }
+    parts.push('Готово' + ' ' + Number(state.completed) + '/' + Number(state.total));
+    return `<div class="admin-live-v3__observe-none">${parts.filter(Boolean).map(part => escapeText(part)).join(' · ')}</div>`;
+  }
+
   function renderOnlineUser(user) {
     const id = String(user.id || '');
     const profile = profiles.get(id);
@@ -271,7 +284,9 @@
     const soloText = ONLINE_ONLY.has(user.game)
       ? 'В лобби игры — комнату ещё не создал и не вошёл'
       : 'Комнаты нет — играет на одном устройстве или выбирает комнату';
-    const soloNote = user.game==='bible-world' ? renderWorldPresence(user.gameState) : !canObserve && backend && user.game
+    const soloNote = user.game==='bible-world' ? renderWorldPresence(user.gameState)
+      : user.game==='paint' ? renderPaintPresence(user.gameState)
+      : !canObserve && backend && user.game
       ? `<div class="admin-live-v3__observe-none">${soloText}</div>` : '';
     const balances = profile ? BALANCES.filter((item) => !profile.unifiedWallet || ['stars_sw', 'stars_bmt'].includes(item.type))
       .map((item) => renderBalance(id, profile, item)).join('') : '<div class="admin-live-v3__profile-loading">Баланс загружается…</div>';

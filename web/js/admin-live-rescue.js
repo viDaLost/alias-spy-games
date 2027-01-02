@@ -12,7 +12,7 @@
     'bible-sketch': 'Библейский художник', 'bible-wow': 'Библейские слова',
     'bible-wordsearch': 'Поиск слов', 'sacred-word': 'Священное слово',
     'bible-geography': 'Библейская география',
-    'kids-ark-pairs': 'Найди пару', 'biblical-match-three': 'Библейские сокровища',
+    'kids-ark-pairs': 'Найди пару', 'paint': 'Краски Писания', 'biblical-match-three': 'Библейские сокровища',
     'moses-nile': 'Моисей: Путь по Нилу',
     'twelve-tribes': 'Двенадцать колен', 'promised-land': 'Земля обетованная',
     'bible-azbuka': 'Библейская азбука', 'bible-world': 'Где я в Библии?',
