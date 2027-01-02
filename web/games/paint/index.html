@@ -32,10 +32,12 @@
     </header>
     <div class="row progress"><div class="track"><div id="bar"></div></div><b id="percent"></b></div>
   </div>
-  <div id="field"><canvas id="board" aria-label="Поле раскраски"></canvas></div>
+  <div id="field"><canvas id="board" aria-label="Поле раскраски"></canvas>
+    <button id="numberZoom" onclick="hint()" hidden>Показать номера</button></div>
   <div id="dock">
     <div class="row controls">
       <button class="icon" id="undo" data-icon="undo" onclick="undoStroke()" aria-label="Отменить ход"></button>
+      <button class="icon" data-icon="brush" id="wide" aria-label="Широкая кисть" onclick="toggleBrush()"></button>
       <div class="row zoom">
         <button data-icon="minus" aria-label="Отдалить" onclick="zoom(.72)"></button>
         <button id="fit" data-icon="fit" aria-label="Показать целиком" onclick="fit()"></button>
@@ -45,6 +47,7 @@
     </div>
     <div id="paintPanel">
       <div class="row caption"><b id="current"></b><span id="remaining"></span></div>
+      <div id="pages" aria-label="Номера цветов"></div>
       <div id="palette"></div>
     </div>
     <button class="primary" id="finish" onclick="storyBox(true)" hidden>Готовая картина</button>
@@ -55,5 +58,12 @@
   <button class="icon close" data-icon="x" aria-label="Закрыть" onclick="modal.close()"></button><article></article>
 </dialog>
 <script src="art.js"></script>
+<script src="pixels/ark.js"></script>
+<script src="pixels/lamb.js"></script>
+<script src="pixels/star.js"></script>
+<script src="pixels/jonah.js"></script>
+<script src="pixels/dove.js"></script>
+<script src="pixels/bread.js"></script>
+<script src="pixels/lamp.js"></script>
 <script src="play.js"></script>
 </body></html>

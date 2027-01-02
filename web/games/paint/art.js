@@ -256,3 +256,20 @@ picture('lamp','Светильник','Псалом 118:105',
   l(18,15,20,12,0);poly(6,19,2,18,6,21,10,20,13,17,14,15,12,15,9);
   poly(7,18,8,19,11,18,13,16,12);p(18,3,6)
 });
+
+// Original grids remain available for saved works. Never apply a legacy
+// bitset to new artwork, even if a future image has the same dimensions.
+const originals=paintings.splice(0);
+for(const item of originals){
+  item.storageId=item.id;
+  item.id='classic-'+item.id;
+  item.classic=true
+}
+function illustration(id,w,h,hex,rows){
+  const {title,ref,story,question}=originals.find(x=>x.storageId===id);
+  const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+  const colors=hex.split(' ').map(value=>'#'+value);
+  const cells=Uint8Array.from(rows.replace(/\s/g,''),s=>alphabet.indexOf(s));
+  if(cells.length!==w*h||cells.some(i=>i>=colors.length))throw new Error('Invalid grid: '+id);
+  paintings.push({id,title,ref,story,question,w,h,cells,colors,storageId:'studio-'+id})
+}

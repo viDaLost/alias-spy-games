@@ -100,3 +100,24 @@ article .row svg{color:#c3afff}
 @media(max-width:365px){nav button{padding:0 12px}.brand{gap:6px;font-size:12px}.main b{font-size:20px}.meta{font-size:11px}.swatch{font-size:14px}#palette{gap:6px}}
 @media(min-width:660px){.main figure{position:absolute;inset:0}.main:only-child{aspect-ratio:1.5}}
 article canvas{width:100%;height:auto;object-fit:contain}
+/* Preserve the full width of the panorama and leave room for its caption. */
+.main,.main:only-child{aspect-ratio:auto;min-height:0}
+.main figure{position:relative;inset:auto;height:auto}
+.main canvas{height:auto;aspect-ratio:2}
+.main .info{position:relative;padding:14px 18px 17px;background:none}
+.main .play{bottom:17px}
+.card:not(.main) .meta{flex-wrap:wrap}
+#wide[aria-pressed=true],#pages button[aria-pressed=true]{background:#7058d6;color:#fff}
+#pages{display:flex;gap:6px;max-width:495px;margin:0 auto 12px}
+#pages button{flex:1;background:#ffffff0b;color:var(--muted);height:32px;border-radius:10px;font-size:14px;font-weight:650}
+#numberZoom{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);background:var(--panel);border:1px solid #ffffff24;border-radius:13px;font-size:14px;font-weight:650;padding:10px 16px;white-space:nowrap}
+#toast{bottom:calc(235px + var(--safe))}
+@media(min-width:660px){.main{align-self:start}.main .info{min-height:78px}.main .play{bottom:18px}}
+@media(max-height:700px){#pages{margin-bottom:8px}#pages button{height:28px}.caption{margin:7px 0}}
+@media(max-width:365px),(orientation:landscape) and (max-height:560px){.controls button{width:36px;height:38px}}
+@media(orientation:landscape) and (max-height:560px){
+  .controls button{width:clamp(28px,5vw,39px)}
+  #palette{grid-template-columns:repeat(8,1fr);max-width:340px}
+  .swatch{font-size:13px}
+  #toast{bottom:16px}
+}

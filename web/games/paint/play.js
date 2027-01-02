@@ -18,7 +18,21 @@ function icon(id,s=22){
 }
 document.querySelectorAll('[data-icon]').forEach(b=>b.innerHTML=icon(b.dataset.icon));
 const fmt=n=>n.toLocaleString('ru-RU'), fraction=(n,total)=>n===total?100:Math.min(99,Math.floor(100*n/total));
-const key=pic=>'scripture-pixels-v1-'+pic.id;
+const key=pic=>'scripture-pixels-v1-'+pic.storageId;
+let catalogue=paintings;
+let wide=false, pageNumber=0, previousColor=-1;
+const pageSize=16;
+function toggleBrush(){
+  if(!pic||pointers.size)return;
+  wide=!wide;
+  $('#wide').setAttribute('aria-pressed',wide);
+  toast(wide?'Широкая кисть • только выбранный цвет':'Точная кисть • по одной клетке')
+}
+function showPage(n){
+  pageNumber=n;
+  [...$('#pages').children].forEach((b,i)=>b.setAttribute('aria-pressed',n===i));
+  [...$('#palette').children].forEach((b,i)=>b.hidden=Math.floor(i/pageSize)!==n)
+}
 let storageOK=true, tab=0, homeScroll=0, toastTimer;
 function load(pic){
   pic.done=new Uint8Array(pic.cells.length);pic.count=0;pic.stamp=0;pic.chosen=0;
@@ -47,11 +61,13 @@ function preview(pic,scale=1){
 const tabs=document.querySelectorAll('nav button');
 tabs.forEach((b,i)=>b.onclick=()=>{tab=i;showGallery()});
 const finished=pic=>pic.count===pic.cells.length, active=pic=>pic.count>0&&!finished(pic);
+const plural=new Intl.PluralRules('ru');
+function colorCount(n){return n+' '+({one:'цвет',few:'цвета'}[plural.select(n)]||'цветов')}
 function showGallery(){
   $('#score').innerHTML=icon('star',21)+paintings.filter(finished).length+' / '+paintings.length;
   tabs.forEach((b,i)=>b.setAttribute('aria-pressed',i===tab));
   let cards=$('#cards');cards.replaceChildren();
-  let list=paintings.filter(x=>tab===0||[null,active,finished][tab](x));
+  let list=tab===0?paintings.slice():catalogue.filter([null,active,finished][tab]);
   if(tab===1)list.sort((a,b)=>b.stamp-a.stamp);
   if(!list.length){
     cards.innerHTML='<div class="empty">'+icon(tab===1?'brush':'star',40)+'<p>'+(tab===1?'Здесь появятся начатые картины.':'Закончи первую картину, чтобы получить звезду.')+'</p><button onclick="tabs[0].click()">Выбрать картину</button></div>';
@@ -60,8 +76,8 @@ function showGallery(){
   for(const item of list){
     let b=document.createElement('button'),hero=item===paintings[0],pct=fraction(item.count,item.cells.length);
     b.className='card'+(hero?' main':'');
-    const badge=finished(item)?icon('star',17)+' Готово':active(item)?(pct?pct+'%':'<1%'):'';
-    b.innerHTML='<figure>'+(badge?'<span>'+badge+'</span>':'')+'</figure><div class="info"><b>'+item.title+'</b><span class="meta">'+item.w+' × '+item.h+'<i></i>'+item.colors.length+' цветов</span></div>'+(hero?'<div class="play">'+icon('play',25)+'</div>':'')+(active(item)?'<div class="track"><div style="width:'+pct+'%"></div></div>':'');
+    const badge=(item.classic?'Ранний вариант · ':'')+(finished(item)?icon('star',17)+' Готово':active(item)?(pct?pct+'%':'&lt;1%'):'');
+    b.innerHTML='<figure>'+(badge?'<span>'+badge+'</span>':'')+'</figure><div class="info"><b>'+item.title+'</b><span class="meta">'+item.w+' × '+item.h+'<i></i>'+colorCount(item.colors.length)+'</span></div>'+(hero?'<div class="play">'+icon('play',25)+'</div>':'')+(active(item)?'<div class="track"><div style="width:'+pct+'%"></div></div>':'');
     b.querySelector('figure').prepend(preview(item));
     b.onclick=()=>openGame(item);cards.append(b)
   }
@@ -74,9 +90,10 @@ function box(content){
 function help(){
   const rules=[
     ['brush','Выбери цвет и проведи пальцем по подсвеченным клеткам с его номером. Другие цвета останутся нетронутыми.'],
+    ['brush','Широкая кисть закрашивает только выбранный номер вокруг пальца. Для точной работы выключи её кнопкой с кисточкой.'],
     ['brush','Удерживай палец на подсвеченной клетке, чтобы залить всю соседнюю область одного цвета.'],
     ['plus','Увеличь картину двумя пальцами или кнопкой «+», чтобы увидеть мелкие номера.'],
-    ['hand','Для перемещения тяни за пустое место или за клетку другого цвета. Двумя пальцами можно двигать откуда угодно.'],
+    ['hand','Перемещай картину двумя пальцами или тяни за место, где нет выбранного цвета. Номера под счётчиком переключают страницы палитры.'],
     ['light','Лампочка покажет незакрашенную клетку выбранного цвета.'],
     ['book','Нажми на название над картиной, чтобы прочесть библейскую историю.']
   ];
@@ -104,7 +121,7 @@ function openGame(item,push=true){
   $('#name').textContent=pic.title;$('#ref').innerHTML=icon('book',15)+pic.ref;
   startBoard();
   if(finished(pic))storyBox();
-  else if(z<11)toast('Нажми «+», чтобы увидеть номера клеток',3600)
+  else if(z<11&&wide)toast('Веди кистью по тёмным участкам',2600)
   else if(!pic.count)toast('Веди по клеткам № '+(color+1)+' или удерживай для заливки',3400)
 }
 function goHome(){
@@ -118,7 +135,7 @@ function leave(){
   showGallery();window.scrollTo(0,homeScroll)
 }
 window.addEventListener('popstate',()=>{
-  let next=paintings.find(x=>'#'+x.id===location.hash);
+  let next=catalogue.find(x=>'#'+x.id===location.hash);
   leave();if(next)openGame(next,false)
 });
 function startBoard(){
@@ -126,12 +143,22 @@ function startBoard(){
   remaining=pic.colors.map(()=>0);
   pic.cells.forEach((v,i)=>{if(!pic.done[i])remaining[v]++});
   color=remaining[pic.chosen]?pic.chosen:Math.max(0,remaining.findIndex(n=>n>0));
+  wide=!pic.classic;
+  $('#wide').setAttribute('aria-pressed',wide);
+  previousColor=-1;
+  const pages=$('#pages');pages.replaceChildren();pages.hidden=pic.colors.length<=pageSize;
+  for(let i=0;i<pic.colors.length;i+=pageSize){
+    const b=document.createElement('button');
+    b.textContent=(i+1)+'–'+Math.min(i+pageSize,pic.colors.length);
+    b.onclick=()=>showPage(i/pageSize);
+    pages.append(b)
+  }
   const palette=$('#palette');palette.replaceChildren();
   pic.colors.forEach((hex,i)=>{
     const b=document.createElement('button');b.className='swatch';b.style.backgroundColor=hex;
     b.style.color=lum(hex)>147?'#151426':'#fff';b.onclick=()=>select(i);palette.append(b)
   });
-  updatePanel();resize(true)
+  prepareOverview();updatePanel();resize(true)
 }
 function select(i){
   if(pointers.size||!remaining[i])return;
@@ -139,10 +166,11 @@ function select(i){
 }
 function updatePanel(){
   const done=finished(pic),pct=fraction(pic.count,pic.cells.length);
-  $('#bar').style.width=100*pic.count/pic.cells.length+'%';$('#percent').textContent=pct+'%';
+  $('#bar').style.width=100*pic.count/pic.cells.length+'%';$('#percent').textContent=pic.count&&pct===0?'<1%':pct+'%';
   $('#undo').disabled=!historyStack.length;$('#hint').disabled=done;
-  $('#paintPanel').hidden=done;$('#finish').hidden=!done;
+  $('#wide').disabled=done;$('#paintPanel').hidden=done;$('#finish').hidden=!done;
   if(done)return;
+  if(color!==previousColor){showPage(Math.floor(color/pageSize));previousColor=color}
   $('#current').textContent='Цвет № '+(color+1);
   $('#remaining').textContent='Осталось клеток · '+fmt(remaining[color]);
   [...$('#palette').children].forEach((b,i)=>{
@@ -165,7 +193,7 @@ function resize(reset=false){
   board.width=Math.round(W*dpr);board.height=Math.round(H*dpr);
   ctx.setTransform(dpr,0,0,dpr,0,0);
   min=Math.min((W-20)/pic.w,(H-20)/pic.h);max=Math.max(min,66);
-  gray=pic.colors.map(s=>{const v=Math.round(200+lum(s)*.21);return 'rgb('+v+','+v+','+Math.min(255,v+3)+')'});
+  gray=pic.colors.map(s=>{const v=Math.round(134+lum(s)*.47);return 'rgb('+v+','+v+','+Math.min(255,v+3)+')'});
   if(reset||wasFit)fit();else{z=Math.max(min,z);X=W/2-cx*z;Y=H/2-cy*z;clamp()}
 }
 function fit(){z=min;X=(W-pic.w*z)/2;Y=(H-pic.h*z)/2;clamp()}
@@ -186,15 +214,37 @@ function hint(){
   });
   if(index<0)return;
   $('#toast').hidden=true;
-  z=Math.max(z,Math.min(32,Math.min(W,H)/9));
+  z=Math.max(z,Math.min(26,Math.min(W,H)/9));
   X=W/2-(index%w+.5)*z;Y=H/2-(Math.floor(index/w)+.5)*z;
   focusCell=index;highlightEnd=performance.now()+2400;clamp()
 }
 function drawSoon(){if(!raf)raf=requestAnimationFrame(draw)}
+// At overview scale a grid line could cover the entire pixel. Draw the
+// indexed image into a small offscreen canvas, avoiding 50,000 fill calls.
+const overview=document.createElement('canvas'), tiny=overview.getContext('2d');
+let imageBuffer, tones, neutral;
+function prepareOverview(){
+  overview.width=pic.w;overview.height=pic.h;
+  imageBuffer=tiny.createImageData(pic.w,pic.h);
+  tones=pic.colors.map(c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)));
+  neutral=pic.colors.map(c=>{let v=108+lum(c)*.56;return [v,v,v+4]})
+}
+function drawOverview(){
+  const target=imageBuffer.data,marked=[52,44,88],{cells,done,w,h}=pic;
+  for(let i=0,j=0;i<cells.length;i++,j+=4){
+    const c=cells[i],rgb=done[i]?tones[c]:c===color?marked:neutral[c];
+    target[j]=rgb[0];target[j+1]=rgb[1];target[j+2]=rgb[2];target[j+3]=255
+  }
+  tiny.putImageData(imageBuffer,0,0);
+  ctx.imageSmoothingEnabled=false;
+  ctx.drawImage(overview,X,Y,w*z,h*z)
+}
 function draw(){
   raf=0;if(!pic||!W||!H)return;
   const {cells,done,colors,w,h}=pic;
   ctx.clearRect(0,0,W,H);
+  $('#numberZoom').hidden=z>=11||finished(pic)||H-pic.h*z<93;
+  if(z<7||finished(pic)){drawOverview();return}
   let size=Math.min(24,Math.floor(z*.56)),labels=z>=11,grid=finished(pic)?0:1/dpr;
   ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='600 '+size+'px Arial,sans-serif';
   let sx=Math.max(0,Math.floor(-X/z)),sy=Math.max(0,Math.floor(-Y/z));
@@ -205,11 +255,11 @@ function draw(){
     for(let x=sx;x<Math.min(w,(W-X)/z);x++){
       const i=y*w+x,v=cells[i],hi=v===color&&!done[i];
       let left=round(X+x*z),right=round(X+(x+1)*z);
-      ctx.fillStyle=done[i]?colors[v]:hi?'#555071':gray[v];
+      ctx.fillStyle=done[i]?colors[v]:hi?'#413a68':gray[v];
       const gap=done[i]?0:grid;
       ctx.fillRect(left,top,right-left-gap,bottom-top-gap);
       if(!done[i]&&labels){
-        ctx.fillStyle=hi?'#fff':'#666477';
+        ctx.fillStyle=hi?'#fff':'#434051';
         ctx.fillText(v+1,(left+right-gap)/2,(top+bottom-gap)/2+.45,z-1)
       }
     }
@@ -229,6 +279,27 @@ function valid(i){return i>=0&&!pic.done[i]&&pic.cells[i]===color}
 function paint(i){
   if(!valid(i))return;
   pic.done[i]=1;pic.count++;remaining[color]--;stroke.push(i);drawSoon()
+}
+// The radius is measured in screen pixels and shrinks to a single
+// numbered cell at high zoom. A tap never paints a different number.
+function dab(x,y,apply){
+  if(!wide){
+    const i=hit(x,y);
+    if(!valid(i))return false;
+    if(apply)paint(i);
+    return true
+  }
+  const px=(x-X)/z,py=(y-Y)/z,r=Math.max(.72,24/z);
+  let found=false;
+  for(let row=Math.max(0,Math.floor(py-r));row<=Math.min(pic.h-1,py+r);row++){
+    for(let col=Math.max(0,Math.floor(px-r));col<=Math.min(pic.w-1,px+r);col++){
+      const i=row*pic.w+col;
+      if(!valid(i)||(col+.5-px)**2+(row+.5-py)**2>r*r)continue;
+      if(!apply)return true;
+      found=true;paint(i)
+    }
+  }
+  return found
 }
 function fillArea(index){
   if(!valid(index))return;
@@ -300,12 +371,12 @@ function move(e){
   const dx=pt.x-g.x,dy=pt.y-g.y,dist=Math.hypot(dx,dy);
   if(g.mode==='pending'){
     if(dist<3)return;
-    g.mode=valid(g.index)?'draw':'pan'
+    g.mode=dab(g.x,g.y,false)?'draw':'pan'
   }
   if(g.mode==='pan'){X+=dx;Y+=dy;clamp()}
   else{
-    const n=Math.max(1,Math.ceil(dist/(z*.25)));
-    for(let i=0;i<=n;i++)paint(hit(g.x+dx*i/n,g.y+dy*i/n))
+    const n=Math.max(1,Math.ceil(dist/(wide?Math.max(6,z*.25):z*.25)));
+    for(let i=0;i<=n;i++)dab(g.x+dx*i/n,g.y+dy*i/n,true)
   }
   Object.assign(g,pt)
 }
@@ -317,8 +388,7 @@ function release(e){
     move(e);
     if(gesture.mode==='pending'){
       const {x,y,index}=gesture;
-      if(valid(index))paint(index);
-      else if(index>=0&&!pic.done[index]){
+      if(!dab(x,y,true)&&index>=0&&!pic.done[index]){
         if(z<14)zoom(19/z,x,y);
         else toast('Здесь нужен цвет № '+(pic.cells[index]+1),1100)
       }
@@ -336,7 +406,10 @@ board.oncontextmenu=e=>e.preventDefault();
 new ResizeObserver(()=>resize()).observe(board);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&pic){endGesture();save()}});
 window.addEventListener('pagehide',()=>{endGesture();save()});
-paintings.forEach(load);showGallery();
-let initial=paintings.find(x=>'#'+x.id===location.hash);
+paintings.forEach(load);
+originals.forEach(load);
+catalogue=paintings.concat(originals.filter(item=>item.count>0));
+showGallery();
+let initial=catalogue.find(x=>'#'+x.id===location.hash);
 if(initial)openGame(initial,false);
 if(!storageOK)toast('Сохранение в этом браузере недоступно');
