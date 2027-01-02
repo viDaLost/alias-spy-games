@@ -243,7 +243,10 @@ try {
   const currentPromo = await hero.getAttribute('data-active-promo');
   await catalog.waitForFunction((key) => document.querySelector('#catalog-feature')?.dataset.activePromo !== key, currentPromo, { timeout: 5000 });
   await catalog.waitForFunction(() => document.querySelector('[data-game-wallet]')?.textContent === '999953');
-  await catalog.waitForFunction(() => document.querySelectorAll('#catalog-games [data-launch]').length === 18);
+  await catalog.waitForFunction(() => document.querySelectorAll('#catalog-games [data-launch]').length === 19);
+  const paintCard = catalog.locator('#catalog-games [data-launch="paint"]');
+  assert.equal(await paintCard.count(), 1);
+  assert.match(await paintCard.locator('img').getAttribute('src'), /catalog-v1\/paint\.webp$/);
   assert.equal(await catalog.locator('#catalog-games [data-launch*="bible-azbuka"]').count(), 1);
   const worldCard = catalog.locator('#catalog-games [data-launch="bible-world"]');
   assert.equal(await worldCard.count(), 1);

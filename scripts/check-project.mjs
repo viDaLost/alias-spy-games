@@ -98,6 +98,8 @@ const localRefRegex = /(?:src|href)=["'](?!https?:|data:|#|mailto:|tel:)([^"'?]+
   ссылку от корня репозитория — значит объявить сломанным то, что работает.
 */
 const siteRootOf = (file) => {
+  // A game iframe resolves HTML links relative to its own document, like the browser.
+  if (rel(file).startsWith('web/games/') && file.endsWith('/index.html')) return path.dirname(file);
   const parts = rel(file).split('/');
   if (parts[0] === 'cloudflare' && parts[2] === 'public') {
     return path.join(root, parts[0], parts[1], parts[2]);
