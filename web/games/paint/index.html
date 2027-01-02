@@ -23,10 +23,20 @@
     <div class="summaryBody"><div class="row"><b>Ваш прогресс</b><span id="summaryText"></span></div>
       <div class="track"><div id="overall"></div></div>
     </div>
-    <span id="score"><img width="30" height="30" src="../../assets/icons/menu-system/stars.webp" alt=""><b id="starCount"></b></span>
+    <button id="score" onclick="walletBox()"><img width="30" height="30" src="../../assets/icons/menu-system/stars.webp" alt=""><b id="starCount"></b></button>
   </div>
+  <div id="modes" role="group" aria-label="Режим">
+    <button id="normalMode" onclick="switchMode(false)" data-flag="normal">Обычный</button>
+    <button id="kidsMode" onclick="switchMode(true)" data-flag="kids">Для детей</button>
+  </div>
+  <div id="modeNote" hidden>Крупные клетки · 8–12 цветов · свой прогресс</div>
   <div id="spotlight"></div>
   <nav aria-label="Картины"><button>Все</button><button>В работе</button><button>Готовые</button></nav>
+  <div id="sizes" role="group" aria-label="Размер картин">
+    <button onclick="jumpToGrade(0)">Мини <b>10</b></button>
+    <button onclick="jumpToGrade(1)">Средние <b>10</b></button>
+    <button onclick="jumpToGrade(2)">Большие <b>10</b></button>
+  </div>
   <section id="cards"></section>
 </main>
 <main id="game" hidden>
@@ -36,10 +46,10 @@
       <button class="title" onclick="storyBox()"><b id="name"></b><span id="ref"></span></button>
       <button class="icon" data-icon="help" aria-label="Как играть" onclick="help()"></button>
     </header>
-    <div class="row progress"><div class="track"><div id="bar"></div></div><b id="percent"></b></div>
+    <div class="row progress"><button id="gameBalance" onclick="walletBox()" aria-label="Баланс звёзд"></button><div class="track"><div id="bar"></div></div><b id="percent"></b></div>
   </div>
   <div id="field"><canvas id="board" aria-label="Поле раскраски"></canvas>
-    <button id="numberZoom" onclick="hint()" hidden>Показать номера</button></div>
+    <button id="numberZoom" onclick="zoom(19/z)" hidden>Показать номера</button></div>
   <div id="dock">
     <div class="row controls">
       <button class="icon" id="undo" data-icon="undo" onclick="undoStroke()" aria-label="Отменить ход"></button>
@@ -49,7 +59,7 @@
         <button id="fit" data-icon="fit" aria-label="Показать целиком" onclick="fit()"></button>
         <button data-icon="plus" aria-label="Приблизить" onclick="zoom(1.4)"></button>
       </div>
-      <button class="icon" id="hint" data-icon="light" onclick="hint()" aria-label="Найти клетку"></button>
+      <button class="icon" id="hint" onclick="offerHint()" aria-label="Подсказка за 10 звёзд"><span data-icon="light"></span><small>10 ★</small></button>
     </div>
     <div id="paintPanel">
       <div class="row caption"><b id="current"></b><span id="remaining"></span></div>
@@ -75,5 +85,26 @@
 <script src="pixels/dove.js"></script>
 <script src="pixels/bread.js"></script>
 <script src="pixels/lamp.js"></script>
+<script src="pixels/coin.js"></script>
+<script src="pixels/tablets.js"></script>
+<script src="pixels/mustard.js"></script>
+<script src="pixels/esther.js"></script>
+<script src="pixels/lyre.js"></script>
+<script src="pixels/ram.js"></script>
+<script src="pixels/bush.js"></script>
+<script src="pixels/oil.js"></script>
+<script src="pixels/elijah.js"></script>
+<script src="pixels/david.js"></script>
+<script src="pixels/ruth.js"></script>
+<script src="pixels/joseph.js"></script>
+<script src="pixels/jericho.js"></script>
+<script src="pixels/well.js"></script>
+<script src="pixels/neighbor.js"></script>
+<script src="pixels/entry.js"></script>
+<script src="pixels/catch.js"></script>
+<script src="pixels/jacob.js"></script>
+<script src="pixels/sea.js"></script>
+<script src="kids.js"></script>
+<script src="wallet.js"></script>
 <script src="play.js"></script>
 </body></html>

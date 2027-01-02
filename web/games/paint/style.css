@@ -151,3 +151,61 @@ article .row svg{color:var(--brand)}
  #toast{left:30%;bottom:16px;max-width:50vw}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+/* Catalogue of three sizes and two independent drawing modes. */
+#modes{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:5px;border:1px solid var(--line);border-radius:19px;background:var(--panel);box-shadow:var(--tool)}
+#modes button{min-height:51px;gap:10px;font-size:clamp(14px,3.8vw,18px);font-weight:780;letter-spacing:-.025em;border-radius:14px;color:var(--btn);line-height:1.15}
+#modes button[aria-pressed=true]{color:white;background:linear-gradient(122deg,#6154da,#37309a);box-shadow:var(--active-shadow)}
+#modes #kidsMode[aria-pressed=true]{background:linear-gradient(122deg,#006e7e,#14799e)}
+#modeNote{text-align:center;color:var(--muted);font-size:13px;font-weight:650;margin:14px 0 0}
+#sizes{display:flex;gap:7px;align-items:center;margin-bottom:20px}
+#sizes button{gap:7px;min-height:38px;flex:1;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--tool);color:var(--btn);font-size:13px;font-weight:720}
+#sizes b{padding:2px 6px;border-radius:8px;color:var(--brand);background:var(--soft);font-size:11px}
+nav{margin:18px 0 11px;max-width:none}
+#cards section{scroll-margin:15px}
+.heading{justify-content:flex-start;gap:10px;margin-bottom:13px}
+#cards .heading h2{margin-bottom:0;background:none;border:none;padding:0;font-size:clamp(20px,5vw,25px)}
+.heading span{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+.heading>b{margin-left:auto;color:var(--hint);border:1px solid var(--goldline);border-radius:11px;background:var(--gold);font-size:14px;padding:5px 11px}
+.withHero{margin-top:22px}
+#gameBalance{font-size:14px;font-weight:760;color:var(--hint);gap:4px;line-height:1.1;border-radius:9px;padding:2px 8px;border:1px solid var(--goldline);background:var(--gold)}
+#hint{width:53px;display:flex;flex-direction:column;gap:0;line-height:1}
+#hint span{display:flex}
+#hint small{font-size:11px;font-weight:850;margin-top:1px}
+.purse,.prize{display:flex;align-items:center;justify-content:center;gap:8px;font-size:22px;font-weight:830;letter-spacing:-.02em;color:var(--hint);background:var(--gold);border:1px solid var(--goldline);border-radius:16px;padding:13px;margin:12px auto}
+.prize{font-size:16px}
+.costs{display:flex;justify-content:space-between;gap:6px}
+.costs span{flex:1;text-align:center;padding:9px 3px;border-radius:14px;background:var(--soft);font-size:14px}
+.costs b{display:block;color:var(--brand);font-size:16px}
+#game[data-mode=kids] #palette{max-width:436px;gap:10px}
+#game[data-mode=kids] .swatch{font-size:clamp(17px,5vw,23px);max-height:62px;min-height:39px;border-radius:16px}
+#game[data-mode=kids] #field{background-color:#39c1a411}
+#game[data-mode=kids] .caption{font-size:17px}
+#game[data-mode=kids] .swatch[aria-pressed=true]{outline:3px solid var(--brand);outline-offset:2px}
+@media(min-width:710px){
+ #gallery{display:grid;grid-template-columns:1fr 1fr;column-gap:18px;align-items:center}
+ #gallery .top,#cards,#modeNote{grid-column:1/-1}
+ #gallery .summary{margin:18px 0 12px}
+ #modes{margin:18px 0 12px}
+ #sizes,nav{margin:6px 0 20px}
+ #sizes button{height:45px}
+ .cards.shelf{grid-template-columns:repeat(5,minmax(0,1fr));gap:20px 14px}
+ .cards.withHero{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #modeNote{margin:0 0 8px}
+ .card b{font-size:clamp(14px,1.65vw,18px)}
+ .card .info{padding-inline:3px}
+ .meta{gap:4px}.meta span{padding:2px 4px;gap:3px}
+}
+@media(min-width:710px) and (max-width:849px){
+ .meta{font-size:10px}.meta svg{width:12px}.card{padding:5px}
+}
+@media(max-width:365px){
+ #sizes button{font-size:12px;gap:4px}#sizes b{padding:2px 4px}
+ #game[data-mode=kids] #palette{gap:7px}
+ #hint{width:43px}#hint small{font-size:10px}
+ #game[data-mode=kids] .caption{font-size:14px}
+}
+@media(orientation:landscape) and (max-height:560px){
+ #hint{width:37px}#hint small{font-size:10px}
+ #game[data-mode=kids] #palette{gap:7px}
+ #game[data-mode=kids] .swatch{max-height:46px;min-height:30px;font-size:16px}
+}

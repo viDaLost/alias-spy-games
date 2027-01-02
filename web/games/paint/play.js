@@ -1,6 +1,7 @@
 'use strict';
 const $=q=>document.querySelector(q), gallery=$('#gallery'), game=$('#game'), modal=$('#modal'), board=$('#board'), ctx=board.getContext('2d');
 const paths={
+  smile:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M8 14q4 5 8 0M8 9v1M16 9v1',
   sun:'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1',
   moon:'M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z',
   grid:'M3 3h18v18H3zM9 3v18m6-18v18M3 9h18M3 15h18',
@@ -77,54 +78,78 @@ function preview(pic,scale=1){
   pic.cells.forEach((v,i)=>{g.fillStyle=pic.colors[v];g.fillRect((i%pic.w)*scale,Math.floor(i/pic.w)*scale,scale,scale)});
   c.setAttribute('aria-hidden','true');return c
 }
+let kidsMode=false;
+try{kidsMode=localStorage.getItem('scripture-pixels-mode')==='kids'}catch{}
+const childById=new Map(childBoards.map(x=>[x.original.id,x]));
+function switchMode(kids){
+  kidsMode=kids;
+  try{localStorage.setItem('scripture-pixels-mode',kids?'kids':'normal')}catch{}
+  tab=0;showGallery()
+}
+function jumpToGrade(g){
+  const block=$('#grade'+g);
+  if(block)block.scrollIntoView({block:'start'})
+}
+$('#normalMode').innerHTML=icon('grid',22)+'Обычный';
+$('#kidsMode').innerHTML=icon('smile',24)+'Для детей';
 const tabs=document.querySelectorAll('nav button');
 tabs.forEach((b,i)=>b.onclick=()=>{tab=i;showGallery()});
 const finished=pic=>pic.count===pic.cells.length, active=pic=>pic.count>0&&!finished(pic);
 const plural=new Intl.PluralRules('ru');
 function colorCount(n){return n+' '+({one:'цвет',few:'цвета'}[plural.select(n)]||'цветов')}
 function showGallery(){
-  const wins=paintings.filter(finished).length;
-  $('#starCount').textContent=wins;
-  $('#score').setAttribute('aria-label','Звёзд за картины: '+wins);
+  const boards=kidsMode?paintings.map(x=>childById.get(x.id)):paintings;
+  const wins=boards.filter(finished).length;
+  $('#normalMode').setAttribute('aria-pressed',!kidsMode);
+  $('#kidsMode').setAttribute('aria-pressed',kidsMode);
+  $('#modeNote').hidden=!kidsMode;
+  $('#sizes').hidden=tab!==0;
+  renderWallet();
   $('#summaryText').textContent=wins+' из '+paintings.length;
-  const count=paintings.reduce((n,x)=>n+x.count,0);
-  const total=paintings.reduce((n,x)=>n+x.cells.length,0);
+  const count=boards.reduce((n,x)=>n+x.count,0);
+  const total=boards.reduce((n,x)=>n+x.cells.length,0);
   $('#overall').style.width=(100*count/total)+'%';
   $('#overall').parentElement.title=fmt(count)+' из '+fmt(total)+' клеток';
   tabs.forEach((b,i)=>b.setAttribute('aria-pressed',i===tab));
   const cards=$('#cards'),spot=$('#spotlight');
   cards.replaceChildren();spot.replaceChildren();
-  spot.hidden=tab!==0;
+  spot.hidden=true;
   if(!tab){
-    spot.append(cardFor(paintings[0],true));
-    group('Новые картины',paintings.filter(x=>newStories[x.id]),'new');
-    group('Галерея',paintings.filter(x=>!newStories[x.id]&&x!==paintings[0]),'collection')
+    grades.forEach((name,g)=>{
+      const list=boards.filter(item=>gradeOf(item)===g);
+      group(name,list,'shelf',g)
+    })
   }else{
-    const list=catalogue.filter(tab===1?active:finished).sort((a,b)=>b.stamp-a.stamp);
+    const list=catalogue.filter(x=>!!x.kids===kidsMode).filter(tab===1?active:finished).sort((a,b)=>b.stamp-a.stamp);
     if(list.length)group(tab===1?'Продолжить раскрашивание':'Готовые картины',list,'saved');
     else cards.innerHTML='<div class="empty">'+icon(tab===1?'brush':'star',40)+'<p>'+(tab===1?'Здесь появятся начатые картины.':'Закончи первую картину, чтобы получить звезду.')+'</p><button class="primary" onclick="tabs[0].click()">Выбрать картину</button></div>'
   }
-  function group(title,list,layout){
+  function group(title,list,layout,g){
     const block=document.createElement('section'),grid=document.createElement('div');
-    block.innerHTML='<h2>'+title+'</h2>';
+    if(g!=null)block.id='grade'+g;
+    block.innerHTML='<div class="row heading"><h2>'+title+'</h2>'+(g==null?'':'<span>'+list.filter(finished).length+' / '+list.length+'</span><b>+'+prize(list[0])+' ★</b>')+'</div>';
     grid.className='cards '+layout;
-    list.forEach(item=>grid.append(cardFor(item,false)));
+    list.forEach(item=>{
+      if(item.w>item.h)block.append(cardFor(item,true));
+      else grid.append(cardFor(item,false))
+    });
+    if(list.some(x=>x.w>x.h))grid.className+=' withHero';
     block.append(grid);cards.append(block)
   }
 }
 function cardFor(item,hero){
   const b=document.createElement('button'),pct=fraction(item.count,item.cells.length);
   const status=finished(item)?icon('star',17)+' Готово':active(item)?(pct?pct+'%':'&lt;1%'):'';
-  const size=item.w<100?'Мини':'Большая';
+  const earned=claimed.has(subjectOf(item).id);
   const badge=(item.classic?'Ранний вариант · ':'')+status;
   b.className=hero?'feature':'card'+(item.w>item.h?' panorama':'');
   if(hero){
     b.innerHTML='<figure></figure><div class="copy"><small>'+icon('grid',15)+' '+item.w+' × '+item.h+' · '+colorCount(item.colors.length)+'</small><b>'+item.title+'</b><span class="play">'+(finished(item)?'Открыть':active(item)?'Продолжить':'Раскрасить')+' '+icon('play',17)+'</span></div>';
   }else{
-    const tag=badge||(newStories[item.id]?size:'');
+    const tag=badge||(earned?'★ Получено':'');
     b.innerHTML='<figure>'+(tag?'<span class="tag '+(item.w<100?'mini':'')+'">'+tag+'</span>':'')+'</figure><div class="info"><b>'+item.title+'</b><div class="meta"><span>'+icon('grid',14)+item.w+' × '+item.h+'</span><span aria-label="'+colorCount(item.colors.length)+'">'+icon('palette',15)+item.colors.length+'</span></div></div>'
   }
-  b.querySelector('figure').prepend(preview(item));
+  b.querySelector('figure').prepend(preview(item.original||item));
   if(active(item)){
     const meter=document.createElement('div');meter.className='track';
     meter.innerHTML='<div style="width:'+100*item.count/item.cells.length+'%"></div>';b.append(meter)
@@ -143,15 +168,23 @@ function help(){
     ['brush','Удерживай палец на подсвеченной клетке, чтобы залить всю соседнюю область одного цвета.'],
     ['plus','Увеличь картину двумя пальцами или кнопкой «+», чтобы увидеть мелкие номера.'],
     ['hand','Перемещай картину двумя пальцами или тяни за место, где нет выбранного цвета. Номера под счётчиком переключают страницы палитры.'],
-    ['light','Лампочка покажет незакрашенную клетку выбранного цвета.'],
+    ['light','Подсказка стоит 10 звёзд. Подтверди покупку, чтобы найти незакрашенную клетку выбранного цвета. Приближение бесплатно.'],
+    ['star','За первое прохождение сюжета получишь 10, 20 или 30 звёзд в зависимости от размера. Награда одна на оба режима.'],
     ['book','Нажми на название над картиной, чтобы прочесть библейскую историю.']
   ];
   box('<h2 id="boxTitle">Как играть</h2>'+rules.map(([k,t])=>'<p class="row">'+icon(k,24)+t+'</p>').join('')+'<aside>'+(storageOK?'Прогресс сохраняется в этом браузере.':'Сохранение в этом браузере недоступно.')+'</aside><button class="primary" onclick="modal.close()">Понятно</button>')
 }
-function storyBox(){
+function storyBox(added=0){
   let win=finished(pic);
   box('<h2 id="boxTitle">'+(win?'Картина готова!':pic.title)+'</h2><aside class="row">'+(win?icon('star')+pic.title+' · ':'')+pic.ref+'</aside><p>'+pic.story+'</p><p><b>'+pic.question+'</b></p>'+(win?'<button class="primary" onclick="download()">'+icon('down')+'Сохранить PNG</button><button class="secondary" onclick="goHome()">К картинам</button>':'<button class="primary" onclick="modal.close()">Продолжить</button>')+(pic.count?'<button class="secondary" onclick="confirmReset()">Начать заново</button>':''));
-  if(win)modal.querySelector('article').prepend(preview(pic))
+  if(win){
+    const summary=document.createElement('div');summary.className='prize';
+    summary.textContent=added?'+'+added+' ★   ·   Баланс '+balance()+' ★':claimed.has(subjectOf(pic).id)?'Награда уже получена · '+balance()+' ★':'Звёзды не сохранены. Проверь хранилище браузера.';
+    const content=modal.querySelector('article');content.prepend(summary);content.prepend(preview(pic.original||pic));
+    if(pic.kids){
+      const gift=document.createElement('button');gift.className='secondary';gift.textContent='Сохранить подробную картину';gift.onclick=()=>download(pic.original);content.append(gift)
+    }
+  }
 }
 function confirmReset(){
   box('<h2 id="boxTitle">Начать заново?</h2><p>Только картина «'+pic.title+'» будет очищена. Это действие нельзя отменить.</p><button class="primary" onclick="modal.close()">Отмена</button><button class="secondary" onclick="resetPicture()">Очистить картину</button>')
@@ -159,17 +192,18 @@ function confirmReset(){
 function resetPicture(){
   modal.close();pic.count=0;pic.done.fill(0);pic.chosen=0;pic.stamp=0;startBoard();save()
 }
-function download(){
-  const a=document.createElement('a');a.href=preview(pic,Math.ceil(1600/pic.w)).toDataURL('image/png');a.download=pic.id+'-pixel.png';modal.append(a);a.click();a.remove()
+function download(image=pic){
+  const a=document.createElement('a');a.href=preview(image,Math.ceil(1600/image.w)).toDataURL('image/png');a.download=image.id+'-pixel.png';modal.append(a);a.click();a.remove()
 }
 let pic=null,color=0,remaining=[],historyStack=[],stroke=[],focusCell=-1,highlightEnd=0;
 function openGame(item,push=true){
   if(gallery.hidden===false)homeScroll=window.scrollY;
   if(push)history.pushState({paint:item.id},'','#'+item.id);
-  pic=item;gallery.hidden=true;game.hidden=false;window.scrollTo(0,0);
+  pic=item;kidsMode=!!item.kids;game.dataset.mode=kidsMode?'kids':'normal';gallery.hidden=true;game.hidden=false;window.scrollTo(0,0);
   $('#name').textContent=pic.title;$('#ref').innerHTML=icon('book',15)+pic.ref;
   startBoard();
   if(finished(pic))storyBox();
+  else if(pic.kids&&!pic.count)toast('Найди синие клетки с цифрой '+(color+1),2600)
   else if(z<11&&wide)toast('Веди кистью по тёмным участкам',2600)
   else if(!pic.count)toast('Веди по клеткам № '+(color+1)+' или удерживай для заливки',3400)
 }
@@ -192,7 +226,7 @@ function startBoard(){
   remaining=pic.colors.map(()=>0);
   pic.cells.forEach((v,i)=>{if(!pic.done[i])remaining[v]++});
   color=remaining[pic.chosen]?pic.chosen:Math.max(0,remaining.findIndex(n=>n>0));
-  wide=!pic.classic;
+  wide=!pic.classic&&!pic.kids;
   $('#wide').setAttribute('aria-pressed',wide);
   previousColor=-1;
   const pages=$('#pages');pages.replaceChildren();pages.hidden=pic.colors.length<=pageSize;
@@ -203,6 +237,7 @@ function startBoard(){
     pages.append(b)
   }
   const palette=$('#palette');palette.replaceChildren();
+  palette.style.gridTemplateColumns=pic.kids?'repeat('+Math.ceil(pic.colors.length/2)+',minmax(0,1fr))':'';
   pic.colors.forEach((hex,i)=>{
     const b=document.createElement('button');b.className='swatch';b.style.backgroundColor=hex;
     b.style.color=lum(hex)>147?'#151426':'#fff';b.onclick=()=>select(i);palette.append(b)
@@ -253,7 +288,7 @@ function clamp(){
 function zoom(f,x=W/2,y=H/2){
   let old=z;z=Math.min(max,Math.max(min,z*f,f>1&&z<11?16:0));X=x-(x-X)*z/old;Y=y-(y-Y)*z/old;clamp()
 }
-function hint(){
+function nextCell(){
   const {w,cells,done}=pic;
   let best=Infinity,index=-1;
   cells.forEach((v,i)=>{
@@ -261,7 +296,10 @@ function hint(){
     const d=Math.hypot(X+(i%w+.5)*z-W/2,Y+(Math.floor(i/w)+.5)*z-H/2);
     if(d<best){best=d;index=i}
   });
-  if(index<0)return;
+  return index
+}
+function pointAt(index){
+  const {w}=pic;
   $('#toast').hidden=true;
   z=Math.max(z,Math.min(26,Math.min(W,H)/9));
   X=W/2-(index%w+.5)*z;Y=H/2-(Math.floor(index/w)+.5)*z;
@@ -298,7 +336,7 @@ function draw(){
   }
   $('#numberZoom').hidden=z>=11||finished(pic)||H-pic.h*z<93;
   if(z<7||finished(pic)){drawOverview();return}
-  let size=Math.min(24,Math.floor(z*.56)),labels=z>=11,grid=finished(pic)?0:1/dpr;
+  let size=Math.min(26,Math.round(z*(pic.kids ? .66 : .56))),labels=z>=(pic.kids?8:11),grid=finished(pic)?0:1/dpr;
   ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='600 '+size+'px Arial,sans-serif';
   let sx=Math.max(0,Math.floor(-X/z)),sy=Math.max(0,Math.floor(-Y/z));
   const round=v=>Math.round(v*dpr)/dpr;
@@ -308,7 +346,7 @@ function draw(){
     for(let x=sx;x<Math.min(w,(W-X)/z);x++){
       const i=y*w+x,v=cells[i],hi=v===color&&!done[i];
       let left=round(X+x*z),right=round(X+(x+1)*z);
-      ctx.fillStyle=done[i]?colors[v]:hi?'#403bad':gray[v];
+      ctx.fillStyle=done[i]?colors[v]:hi?(pic.kids?'#375ada':'#403bad'):(pic.kids?'#f5f8ff':gray[v]);
       const gap=done[i]?0:grid;
       ctx.fillRect(left,top,right-left-gap,bottom-top-gap);
       if(!done[i]&&labels){
@@ -317,11 +355,11 @@ function draw(){
       }
     }
   }
-  if(focusCell>=0&&!done[focusCell]&&performance.now()<highlightEnd){
-    const t=(highlightEnd-performance.now())/180;
+  if(focusCell>=0&&!done[focusCell]){
+    const t=Math.max(0,(highlightEnd-performance.now())/180);
     let x=X+(focusCell%w)*z,y=Y+Math.floor(focusCell/w)*z;
     ctx.strokeStyle='#ffb51e';ctx.lineWidth=3;ctx.strokeRect(x,y,z,z);
-    ctx.beginPath();ctx.arc(x+z/2,y+z/2,z*(.95+.19*Math.sin(t)),0,2*Math.PI);ctx.stroke();drawSoon()
+    ctx.beginPath();ctx.arc(x+z/2,y+z/2,z*(.95+.19*Math.sin(t)),0,2*Math.PI);ctx.stroke();if(t>0)drawSoon()
   }
 }
 function hit(x,y){
@@ -377,7 +415,7 @@ function finishStroke(){
     toast('Следующий цвет · № '+(color+1),1400)
   }
   save();updatePanel();drawSoon();
-  if(finished(pic)){focusCell=-1;$('#toast').hidden=true;storyBox()}
+  if(finished(pic)){focusCell=-1;$('#toast').hidden=true;const added=award(pic);renderWallet();storyBox(added)}
 }
 function undoStroke(){
   if(pointers.size||!historyStack.length)return;
@@ -459,9 +497,11 @@ board.oncontextmenu=e=>e.preventDefault();
 new ResizeObserver(()=>resize()).observe(board);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&pic){endGesture();save()}});
 window.addEventListener('pagehide',()=>{endGesture();save()});
-paintings.forEach(load);
+paintings.forEach(load);childBoards.forEach(load);
 originals.forEach(load);
-catalogue=paintings.concat(originals.filter(item=>item.count>0));
+catalogue=paintings.concat(childBoards,originals.filter(item=>item.count>0));
+readWallet();
+catalogue.filter(finished).forEach(award);
 showGallery();
 let initial=catalogue.find(x=>'#'+x.id===location.hash);
 if(initial)openGame(initial,false);

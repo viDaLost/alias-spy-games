@@ -10,15 +10,23 @@ const scripts=[...fs.readFileSync('index.html','utf8').matchAll(/<script src="([
 const legacy='scripture-pixels-v1-dove';
 localStorage.setItem(legacy,JSON.stringify({bits:'1'+'0'.repeat(575),chosen:1}));
 eval(scripts.join('\n')+`
-assert.equal(paintings.length,11);
-assert.equal(catalogue.length,12);
-assert.equal(catalogue[11].count,1);
-assert.equal(catalogue[11].id,'classic-dove');
-assert.equal(paintings.filter(x=>x.w===64).length,2);
-assert.equal(paintings.filter(x=>x.w===160).length,8);
+assert.equal(paintings.length,30);
+assert.equal(childBoards.length,30);
+assert.equal(catalogue.length,61);
+assert.equal(catalogue[60].count,1);
+assert.equal(catalogue[60].id,'classic-dove');
+assert.equal(new Set(catalogue.map(key)).size,61);
+for(const items of [paintings,childBoards]){
+  for(let g=0;g<3;g++)assert.equal(items.filter(x=>gradeOf(x)===g).length,10);
+  assert(items.every(x=>x.title&&x.story&&x.question&&x.ref));
+}
+assert.equal(balance(),0);
+openGame(childBoards[0],false);offerHint();assert.equal(offer,null);assert.equal(balance(),0);modal.close();
+switchMode(true);switchMode(false);
 tab=1;showGallery();tab=2;showGallery();tab=0;showGallery();
 let total=0;
-for(const item of paintings){
+for(const item of childBoards.concat(paintings)){
+  const before=balance();
   openGame(item,false);draw();
   const point=(id,x,y)=>({pointerId:id,clientX:x,clientY:y,button:0,type:'pointerup',preventDefault(){}});
   board.onpointerdown(point(1,50,45));board.onpointerdown(point(2,180,120));
@@ -47,15 +55,26 @@ for(const item of paintings){
     assert.equal(remaining[c],0);
     assert(stroke.every(i=>pic.cells[i]===c));
     finishStroke();draw();
-    if(turn===7){const n=pic.count;load(pic);startBoard();assert.equal(pic.count,n)}
+    if(turn===4){const n=pic.count;load(pic);startBoard();assert.equal(pic.count,n)}
     assert.equal(pic.count+remaining.reduce((x,y)=>x+y,0),pic.cells.length);
   }
   assert.equal(pic.count,pic.w*pic.h);assert(modal.open);assert.equal($('#percent').textContent,'100%');
   load(pic);assert(finished(pic));total+=pic.count;
+  const newBalance=before+(item.kids?prize(item):0);
+  assert.equal(balance(),newBalance);assert.equal(award(pic),0);
+  modal.close();undoStroke();assert(!finished(pic));assert.equal(balance(),newBalance);
+  for(let i=0;i<pic.cells.length;i++)paint(i);
+  finishStroke();assert(finished(pic));assert.equal(balance(),newBalance);
   console.log(pic.title,pic.count,'cells',pic.colors.length,'colors');
   resetPicture();assert.equal(pic.count,0);
   assert.equal(JSON.parse(localStorage.getItem(legacy)).bits[0],'1')
 }
-console.log('PASS',total);
+assert.equal(balance(),600);
+openGame(paintings[0],false);offerHint();modal.close();buyHint();assert.equal(balance(),600);
+offerHint();buyHint();buyHint();assert.equal(balance(),590);assert(valid(focusCell));
+offerHint();assert.equal(balance(),590);readWallet();assert.equal(balance(),590);
+for(let n=0;n<59;n++){paint(focusCell);offerHint();buyHint()}
+assert.equal(balance(),0);paint(focusCell);offerHint();buyHint();assert.equal(balance(),0);assert.equal(spent,60);
+console.log('PASS',total,'cells; earned 600, spent 600, no double award');
 clearTimeout(toastTimer)
 `)
