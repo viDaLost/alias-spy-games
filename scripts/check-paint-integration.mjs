@@ -1,0 +1,79 @@
+import { JSDOM } from 'jsdom';
+import { readFileSync as read } from 'node:fs';
+import assert from 'node:assert/strict';
+
+// No external requests or live user data. Exercise the real card, frame and wallet.
+const source = path => read(path, 'utf8');
+const { window: host } = new JSDOM(source('index.html'), {
+  url: 'https://app.test/alias-spy-games/', runScripts: 'outside-only',
+});
+try {
+  const page = host.document;
+  const $ = sel => page.querySelector(sel);
+  host.fetch = async () => ({ ok: true, json: async () => ({}) });
+  host.scrollTo = () => {};
+  host.GameDisplay = { staticMenu: () => true, reducedMotion: () => true };
+  host.CatalogSystem = { icon: () => '', refresh() {}, setRoomGames() {} };
+  host.CatalogCarousel = { mount: () => ({updateGames(){}}) };
+  host.AppAccess = { allowed: () => true, state: () => ({}) };
+  host.WebSession = { userId: () => '90001' };
+  const shared = 'cloudflare/full-preview/public/';
+  for (const file of ['web/js/game-card-details.js', shared+'game-wallet.js',shared+'catalog.js','web/js/app.js']) host.eval(source(file));
+  host.renderMainMenu();
+  const link = '#catalog-games [data-launch="paint"]';
+  assert.match($(link).textContent, /Краски Писания/);
+  assert.match($(link+' img').src, /catalog-v1\/paint\.webp$/);
+  $('[data-filter="company"]').click();
+  assert.equal($(link),null);
+  $('[data-filter="solo"]').click();
+  $('[data-favorite="paint"]').click();
+  assert.ok($('#favorites-dialog-games [data-launch="paint"]'));
+  host.GameWallet.set(40);
+  host.AppAccess.allowed = () => false;
+  $(link).click();
+  assert.equal($('iframe.game-frame'),null);
+  host.AppAccess.allowed = () => true;
+  $(link).click();
+  const frame = $('#game-container iframe.game-frame');
+  assert.match(frame.src,/web\/games\/paint\/index.html/);
+  const win = frame.contentWindow;
+  const html = source('web/games/paint/index.html');
+  win.document.open();
+  win.document.write(html);
+  win.document.close();
+  win.scrollTo = () => {};
+  win.ResizeObserver = class { observe(){} };
+  win.requestAnimationFrame = () => 1;
+  win.HTMLCanvasElement.prototype.getContext = () => ({fillRect(){},createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(){}});
+  win.HTMLDialogElement.prototype.showModal = function(){this.open=true};
+  win.HTMLDialogElement.prototype.close = function(){this.open=false};
+  const scripts = [...html.matchAll(/<script src="([^"]+)"/g)].map(m=>source('web/games/paint/'+m[1]));
+  win.eval(scripts.join('\n') + `
+    if(!sharedStars || paintPlayer!=='90001')throw Error('Missing host wallet');
+    switchMode(true);
+    openGame(childById.get('grapes'),false);
+    for(let i=0;i<8;i++){
+      for(let j=0;j<pic.cells.length;j++)if(valid(j))paint(j);
+      finishStroke();
+    }
+    if(!finished(pic)||balance()!==50||award(pic)!==0)throw Error('Incorrect credit');
+    modal.close();
+    openGame(childById.get('lilies'),false);
+    offerHint();modal.close();buyHint();
+    if(balance()!==50)throw Error('Charged for cancellation');
+    offerHint();buyHint();buyHint();
+    if(!valid(focusCell)||balance()!==40)throw Error('Incorrect debit');
+    paintHost.WebSession.userId=()=>'90002';
+    if(playerCurrent()||award(childById.get('grapes'))!==0)throw Error('Player isolation');
+  `);
+  assert.equal(host.GameWallet.balance(),20);
+  host.WebSession.userId = () => '90001';
+  assert.equal(host.GameWallet.balance(),40);
+  assert.equal($('[data-game-wallet]').textContent,'40');
+  assert.equal(JSON.parse(host.localStorage.getItem('last_games_history'))[0],'Краски Писания');
+  host.appGoToMainMenu();
+  assert.equal($('iframe.game-frame'),null);
+  assert.equal($('#menu-container').classList.contains('hidden'),false);
+  assert.equal(new URL(host.location.href).searchParams.has('game'),false);
+  console.log('PASS paint catalog, access, favorite, frame, history, shared stars, account isolation, exit');
+} finally {host.close()}

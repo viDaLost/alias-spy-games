@@ -49,7 +49,7 @@ const GAME_MARKS = {
   alias: '⏳', coimaginarium: '💡', guess: '❓', describe: '💬', spy: '🕵️', quartet: '🃏',
   'bible-sketch': '🎨', 'bible-wow': '🔤', 'bible-azbuka': '🔠', 'bible-world': '🌐', 'bible-wordsearch': '🔍', 'sacred-word': '📖',
   'kids-ark-pairs': '🐾', 'biblical-match-three': '💎', 'moses-nile': '🧺', 'twelve-tribes': '⛺',
-  'promised-land': '🧱', 'bible-geography': '🧭',
+  'promised-land': '🧱', 'bible-geography': '🧭', paint: '🖌️',
 };
 
 export function handleFavoritesWidget(update, env, ctx) {

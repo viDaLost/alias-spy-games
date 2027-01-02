@@ -32,13 +32,14 @@ function applyTheme(dark){
 function toggleTheme(){
   const dark=!document.documentElement.classList.contains('theme-dark');
   applyTheme(dark);
+  if(paintHost?.AppTheme)return paintHost.AppTheme.set(dark?'dark':'light');
   try{localStorage.setItem('theme_choice_v1',dark?'dark':'light')}catch{}
 }
 let preference;
 try{preference=localStorage.getItem('theme_choice_v1')}catch{}
 applyTheme(preference==='dark'||(!preference&&window.matchMedia?.('(prefers-color-scheme: dark)').matches));
 const fmt=n=>n.toLocaleString('ru-RU'), fraction=(n,total)=>n===total?100:Math.min(99,Math.floor(100*n/total));
-const key=pic=>'scripture-pixels-v1-'+pic.storageId;
+const key=pic=>'scripture-pixels-v1-'+accountScope+pic.storageId;
 let catalogue=paintings;
 let wide=false, pageNumber=0, previousColor=-1;
 const pageSize=16;
@@ -79,11 +80,11 @@ function preview(pic,scale=1){
   c.setAttribute('aria-hidden','true');return c
 }
 let kidsMode=false;
-try{kidsMode=localStorage.getItem('scripture-pixels-mode')==='kids'}catch{}
+try{kidsMode=localStorage.getItem('scripture-pixels-mode'+accountScope)==='kids'}catch{}
 const childById=new Map(childBoards.map(x=>[x.original.id,x]));
 function switchMode(kids){
   kidsMode=kids;
-  try{localStorage.setItem('scripture-pixels-mode',kids?'kids':'normal')}catch{}
+  try{localStorage.setItem('scripture-pixels-mode'+accountScope,kids?'kids':'normal')}catch{}
   tab=0;showGallery()
 }
 function jumpToGrade(g){
@@ -501,6 +502,11 @@ paintings.forEach(load);childBoards.forEach(load);
 originals.forEach(load);
 catalogue=paintings.concat(childBoards,originals.filter(item=>item.count>0));
 readWallet();
+if(sharedStars){
+  const refresh=()=>renderWallet();
+  paintHost.addEventListener('app:stars-changed',refresh);
+  window.addEventListener('pagehide',()=>paintHost.removeEventListener('app:stars-changed',refresh),{once:true});
+}
 catalogue.filter(finished).forEach(award);
 showGallery();
 let initial=catalogue.find(x=>'#'+x.id===location.hash);

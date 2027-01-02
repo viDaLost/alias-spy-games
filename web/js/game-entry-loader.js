@@ -56,6 +56,10 @@
       title: 'Библейская география', eyebrow: 'Карта Писания', status: 'Разворачиваем карту…', status2: 'Отмечаем пути героев…',
       icon: 'web/assets/icons/unified-v1/bible-geography.webp?v=1', motif: 'bible-geography',
     },
+    paint: {
+      title: 'Краски Писания', eyebrow: 'Раскраска по номерам', status: 'Готовим холст…', status2: 'Собираем палитру…',
+      icon: 'web/assets/icons/unified-v1/paint.webp', motif: 'bible-sketch',
+    },
     'kids-ark-pairs': {
       title: 'Найди пару', eyebrow: 'Игра на память', status: 'Перемешиваем пары…', status2: 'Прячем карточки…',
       icon: 'web/assets/icons/unified-v1/ark.webp?v=1', motif: 'kids-ark-pairs',
@@ -80,7 +84,7 @@
     ночного режима. Такая игра говорит о своей готовности сама, сообщением;
     оболочка пересказывает его событием, а здесь оно ждётся.
   */
-  const FRAMED = new Set(['promised-land']);
+  const FRAMED = new Set(['promised-land', 'paint']);
   const readySeen = new Set();
 
   const motifHTML = Object.freeze({

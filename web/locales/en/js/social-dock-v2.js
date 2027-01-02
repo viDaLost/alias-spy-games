@@ -17,6 +17,7 @@
     { id: 'bible-wordsearch', title: 'Bible Word Search', icon: 'web/assets/icons/unified-v1/search.webp?v=1' },
     { id: 'sacred-word', title: 'Sacred Word', icon: 'web/assets/icons/unified-v1/sacred.webp?v=1' },
     { id: 'kids-ark-pairs', title: 'Find a Pair', icon: 'web/assets/icons/unified-v1/ark.webp?v=1' },
+    { id: 'paint', title: 'Colors of Scripture', icon: 'web/assets/icons/unified-v1/paint.webp' },
     { id: 'moses-nile', title: 'Moses: Journey on the Nile', icon: 'web/assets/icons/unified-v1/moses-nile.webp?v=1' },
     { id: 'biblical-match-three', title: 'Bible Treasures', icon: 'web/assets/icons/unified-v1/biblical-treasures.webp?v=39' },
     { id: 'twelve-tribes', title: 'Twelve Tribes', icon: 'web/assets/icons/unified-v1/twelve-tribes.webp?v=1' },

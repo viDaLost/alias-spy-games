@@ -21,7 +21,7 @@
   // обязана оболочка — здесь, как только игра стала текущей.
   // Карту «Библейской географии» двигают пальцем во все стороны — свайп вниз
   // по ней не должен сворачивать приложение.
-  const GESTURE_GAMES = new Set(['quartet', 'biblical-match-three', 'moses-nile', 'bible-geography']);
+  const GESTURE_GAMES = new Set(['quartet', 'biblical-match-three', 'moses-nile', 'bible-geography', 'paint']);
   const SDK_RETRY_LIMIT = 40;
   const SDK_RETRY_MS = 150;
 

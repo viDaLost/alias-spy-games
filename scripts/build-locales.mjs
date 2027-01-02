@@ -25,6 +25,8 @@ export async function buildLocales(root, jsOptions) {
   const entries = {};
   const relative = file => path.relative(root,file).replaceAll(path.sep,'/');
   const sourceFiles = ['web/js','web/games'].flatMap(dir => walk(path.join(root,dir))).map(relative)
+    // The paint iframe has its own Russian UI. Keep one copy of its 30 indexed images.
+    .filter(file => !file.startsWith('web/games/paint/'))
     .filter(file => /\.(js|css|html)$/.test(file) && !file.includes('/vendor/') && !/\/(language-choice|telegram-launch-context)\.js$/.test(file));
   const dataFiles = walk(path.join(root,'web/data')).map(relative).filter(file=>file.endsWith('.json')&&!file.endsWith('/sabbath-cities.json'));
   const files = new Set([...sourceFiles,...dataFiles,'install.html']);

@@ -17,6 +17,7 @@
     { id: 'bible-wordsearch', title: 'Sopa de letras bíblica', icon: 'web/assets/icons/unified-v1/search.webp?v=1' },
     { id: 'sacred-word', title: 'Palabra sagrada', icon: 'web/assets/icons/unified-v1/sacred.webp?v=1' },
     { id: 'kids-ark-pairs', title: 'Encuentra la pareja', icon: 'web/assets/icons/unified-v1/ark.webp?v=1' },
+    { id: 'paint', title: 'Colores de la Biblia', icon: 'web/assets/icons/unified-v1/paint.webp' },
     { id: 'moses-nile', title: 'Moisés: Viaje por el Nilo', icon: 'web/assets/icons/unified-v1/moses-nile.webp?v=1' },
     { id: 'biblical-match-three', title: 'Tesoros bíblicos', icon: 'web/assets/icons/unified-v1/biblical-treasures.webp?v=39' },
     { id: 'twelve-tribes', title: 'Doce tribus', icon: 'web/assets/icons/unified-v1/twelve-tribes.webp?v=1' },

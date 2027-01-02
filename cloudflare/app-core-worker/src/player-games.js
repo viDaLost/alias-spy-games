@@ -12,6 +12,7 @@ export const PLAYER_GAMES = new Map([
   ['bible-wordsearch', ['Поиск библейских слов', 'Bible Word Search', 'Bibel-Wortsuche', 'Sopa de letras bíblica']],
   ['sacred-word', ['Священное слово', 'Sacred Word', 'Heiliges Wort', 'Palabra sagrada']],
   ['kids-ark-pairs', ['Найди пару', 'Find a Pair', 'Finde ein Paar', 'Encuentra la pareja']],
+  ['paint', ['Краски Писания', 'Colors of Scripture', 'Farben der Bibel', 'Colores de la Biblia']],
   ['biblical-match-three', ['Библейские сокровища', 'Bible Treasures', 'Bibelschätze', 'Tesoros bíblicos']],
   ['moses-nile', ['Моисей: Путь по Нилу', 'Moses: Journey on the Nile', 'Mose: Reise auf dem Nil', 'Moisés: Viaje por el Nilo']],
   ['twelve-tribes', ['Двенадцать колен', 'Twelve Tribes', 'Die zwölf Stämme', 'Las doce tribus']],

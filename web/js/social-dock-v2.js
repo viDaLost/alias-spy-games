@@ -17,6 +17,7 @@
     { id: 'bible-wordsearch', title: 'Поиск библейских слов', icon: 'web/assets/icons/unified-v1/search.webp?v=1' },
     { id: 'sacred-word', title: 'Священное слово', icon: 'web/assets/icons/unified-v1/sacred.webp?v=1' },
     { id: 'kids-ark-pairs', title: 'Найди пару', icon: 'web/assets/icons/unified-v1/ark.webp?v=1' },
+    { id: 'paint', title: 'Краски Писания', icon: 'web/assets/icons/unified-v1/paint.webp' },
     { id: 'moses-nile', title: 'Моисей: Путь по Нилу', icon: 'web/assets/icons/unified-v1/moses-nile.webp?v=1' },
     { id: 'biblical-match-three', title: 'Библейские сокровища', icon: 'web/assets/icons/unified-v1/biblical-treasures.webp?v=39' },
     { id: 'twelve-tribes', title: 'Двенадцать колен', icon: 'web/assets/icons/unified-v1/twelve-tribes.webp?v=1' },

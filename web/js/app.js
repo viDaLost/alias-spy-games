@@ -63,6 +63,7 @@ const GAME_GROUPS = [
     id: "kids-games",
     items: [
       { key: "kids-ark-pairs", title: "Найди пару", desc: "Соберите животных попарно", icon: "ark" },
+      { key: "paint", title: "Краски Писания", desc: "Раскрасьте 30 библейских сюжетов по номерам", icon: "paint" },
       { key: "moses-nile", title: "Моисей: Путь по Нилу", desc: "Ведите корзинку по течению", icon: "moses-nile" },
     ],
   },
@@ -85,6 +86,7 @@ const MENU_ICON_SOURCES = {
   search: "web/assets/icons/unified-v1/search.webp",
   sacred: "web/assets/icons/unified-v1/sacred.webp",
   ark: "web/assets/icons/unified-v1/ark.webp",
+  paint: "web/assets/icons/unified-v1/paint.webp",
   "moses-nile": "web/assets/icons/unified-v1/moses-nile.webp",
   "promised-land": "web/assets/icons/unified-v1/promised-land.webp",
   "twelve-tribes": "web/assets/icons/unified-v1/twelve-tribes.webp",
@@ -735,22 +737,30 @@ function showGame(gameName) {
   const container = document.getElementById("game-container");
   const menu = document.getElementById("menu-container");
 
-  if (gameName === "moses-nile") {
+  if (gameName === "paint" || gameName === "moses-nile") {
     menu?.classList.add("hidden");
     document.body.dataset.mode = "game";
     document.body.dataset.currentGame = gameName;
     activeGameName = gameName;
     window.scrollTo({ top: 0, behavior: "auto" });
     if (container) {
-      const base = "web/games/moses-nile-v7/index.html";
+      const base = gameName === "paint" ? "web/games/paint/index.html" : "web/games/moses-nile-v7/index.html";
       const src = window.__gameFrameInsets?.seedUrl?.(base) || base;
       container.innerHTML = `
         <div class="game-frame-wrap">
           <iframe class="game-frame" src="${escapeHTML(src)}"
-                  title="Моисей на Ниле" allow="autoplay; fullscreen"
+                  title="${gameName === 'paint' ? 'Краски Писания' : 'Моисей на Ниле'}" allow="autoplay; fullscreen"
                   loading="eager"></iframe>
           <button type="button" class="back-button game-frame-exit" onclick="goToMainMenu()">Главное меню</button>
         </div>`;
+      if (gameName === 'paint') {
+        const frame = container.querySelector('iframe.game-frame');
+        frame.addEventListener('load', () => {
+          if (!frame.isConnected || activeGameName !== 'paint') return;
+          window.__gameFrameInsets?.sync?.();
+          document.dispatchEvent(new CustomEvent('game-entry:ready', { detail: 'paint' }));
+        }, { once: true });
+      }
     }
     return;
   }
