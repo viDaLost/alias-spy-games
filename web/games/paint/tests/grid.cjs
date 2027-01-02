@@ -1,19 +1,22 @@
 const assert=require('node:assert/strict'),fs=require('fs');
 class Widget{
- constructor(){this.style={};this.dataset={};this.children=[];this.clientWidth=390;this.clientHeight=500}
+ constructor(){this.parentElement={};this.style={};this.dataset={};this.children=[];this.clientWidth=390;this.clientHeight=500}
  setAttribute(){} addEventListener(){} observe(){} getContext(){return this}
- append(b){this.children.push(b)} prepend(){} replaceChildren(){this.children=[]} querySelector(){return this} showModal(){this.open=true} close(){this.open=false} fillRect(){} setPointerCapture(){} getBoundingClientRect(){return {top:0,left:0}} setTransform(){} clearRect(){} createImageData(w,h){return {data:new Uint8ClampedArray(w*h*4)}} putImageData(){} drawImage(){} fillText(){}
+ append(b){this.children.push(b)} prepend(){} replaceChildren(){this.children=[]} querySelector(){return this} showModal(){this.open=true} close(){this.open=false} fillRect(){} setPointerCapture(){} getBoundingClientRect(){return {top:0,left:0}} setTransform(){} save(){} restore(){} clearRect(){} createImageData(w,h){return {data:new Uint8ClampedArray(w*h*4)}} putImageData(){} drawImage(){} fillText(){}
 }
-const els=new Map(),storage=new Map(),localStorage={getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)}, document={querySelector:q=>{if(!els.has(q))els.set(q,new Widget());return els.get(q)},createElement:()=>new Widget(),querySelectorAll:()=>[],addEventListener(){}},window={scrollTo(){},addEventListener(){}},location={hash:''},ResizeObserver=Widget,requestAnimationFrame=()=>1;
+const els=new Map(),storage=new Map(),localStorage={getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)}, document={documentElement:{classList:{toggle(){}}},querySelector:q=>{if(!els.has(q))els.set(q,new Widget());return els.get(q)},createElement:()=>new Widget(),querySelectorAll:()=>[],addEventListener(){}},window={scrollTo(){},addEventListener(){}},location={hash:''},ResizeObserver=Widget,requestAnimationFrame=()=>1;
 // Run from web/games/paint with node tests/grid.cjs.
 const scripts=[...fs.readFileSync('index.html','utf8').matchAll(/<script src="([^"]+)"/g)].map(m=>fs.readFileSync(m[1],'utf8'));
 const legacy='scripture-pixels-v1-dove';
 localStorage.setItem(legacy,JSON.stringify({bits:'1'+'0'.repeat(575),chosen:1}));
 eval(scripts.join('\n')+`
-assert.equal(paintings.length,7);
-assert.equal(catalogue.length,8);
-assert.equal(catalogue[7].count,1);
-assert.equal(catalogue[7].id,'classic-dove');
+assert.equal(paintings.length,11);
+assert.equal(catalogue.length,12);
+assert.equal(catalogue[11].count,1);
+assert.equal(catalogue[11].id,'classic-dove');
+assert.equal(paintings.filter(x=>x.w===64).length,2);
+assert.equal(paintings.filter(x=>x.w===160).length,8);
+tab=1;showGallery();tab=2;showGallery();tab=0;showGallery();
 let total=0;
 for(const item of paintings){
   openGame(item,false);draw();

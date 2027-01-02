@@ -1,6 +1,10 @@
 'use strict';
 const $=q=>document.querySelector(q), gallery=$('#gallery'), game=$('#game'), modal=$('#modal'), board=$('#board'), ctx=board.getContext('2d');
 const paths={
+  sun:'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1',
+  moon:'M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z',
+  grid:'M3 3h18v18H3zM9 3v18m6-18v18M3 9h18M3 15h18',
+  palette:'M12 3a9 9 0 1 0 0 18c5 0-1-6 4-6h2c5 0 4-12-6-12ZM7 11v.1M10 7v.1M15 8v.1M18 11v.1',
   back:'M20 12H4m7-7-7 7 7 7',help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 5 2.2Q12 12 12 14m0 3v.1',
   x:'M6 6l12 12M6 18 18 6',undo:'M9 5 3 11l6 6m-6-6h11a6 6 0 0 1 6 6v2',
   fit:'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5',plus:'M4 12h16M12 4v16',minus:'M4 12h16',
@@ -17,6 +21,21 @@ function icon(id,s=22){
   return '<svg aria-hidden="true" width="'+s+'" height="'+s+'" viewBox="0 0 24 24">'+(special[id]||'<path stroke="currentColor" stroke-width="2.1" fill="none" stroke-linecap="round" stroke-linejoin="round" d="'+paths[id]+'"/>')+'</svg>'
 }
 document.querySelectorAll('[data-icon]').forEach(b=>b.innerHTML=icon(b.dataset.icon));
+function applyTheme(dark){
+  document.documentElement.classList.toggle('theme-dark',dark);
+  const control=$('#theme');
+  control.innerHTML=icon(dark?'sun':'moon');
+  control.setAttribute('aria-label',dark?'Светлая тема':'Тёмная тема');
+  $('meta[name="theme-color"]').setAttribute('content',dark?'#151b37':'#eaf3ff')
+}
+function toggleTheme(){
+  const dark=!document.documentElement.classList.contains('theme-dark');
+  applyTheme(dark);
+  try{localStorage.setItem('theme_choice_v1',dark?'dark':'light')}catch{}
+}
+let preference;
+try{preference=localStorage.getItem('theme_choice_v1')}catch{}
+applyTheme(preference==='dark'||(!preference&&window.matchMedia?.('(prefers-color-scheme: dark)').matches));
 const fmt=n=>n.toLocaleString('ru-RU'), fraction=(n,total)=>n===total?100:Math.min(99,Math.floor(100*n/total));
 const key=pic=>'scripture-pixels-v1-'+pic.storageId;
 let catalogue=paintings;
@@ -64,23 +83,53 @@ const finished=pic=>pic.count===pic.cells.length, active=pic=>pic.count>0&&!fini
 const plural=new Intl.PluralRules('ru');
 function colorCount(n){return n+' '+({one:'цвет',few:'цвета'}[plural.select(n)]||'цветов')}
 function showGallery(){
-  $('#score').innerHTML=icon('star',21)+paintings.filter(finished).length+' / '+paintings.length;
+  const wins=paintings.filter(finished).length;
+  $('#starCount').textContent=wins;
+  $('#score').setAttribute('aria-label','Звёзд за картины: '+wins);
+  $('#summaryText').textContent=wins+' из '+paintings.length;
+  const count=paintings.reduce((n,x)=>n+x.count,0);
+  const total=paintings.reduce((n,x)=>n+x.cells.length,0);
+  $('#overall').style.width=(100*count/total)+'%';
+  $('#overall').parentElement.title=fmt(count)+' из '+fmt(total)+' клеток';
   tabs.forEach((b,i)=>b.setAttribute('aria-pressed',i===tab));
-  let cards=$('#cards');cards.replaceChildren();
-  let list=tab===0?paintings.slice():catalogue.filter([null,active,finished][tab]);
-  if(tab===1)list.sort((a,b)=>b.stamp-a.stamp);
-  if(!list.length){
-    cards.innerHTML='<div class="empty">'+icon(tab===1?'brush':'star',40)+'<p>'+(tab===1?'Здесь появятся начатые картины.':'Закончи первую картину, чтобы получить звезду.')+'</p><button onclick="tabs[0].click()">Выбрать картину</button></div>';
-    return
+  const cards=$('#cards'),spot=$('#spotlight');
+  cards.replaceChildren();spot.replaceChildren();
+  spot.hidden=tab!==0;
+  if(!tab){
+    spot.append(cardFor(paintings[0],true));
+    group('Новые картины',paintings.filter(x=>newStories[x.id]),'new');
+    group('Галерея',paintings.filter(x=>!newStories[x.id]&&x!==paintings[0]),'collection')
+  }else{
+    const list=catalogue.filter(tab===1?active:finished).sort((a,b)=>b.stamp-a.stamp);
+    if(list.length)group(tab===1?'Продолжить раскрашивание':'Готовые картины',list,'saved');
+    else cards.innerHTML='<div class="empty">'+icon(tab===1?'brush':'star',40)+'<p>'+(tab===1?'Здесь появятся начатые картины.':'Закончи первую картину, чтобы получить звезду.')+'</p><button class="primary" onclick="tabs[0].click()">Выбрать картину</button></div>'
   }
-  for(const item of list){
-    let b=document.createElement('button'),hero=item===paintings[0],pct=fraction(item.count,item.cells.length);
-    b.className='card'+(hero?' main':'');
-    const badge=(item.classic?'Ранний вариант · ':'')+(finished(item)?icon('star',17)+' Готово':active(item)?(pct?pct+'%':'&lt;1%'):'');
-    b.innerHTML='<figure>'+(badge?'<span>'+badge+'</span>':'')+'</figure><div class="info"><b>'+item.title+'</b><span class="meta">'+item.w+' × '+item.h+'<i></i>'+colorCount(item.colors.length)+'</span></div>'+(hero?'<div class="play">'+icon('play',25)+'</div>':'')+(active(item)?'<div class="track"><div style="width:'+pct+'%"></div></div>':'');
-    b.querySelector('figure').prepend(preview(item));
-    b.onclick=()=>openGame(item);cards.append(b)
+  function group(title,list,layout){
+    const block=document.createElement('section'),grid=document.createElement('div');
+    block.innerHTML='<h2>'+title+'</h2>';
+    grid.className='cards '+layout;
+    list.forEach(item=>grid.append(cardFor(item,false)));
+    block.append(grid);cards.append(block)
   }
+}
+function cardFor(item,hero){
+  const b=document.createElement('button'),pct=fraction(item.count,item.cells.length);
+  const status=finished(item)?icon('star',17)+' Готово':active(item)?(pct?pct+'%':'&lt;1%'):'';
+  const size=item.w<100?'Мини':'Большая';
+  const badge=(item.classic?'Ранний вариант · ':'')+status;
+  b.className=hero?'feature':'card'+(item.w>item.h?' panorama':'');
+  if(hero){
+    b.innerHTML='<figure></figure><div class="copy"><small>'+icon('grid',15)+' '+item.w+' × '+item.h+' · '+colorCount(item.colors.length)+'</small><b>'+item.title+'</b><span class="play">'+(finished(item)?'Открыть':active(item)?'Продолжить':'Раскрасить')+' '+icon('play',17)+'</span></div>';
+  }else{
+    const tag=badge||(newStories[item.id]?size:'');
+    b.innerHTML='<figure>'+(tag?'<span class="tag '+(item.w<100?'mini':'')+'">'+tag+'</span>':'')+'</figure><div class="info"><b>'+item.title+'</b><div class="meta"><span>'+icon('grid',14)+item.w+' × '+item.h+'</span><span aria-label="'+colorCount(item.colors.length)+'">'+icon('palette',15)+item.colors.length+'</span></div></div>'
+  }
+  b.querySelector('figure').prepend(preview(item));
+  if(active(item)){
+    const meter=document.createElement('div');meter.className='track';
+    meter.innerHTML='<div style="width:'+100*item.count/item.cells.length+'%"></div>';b.append(meter)
+  }
+  b.onclick=()=>openGame(item);return b
 }
 function box(content){
   modal.querySelector('article').innerHTML=content;
@@ -230,7 +279,7 @@ function prepareOverview(){
   neutral=pic.colors.map(c=>{let v=108+lum(c)*.56;return [v,v,v+4]})
 }
 function drawOverview(){
-  const target=imageBuffer.data,marked=[52,44,88],{cells,done,w,h}=pic;
+  const target=imageBuffer.data,marked=[52,52,159],{cells,done,w,h}=pic;
   for(let i=0,j=0;i<cells.length;i++,j+=4){
     const c=cells[i],rgb=done[i]?tones[c]:c===color?marked:neutral[c];
     target[j]=rgb[0];target[j+1]=rgb[1];target[j+2]=rgb[2];target[j+3]=255
@@ -243,19 +292,23 @@ function draw(){
   raf=0;if(!pic||!W||!H)return;
   const {cells,done,colors,w,h}=pic;
   ctx.clearRect(0,0,W,H);
+  if(z<=min+.01){
+    ctx.save();ctx.fillStyle='#fff';ctx.shadowColor='rgba(36,52,131,.24)';ctx.shadowBlur=14;ctx.shadowOffsetY=5;
+    ctx.fillRect(X-4,Y-4,pic.w*z+8,pic.h*z+8);ctx.restore()
+  }
   $('#numberZoom').hidden=z>=11||finished(pic)||H-pic.h*z<93;
   if(z<7||finished(pic)){drawOverview();return}
   let size=Math.min(24,Math.floor(z*.56)),labels=z>=11,grid=finished(pic)?0:1/dpr;
   ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='600 '+size+'px Arial,sans-serif';
   let sx=Math.max(0,Math.floor(-X/z)),sy=Math.max(0,Math.floor(-Y/z));
   const round=v=>Math.round(v*dpr)/dpr;
-  ctx.fillStyle='#b8b8c5';ctx.fillRect(round(X),round(Y),round(w*z),round(h*z));
+  ctx.fillStyle='#a5afc7';ctx.fillRect(round(X),round(Y),round(w*z),round(h*z));
   for(let y=sy;y<Math.min(h,(H-Y)/z);y++){
     let top=round(Y+y*z),bottom=round(Y+(y+1)*z);
     for(let x=sx;x<Math.min(w,(W-X)/z);x++){
       const i=y*w+x,v=cells[i],hi=v===color&&!done[i];
       let left=round(X+x*z),right=round(X+(x+1)*z);
-      ctx.fillStyle=done[i]?colors[v]:hi?'#413a68':gray[v];
+      ctx.fillStyle=done[i]?colors[v]:hi?'#403bad':gray[v];
       const gap=done[i]?0:grid;
       ctx.fillRect(left,top,right-left-gap,bottom-top-gap);
       if(!done[i]&&labels){
